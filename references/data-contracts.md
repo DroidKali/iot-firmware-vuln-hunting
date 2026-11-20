@@ -178,6 +178,37 @@ uv run scripts/contracts.py --kind audit-stages --file 30-stages.json --json 30-
 
 **升级时的额外要求（M6）**：`contracts.py` 仍接受无 schema 的 `evidence/1.0` 历史轻量形态以兼容旧产物，但 `board_transitions.validate_transition` 只接受 `evidence/1.1`；无 schema → `EVIDENCE_SCHEMA_REQUIRED`，其他 schema → `EVIDENCE_SCHEMA_UNSUPPORTED`。因此「能导入黑板」不等于「能用于升级候选」。
 
+### 6.2 产物绑定与三层验证（R-02）
+
+`supports[]` 的每一项可带 `details.artifact`，把判据绑定到可独立复核的原始产物。只写一句「sink 可达」不再足以把候选升为 `confirmed`。
+
+| 字段 | 类型 | 必需 | 说明 |
+|---|---|---|---|
+| `id` / `path` | string | 条件 | 至少一个；`path` 相对 `artifact_root` 或绝对路径 |
+| `sha256` | string | ✅ | 产物 SHA256，64 位 hex；给 `path` 且给 root 时必须重算一致 |
+| `size` | int | — | 与磁盘文件大小一致 |
+| `tool` / `tool_version` | string | ✅ | 产生产物的工具与版本；模型、代理、人工（`llm` / `agent` / `manual` / `chatgpt` / `deepseek` 等）不是可信产物来源 |
+| `firmware_sha256` / `target_sha256` | string | ✅ | 必须与候选、证据及运行绑定一致 |
+| `functions` / `offsets` / `trace` 等 | 依 kind | 条件 | 该 `kind` 的最低材料，见下表 |
+
+验证分三层，任一层失败都不得升级：
+
+| 层 | 检查 | 失败码 |
+|---|---|---|
+| Schema | `evidence/1.1`、`supports` 结构、`criterion`/`kind` 非空、`details` 为对象 | `ARTIFACT_INVALID` / `EVIDENCE_INVALID` |
+| Semantic | 判据必需 `details`、`path` 最小长度、`sink` 白名单、`argv` 类型、`any_of` | `ARTIFACT_INVALID` |
+| Artifact-backed | 产物元数据、SHA256 重算、固件/目标哈希、该 kind 的精确定位材料 | `ARTIFACT_MISSING` / `ARTIFACT_INVALID` / `ARTIFACT_UNVERIFIABLE` |
+
+最低材料按 `kind` 固定，不能用别的字段替代：`call-path` 要 `cfg_nodes`/`cfg_edges`/`function`/`offset`；`input-origin` 要 `request_id` 或 `config_record`，加 `field`/`propagation`；`sink-execution` 要 `trace_event`/`function`/`argv`；`network-reachability` 要 `listen`/`request`/`response`/`service`；`command-execution` 要 `trace_event`/`command`/`process`；`static-match` 要 `rule_id`/`match_location`/`tool`。其余 kind 的材料表见 `scripts/evidence_verify.py` 的 `KIND_MATERIALS`。
+
+`board_transitions.validate_transition` 只在 `to_state=confirmed` 时调用独立验证器；`validated` 仍可用语义检查先行。验证器不可导入时 `CONFIRM_ARTIFACT_VERIFIER_UNAVAILABLE`，不得降级为「跳过产物检查」。`--artifact-root` 之外的路径、符号链接逃逸、产物被移动或篡改都按失败处理。确认后改动或移走原始产物会使事件回放失败，这是预期行为：原始产物属于审计证据，不是可再生成的缓存。
+
+```bash
+python scripts/evidence_verify.py --evidence evidence.json --artifact-root artifacts/ --vuln-type command-injection --json verify.json
+```
+
+退出码：`0` 通过；`1` 结构、语义或产物无效；`2` 用法/IO 错误；`3` 无法独立复核（`unverifiable`）。
+
 ## 7. GateResult（`gate-config/1.1`）
 
 `coverage_gate.py --gate-config` 的输出，供 CI 与编排层消费。人类读 `40-coverage.md`，机器读这个文件。
@@ -280,6 +311,25 @@ uv run scripts/contracts.py --kind audit-stages --file 30-stages.json --json 30-
 | 集合覆盖 | 样本必须同时包含 `vuln`、`safe`、`hard-negative` 三类；每个 `vuln` 样本至少有一个 `reviewed` 标签 |
 
 满足门禁后，结果顶层 `synthetic=false`，`metrics` 增加 `by_filesystem` 与 `by_vendor` 两个分组。这些字段都是**自报元数据**，不是第三方鉴证：门禁只能阻止缺项进入正式基准、便于复核，不能证明固件来源或授权真实。
+
+#### 9.1.1 真实基准完整契约（`--require-real-ready` / `r03/1.0`）
+
+`--require-real` 只是最小登记门禁。`--require-real-ready`，或 manifest 声明 `dataset.real_contract="r03/1.0"`，才执行完整契约；缺项以 `REAL_*` / `PARTITION_*` 机器码报告，校验失败退出 **1**。
+
+| 要求 | 说明 |
+|---|---|
+| 四分区 | `synthetic-dev` / `real-dev` / `real-holdout` / `real-negative`；显式 `partition` 优先，否则由 `dataset.kind` 与 `split` 派生 |
+| `real-dev` | 至少 1 个真实漏洞样本，标签已复核 |
+| `real-holdout` | 至少 1 个样本；不得与 `real-dev` 同文件/同哈希（`REAL_HOLDOUT_LEAKAGE`） |
+| `real-negative` | 至少 1 个 `safe` / `hard-negative` 样本，带复核过的 `negative_evidence` |
+| 架构与厂商 | 至少两种架构（`REAL_ARCH_COVERAGE_INSUFFICIENT`）、多个厂商；字段与端序必须完整 |
+| 样本 | 厂商/型号/硬件/版本/来源/授权/日期/哈希/大小/解包/文件系统/分区/许可证；`unpack` 的 `rootfs` 与 `key_files` 必须与 `files[]` 和磁盘对账 |
+| 标签 | `basis` / `labeler`；`reviewed` 还须独立 `reviewer` 与 `reviewed_at`（`REAL_LABEL_REVIEW_NOT_INDEPENDENT`） |
+| 数据集 | `dataset.curation` 必须有 `custodian` / `review_process`；`real_firmware` 非占位值 |
+
+`validate --json` 输出 `bench-validation/1.0`；`evaluate` 结果顶层 `real_dataset` 是 `bench-real-readiness/1.0`：`status` ∈ `READY` / `NOT_READY` / `REAL_DATASET_MISSING`，`ready`、`partitions`、`checks[]`（含 `code`/`level`/`ok`/`message`）、`blocking_codes`。`synthetic_metrics` 与 `real_metrics` 分开报告，不混算；`real_dataset.authoritative` 只在就绪且 `--split all` 时为 `true`。未就绪时真实指标只能作内部排查，报告不得宣称真实厂商检出率。
+
+真实样本全部是自报元数据；契约只保证登记完整与可复核，不等同第三方鉴证。模板见 `assets/bench/real-manifest-template.json`，流程与验收见 `references/benchmark-real.md`。
 
 ### 9.2 CWE 归一化与三阶段匹配
 
@@ -387,15 +437,16 @@ Finding 与 Label 的 `cwe` 都接受 `CWE-78`、`cwe_78`、`78` 等写法，比
 | `HINT_RECORDED` | `hint`（完整 `hint/1.0` 对象） |
 | `EMULATION_RECORDED` | `result`（完整 `emulation-result/1.0` 对象） |
 | `CANDIDATE_TRANSITIONED` | `candidate_id` / `from_state` / `to_state` / `reason` / `evidence_refs`；`policy` 可选 |
-| `INTENT_STATUS_CHANGED` | `intent_id` / `from_status` / `to_status`；`worker` / `attempts` / `lease` / `outcome` / `result_refs` / `last_failure` / `reason` 可选 |
-| `INTENT_LEASE_RENEWED` | `intent_id` / `worker` / `lease`；`previous_expires_at` 可选 |
-| `INTENT_COMPLETED_WITH_RESULTS` | `intent_id` / `worker` / `result`（完整 `scheduler-result/1.0`）；`attempt` 可选 |
+| `INTENT_STATUS_CHANGED` | `intent_id` / `from_status` / `to_status`；`worker` / `attempts` / `lease` / `outcome` / `result_refs` / `last_failure` / `reason` 可选；转 `claimed` 时 `lease` 必须带 `lease_id` 与 `fence` |
+| `INTENT_LEASE_RENEWED` | `intent_id` / `worker` / `lease`；续租必须带同一 `lease_id` 与 `fence`，`previous_expires_at` 可选 |
+| `INTENT_COMPLETED_WITH_RESULTS` | `intent_id` / `worker` / `attempt` / `lease_id` / `result`（完整 `scheduler-result/1.1`）；结果内的 worker/attempt/lease_id 必须与事件一致 |
 | `PHASE_ADVANCED` | `from_phase` / `to_phase` / `reason` / `evidence_refs`；`advanced_by` 可选 |
 | `BACKTRACK` | `from_phase` / `to_phase` / `reason` / `evidence_refs`；`approved_by` 可选 |
 
 语义与失败模式：
 
-- 只追加：每条事件一行，写入后 `flush` + `fsync` 文件，并对父目录 `fsync`（Windows 跳过目录 fsync）。重复 `dedupe_key` 返回 `duplicate=true` 且不再落盘；回放时同样跳过并计数。
+- 只追加：每条事件一行，写入后 `flush` + `fsync` 文件，并对父目录 `fsync`。重复 `dedupe_key` 返回 `duplicate=true` 且不再落盘；回放时同样跳过并计数。
+- 持久化结果必须显式报告，不得用空 `except` 吞掉：`append_event` 返回 `{file:"synced", dir:{status, platform, errno, error, fd_closed}, durable, explicit_dir_fsync}`。目录 fsync 在 Windows 上返回 `status="unsupported"`（平台限制）；POSIX 只有 `ENOSYS` / `ENOTSUP` / `EOPNOTSUPP` 降级为 `unsupported`，其它 `OSError` 抛 `DIR_FSYNC_FAILED`；关闭 fd 失败抛 `DIR_FSYNC_CLOSE_FAILED`。文件 fsync 失败抛 `FILE_FSYNC_FAILED`，目录 fsync 失败抛 `EVENT_NOT_DURABLE`，两者都不得返回成功。快照原子回写对应 `SNAPSHOT_FSYNC_FAILED` / `SNAPSHOT_REPLACE_FAILED` / `SNAPSHOT_NOT_DURABLE`。
 - **跨进程事务**（`board_store.py` 1.1）：所有写操作先抢 `audit.lock`（Windows `msvcrt.locking` / POSIX `fcntl.flock`，默认 10 秒超时，超时报 `LOCK_TIMEOUT`）。锁内重新加载事件日志，再执行去重、`seq` 分配、`apply_event`、追加事件与原子快照；`append(prepare=)` 的 `prepare(state)` 在锁内用最新状态构造载荷，因此 `set_intent_status(expected_status=...)` 是 CAS，`transition` / `backtrack` / `advance_phase` 也都在同一事务里重新取当前状态。进程崩溃时由 OS 释放锁；锁只保护同一工作区，不提供跨机器互斥。
 - `seq` 必须从 1 连续；`event_id` 唯一；同一日志出现多个 `run_id` 即 `RUN_MISMATCH`。
 - 空行可以容忍（计入 `blank`）。**中间非法 JSON 行**必须报 `PARSE_ERROR` 并非零退出，不得静默跳过；只有最后一行「没有换行且 JSON 不完整」才记为 `truncated_tail`，读取时跳过。`append_event` 遇中间损坏抛 `LOG_CORRUPT` 且不追加；遇 torn tail 先把该尾段隔离到 `<events>.torn-<UTC>`（重名加 `-N`），截断后再追加，不把半行留在真相源里。
@@ -404,6 +455,8 @@ Finding 与 Label 的 `cwe` 都接受 `CWE-78`、`cwe_78`、`78` 等写法，比
 - `INTENT_STATUS_CHANGED` 的 `worker` / `attempts` / `outcome` / `result_refs` / `last_failure` 全部校验通过后才写入 `intent.status`；否则事件声称切换了状态，重放却停在旧状态。`claimed` 的 `attempts` 必须等于旧值加一，跳号或重放报 `ATTEMPT_MISMATCH`；`done` 必须带成功类 `outcome`，`failed` 必须带失败类 `outcome` 与 `last_failure`（`OUTCOME_REQUIRED` / `FAILURE_REQUIRED`）；`result_refs` 指向的对象必须已在黑板，否则 `RESULT_REF_NOT_FOUND`；重试回到 `open` 时本轮结果引用**追加**到 `result_refs`，不能覆盖上一轮，否则失败尝试的 Evidence/Fact 会脱离 Intent、审计链断裂。转到 `claimed` 时同时写入 `lease`（`payload.lease` 为对象时复制）；`done` / `failed` / `cancelled` 与回到 `open` 都清除 `lease`，`open` 还把 `worker` 置空。
 - `INTENT_LEASE_RENEWED` 只在 Intent 为 `claimed` 时合法（否则 `STATE_MISMATCH`），`payload.worker` 必须等于当前持有者（否则 `WORKER_MISMATCH`）；`lease` 必须含 `worker` / `acquired_at` / `heartbeat_at` / `expires_at` 非空字符串与不小于 1 的 `ttl_seconds`，`lease.worker` 与事件 `worker`、`intent.worker` 一致，校验通过后整份替换 `intent.lease`。`previous_expires_at` 只作审计记录，不参与状态判定。
 - `INTENT_COMPLETED_WITH_RESULTS` 是**结果回写的唯一原子入口**：`result` 必须是完整 `scheduler-result/1.0`，且 `result.intent_id` / `run_id` / `firmware_sha256` 与黑板一致。事件在一次 `apply_event` 中校验 worker / `attempt`、结果内 ID 重复与黑板冲突、`fact.evidence_refs` 是否悬空，然后**同时**插入 Evidence / Fact、累加 `result_refs` 并更新 Intent 状态；任一项失败整笔拒绝，不落半份证据（`DUPLICATE_ID` / `ID_CONFLICT` / `DANGLING_EVIDENCE` / `ATTEMPT_MISMATCH`）。成功类结果转 `done`，可重试失败在 `max_retries` 内回 `open`，否则转 `failed`。
+- **fencing token**：每次 `claim` 生成新的不可复用 `lease_id`（`L-<attempt>-<32 hex>`），并把 `fence` 固定为本次 `attempt`；`heartbeat` 只能刷新同一代租约的 `expires_at`，不得改 `lease_id` 或 `fence`。`complete` 必须同时匹配 `intent_id`、`worker`、`attempt`、`lease_id`、当前状态与未过期租约；`reclaim` 后的旧 token 永久失效，携带旧 token 的结果报 `STALE_LEASE`，且在写入任何 Evidence / Fact 之前拒绝。Intent 上保留 `completed_worker` / `completed_attempt` / `completed_lease_id` 供重复提交幂等判断：三者全等才算 duplicate，只对上一代 token 报 `STALE_LEASE`。
+- `INTENT_COMPLETED_WITH_RESULTS` 的 `result` 在 1.1 下必须带 `worker` / `attempt>=1` / `lease_id`；缺字段或与事件不一致按契约失败处理，1.0 结果只作历史识别，不能再用于回写。
 - `PHASE_ADVANCED` 的 `from_phase` 必须等于当前阶段（`PHASE_MISMATCH`），`to_phase` 必须是下一阶段（`NOT_AN_ADVANCE`），`reason` 非空（`REASON_REQUIRED`），`evidence_refs` 必须存在（`EVIDENCE_REF_INVALID` / `EVIDENCE_REF_NOT_FOUND`）。前进用 `PHASE_ADVANCED`，回退只能用 `BACKTRACK`，不能用前进事件倒着写。
 - 事件载荷内的对象若 `run_id` 与事件不一致，报 `RUN_MISMATCH`；引用不存在的证据 / 来源 / Intent，报 `DANGLING_EVIDENCE` / `DANGLING_REF`。
 - 回放遇到状态的 `from_state` 与快照当前状态不一致，报 `STATE_MISMATCH`；未知事件类型报 `UNKNOWN_EVENT`。
@@ -470,7 +523,7 @@ Intent 是**尚未执行的方向**：必须由已有事实/候选/证据/Intent
 | `preconditions` / `stop_conditions` / `expected_outputs` | array | — | 字符串数组；`stop_conditions` 是执行者必须遵守的停止判据，不是装饰 |
 | `worker` | string/null | — | 认领者 |
 | `claimed_at` / `concluded_at` | string | 条件 | `claimed` 必须有 `worker`+`claimed_at`；`done`/`failed`/`cancelled` 必须有 `concluded_at` |
-| `lease` | object | 条件 | 租约；`worker` / `acquired_at` / `heartbeat_at` / `expires_at` 为非空字符串，`ttl_seconds` 为 ≥1 整数；`lease.worker` 必须等于 `worker`；仅 `claimed` 时存在 |
+| `lease` | object | 条件 | 租约；`worker` / `acquired_at` / `heartbeat_at` / `expires_at` 为非空字符串，`ttl_seconds` 为 ≥1 整数；`intent/1.1` 还必须带 `lease_id`（每次 claim 唯一）与 `fence`（≥1 且等于 `attempts`）；`lease.worker` 必须等于 `worker`；仅 `claimed` 时存在 |
 
 Intent 状态机：`open → claimed | cancelled`；`claimed → done | failed | cancelled | open`（释放）；`done` / `failed` / `cancelled` 为终态。认领必须带 `worker`，否则 `MISSING_WORKER`；非法转换报 `ILLEGAL_TRANSITION`。
 
@@ -478,7 +531,7 @@ Intent 状态机：`open → claimed | cancelled`；`claimed → done | failed |
 
 **租约（`lease`）**：`claim` 在写入 `claimed` 的同一事务里写入 `lease`。`acquired_at` / `heartbeat_at` 取领取时刻，`expires_at = 当前时间 + ttl_seconds`；`ttl_seconds` 默认 900，允许 1..86400，越界报 `LEASE_INVALID`。`heartbeat` 只有当前持有者能续租：Intent 非 `claimed` 时报 `INTENT_NOT_CLAIMED`，`worker` 与当前持有者不一致时报 `WORKER_MISMATCH`；续租重新计算 `expires_at` 与 `heartbeat_at`，`previous_expires_at` 只作审计。
 
-- 清除时机：`done` / `failed` / `cancelled` 与回到 `open` 都删除 `lease`；回到 `open` 同时清空 `worker`，下一次认领重新计时并令 `attempts+1`。
+- 清除时机：`done` / `failed` / `cancelled` 与回到 `open` 都删除 `lease`；回到 `open` 同时清空 `worker`，下一次认领重新计时并令 `attempts+1`。每次认领生成新的 `lease_id` 并把 `fence` 设为该次 `attempts`；同一代租约内 `heartbeat` 不得更换 `lease_id` / `fence`。
 - `LEASE_EXPIRED`：`complete` 时 Intent 仍是 `claimed` 但租约已过期，拒绝回写，Intent 保持 `claimed`，不会因一次迟到结果自动转 `open` 或 `done`。
 - `WORKER_MISMATCH`：非持有者发 `heartbeat`，或回写结果的 `worker` 与当前持有者不一致。
 - `reclaim` 把过期 `claimed` 转回 `open`，`reason=lease_expired`，保留 `attempts` 与既有 `result_refs`，不删除任何 Evidence / Fact；旧式没有 `lease` 的 `claimed` 不视为过期，不能被 `reclaim` 回收。
@@ -763,7 +816,7 @@ Qiling 分支用于「目标二进制明确、依赖可构建、可用受控输�
 
 **当前验证边界（不得省略）**：2026-11-02 / 2026-11-03 已在 Ubuntu 24.04.5 + Docker 29.9.2 上真实执行 `qiling_runner.py`。Qiling 1.4.6 的静态 MIPS 受控目标 `qltest-static` 产出 1 条 sink-hit、`SUCCESS` 结果、3 条 evidence / 3 条 fact，并导入黑板（evidence 4 / facts 4 / intents 1 / emulation_results 1，`verify` 通过），记录见 `assets/qiling/real-run-static/README.md`。Qiling 1.4.11 的固件动态 MIPS/musl `busybox cat /etc/QLTEST` 成功，guest 退出码 0，4 条事件中 `open("/etc/QLTEST")` 命中 sink，产出 1 条 sink-hit、`SUCCESS`、3 条 evidence / 3 条 fact，黑板计数相同，记录见 `assets/qiling/real-run-busybox-sink/README.md`；`qiling_runner.py` 已兼容 1.4.11 把 `INTEGER` 改名为 `INT`。Qiling 1.4.6 对动态 musl `busybox` 的 `FAILED / memory-error / UC_ERR_WRITE_UNMAPPED` 只能说明该版本/该镜像的加载问题，不能概括为 Qiling 不支持 musl；旧动态失败产物已删除。动态记录只覆盖 `cat /etc/QLTEST` 一个 applet，不覆盖网络、服务、多 applet 或厂商内核，`SUCCESS` / `sink-hit` 都不是漏洞结论。对应自检仍使用合成 MIPS ELF 与假 sandbox，只证明计划、过滤、归一化、状态分类、Hook 安装边界与黑板导入，不替代真实执行。另有一个已知边界：blocked 计划若缺 `firmware_sha256`，`qiling-import` 仍要求 64 位哈希，会把该计划判为契约失败。
 
-## 20. SchedulerRules / SchedulerResult（`scheduler-rules/1.0` / `scheduler-result/1.0`）
+## 20. SchedulerRules / SchedulerResult（`scheduler-rules/1.0` / `scheduler-result/1.1`，兼容 1.0）
 
 调度层只做确定性编排：规则把已存在的 Fact 映射成 Intent，`claim` 做统一资源准入，`complete` 把执行结果写回黑板。规则不执行命令，不调用 Qiling/QEMU，也不产生漏洞结论；真正的执行仍由 `sandbox_run.py` 与适配器完成，且必须再次经过资源准入。
 
@@ -835,13 +888,14 @@ Qiling 分支用于「目标二进制明确、依赖可构建、可用受控输�
 
 ```json
 {
-  "schema": "scheduler-result/1.0",
+  "schema": "scheduler-result/1.1",
   "intent_id": "I-7f2416177e61",
   "run_id": "RUN-2026-11-05",
   "firmware_sha256": "aaaaaaaa...",
   "status": "SUCCESS",
   "worker": "agent-1",
   "attempt": 1,
+  "lease_id": "L-1-0123456789abcdef0123456789abcdef",
   "started_at": "2026-11-05T10:44:46Z",
   "finished_at": "2026-11-05T10:45:12Z",
   "summary": "端口可达并复现 execve",
@@ -852,10 +906,10 @@ Qiling 分支用于「目标二进制明确、依赖可构建、可用受控输�
 
 | 字段 | 类型 | 必需 | 说明 |
 |---|---|---|---|
-| `schema` | string | ✅ | `scheduler-result/1.0` |
+| `schema` | string | ✅ | `scheduler-result/1.1`；`1.0` 只作历史识别，`complete` 拒绝旧版本 |
 | `intent_id` / `run_id` / `firmware_sha256` | string | ✅ | 必须与目标 Intent 及黑板绑定一致 |
 | `status` | enum | ✅ | `SUCCESS` / `PARTIAL` / `FAILED` / `BLOCKED` / `NOT_APPLICABLE` / `TIMED_OUT` |
-| `worker` / `attempt` | string / int | — | 与 `claim` 时一致；`attempt` ≥1 |
+| `worker` / `attempt` / `lease_id` | string / int / string | ✅ | 1.1 必填；必须与 `claim` 时的持有者、尝试序号、fencing token 完全一致 |
 | `started_at` / `finished_at` | string | 条件 | `finished_at` 必填；ISO 8601 带时区 |
 | `summary` | string | — | 人类可读摘要，不替代结构化证据 |
 | `evidence` | array | 条件 | 每条完整 `evidence/1.1`；必须自带 `run_id` 与 `firmware_sha256` |
@@ -866,6 +920,7 @@ Qiling 分支用于「目标二进制明确、依赖可构建、可用受控输�
 
 约束：
 
+- `scheduler-result/1.1` 的 `worker` / `attempt` / `lease_id` 是**必填**。`complete` 先做版本检查：1.0 直接 `RESULT_VERSION_UNSUPPORTED`；缺 token 或 token 不匹配当前租约时在写任何 Evidence / Fact 之前报 `STALE_LEASE` / `WORKER_MISMATCH` / `ATTEMPT_MISMATCH`。
 - `evidence` / `facts` 的 `run_id` 与 `firmware_sha256` 是**必填**字段。校验器只做交叉校验，不会替你补字段；缺字段就是契约失败。
 - 同一结果内 `evidence_id` / `fact_id` 不得重复（`DUPLICATE_ID`）；`fact.evidence_refs` 只能引用本结果里的证据，悬挂报 `DANGLING_EVIDENCE`。
 - `SUCCESS` / `PARTIAL` 必须至少产生一条 Evidence 或 Fact，否则 `RESULT_NO_OUTPUT`。执行「成功」但什么都没留下，不是成功，只是没有输出。
@@ -877,23 +932,23 @@ Qiling 分支用于「目标二进制明确、依赖可构建、可用受控输�
 |---|---|---|
 | `plan` | 按规则拓扑顺序评估 Fact；只对 `--write` 落盘；重复评估由 `dedupe_key` 去重 | `DEPENDENCY_MISSING` / `DEPENDENCY_CYCLE` / `RULE_INVALID` |
 | `next` | 只列 `READY` 的 Intent，按 `-priority`、`created_at`、`intent_id` 排序 | — |
-| `claim` | 校验 READY、`open`、`worker`；用 `check_request` 对拍策略，拒绝时 exit 5 且 Intent 保持 `open`；同时按 `--lease-seconds` 写租约（默认 900，范围 1..86400） | `RESOURCE_DENIED` / `INTENT_NOT_READY` / `INTENT_NOT_OPEN` / `LEASE_INVALID` |
-| `heartbeat` | 仅当前持有者可续租；要求 `claimed` 且 `worker` 一致，重算 `expires_at` 并写 `INTENT_LEASE_RENEWED` | `INTENT_NOT_CLAIMED` / `WORKER_MISMATCH` / `LEASE_INVALID` |
-| `reclaim` | 把租约过期的 `claimed` 转回 `open`，`reason=lease_expired`，保留 `attempts` 与结果引用；`--dry-run` 只报告 | `STATE_MISMATCH` / `ILLEGAL_TRANSITION` |
-| `complete` | 校验 result 与 Intent/worker/attempt 及租约；先写 Evidence/Fact，再改 Intent 状态；租约过期拒绝回写 | `RESULT_INVALID` / `INTENT_NOT_CLAIMED` / `WORKER_MISMATCH` / `ATTEMPT_MISMATCH` / `LEASE_EXPIRED` |
+| `claim` | 校验 READY、`open`、`worker`；`check_request` 拒绝时 exit 5 且 Intent 保持 `open`；按 `--lease-seconds` 写租约（默认 900，范围 1..86400），生成新 `lease_id` 并令 `fence=attempts` | `RESOURCE_DENIED` / `INTENT_NOT_READY` / `INTENT_NOT_OPEN` / `LEASE_INVALID` |
+| `heartbeat` | 仅当前持有者可续租；要求 `claimed`、`worker` 与 `--lease-id` 一致，重算 `expires_at`，不更换 `lease_id` / `fence` | `INTENT_NOT_CLAIMED` / `WORKER_MISMATCH` / `STALE_LEASE` / `LEASE_INVALID` |
+| `reclaim` | 把租约过期的 `claimed` 转回 `open`，`reason=lease_expired`，保留 `attempts` 与结果引用，旧 token 永久失效；`--dry-run` 只报告 | `STATE_MISMATCH` / `ILLEGAL_TRANSITION` |
+| `complete` | 先校验 result 版本与 Intent/worker/attempt/lease_id/租约过期，再写 Evidence/Fact，最后改状态；旧 token 拒绝且零副作用 | `RESULT_INVALID` / `RESULT_VERSION_UNSUPPORTED` / `INTENT_NOT_CLAIMED` / `WORKER_MISMATCH` / `ATTEMPT_MISMATCH` / `STALE_LEASE` / `LEASE_EXPIRED` |
 | `backtrack` | 从当前阶段显式回退，证据必须存在 | `PHASE_MISMATCH` / `NOT_A_BACKTRACK` / `REASON_REQUIRED` |
 
-`claim` 只做准入检查，不长期占用并发槽位；真正的槽位、预算与超时由 `sandbox_run.py` 在启动时获取。这样不会出现「调度器领了任务但不执行，槽位被空占」的情况。`complete` 先写结果再改状态，保证不会出现 Intent 已 `done` 却查不到对应证据的窗口；状态事件失败时证据仍在，可按 `result_refs` 审计并人工修复。
+`claim` 只做准入检查，不长期占用并发槽位；真正的槽位、预算与超时由 `sandbox_run.py` 在启动时获取。这样不会出现「调度器领了任务但不执行，槽位被空占」的情况。`complete` 把 Evidence/Fact 插入、`result_refs` 累积和 Intent 状态迁移放在同一条 `INTENT_COMPLETED_WITH_RESULTS` 事件里，崩溃不会留下半成品；所有 token 校验都在写任何对象之前完成。
 
 `stop_conditions` 由规则写入 Intent，执行器在满足时必须返回 `NOT_APPLICABLE` 或 `FAILED` 并说明原因，不能继续重试。调度器负责重试上限（`attempts <= max_retries` 时才回 `open`），不负责解释业务停止条件。
 
 阶段前进与回退都写入事件日志：`PHASE_ADVANCED` 只能逐阶段前进，`BACKTRACK` 只能从当前阶段回退；两者都必须带原因，`BACKTRACK` 还必须带触发证据。事件日志是唯一真相源，快照丢失可从日志重放。
 
-**租约与回收**：`claim` 写入 `lease={worker, acquired_at, heartbeat_at, expires_at, ttl_seconds}`，默认 900 秒，最大 86400 秒；`--lease-seconds` 越界或不是整数报 `LEASE_INVALID`，退出 **2**。`heartbeat` 只有持有者可调用，续租时重新计算 `expires_at` 与 `heartbeat_at`；即使租约已过期，只要 Intent 仍是 `claimed` 且 `worker` 一致，仍可续租恢复。
+**租约与回收**：`claim` 写入 `lease={worker, lease_id, fence, acquired_at, heartbeat_at, expires_at, ttl_seconds}`，默认 900 秒，最大 86400 秒；`lease_id` 形如 `L-<attempt>-<32 hex>`，`fence` 等于本次 `attempt`，同一 Intent 的旧 token 永不复用。`--lease-seconds` 越界或不是整数报 `LEASE_INVALID`，退出 **2**。`heartbeat` 必须带 `--lease-id`，只有持有者可调用，续租只重算 `expires_at` / `heartbeat_at`；旧代 token 报 `STALE_LEASE`。
 
-`reclaim` 只处理租约已过期的 `claimed`：没有 `lease` 的旧式 `claimed` 视为未过期，不回收；`lease` 不是对象也不回收；`expires_at` 缺失或非法则按过期处理。回收把状态改回 `open`、`reason=lease_expired`，保留 `attempts` 与既有 `result_refs`，不删除任何 Evidence / Fact；下一次 `claim` 令 `attempts+1`，新租约从新的领取时刻重新计算。`--dry-run` 只列出将要回收的 Intent，不写事件。
+`reclaim` 只处理租约已过期的 `claimed`：没有 `lease` 的旧式 `claimed` 视为未过期，不回收；`lease` 不是对象也不回收；`expires_at` 缺失或非法则按过期处理。回收把状态改回 `open`、`reason=lease_expired`，保留 `attempts` 与既有 `result_refs`，不删除任何 Evidence / Fact；下一次 `claim` 令 `attempts+1`，生成新 `lease_id`、`fence=attempts` 并从新的领取时刻重新计算，旧 token 永久失效。`--dry-run` 只列出将要回收的 Intent，不写事件。
 
-`complete` 在 Intent 为 `claimed` 且租约过期时报 `LEASE_EXPIRED` 并拒绝回写，Intent 保持 `claimed`；此时应先 `heartbeat` 续租，或 `reclaim` 后重新领取。资源准入仍只在 `claim` 执行：拒绝时退出 **5** 且 Intent 保持 `open`；`heartbeat` / `reclaim` / `complete` 不重做准入，也不改变退出码 5 的含义。
+`complete` 在 Intent 为 `claimed` 且租约过期时报 `LEASE_EXPIRED` 并拒绝回写，Intent 保持 `claimed`；此时应先 `heartbeat --lease-id` 续租，或 `reclaim` 后重新领取。`worker` / `attempt` / `lease_id` / `fence` 任一不匹配都报错，其中旧租约 token 报 `STALE_LEASE`，且都在写 Evidence / Fact 之前拒绝。资源准入仍只在 `claim` 执行：拒绝时退出 **5** 且 Intent 保持 `open`；`heartbeat` / `reclaim` / `complete` 不重做准入，也不改变退出码 5 的含义。
 
 命令行示例：
 
@@ -901,7 +956,7 @@ Qiling 分支用于「目标二进制明确、依赖可构建、可用受控输�
 python scripts/board_scheduler.py plan --workspace runs/audit --rules scheduler-rules.json --write
 python scripts/board_scheduler.py next --workspace runs/audit --limit 10
 python scripts/board_scheduler.py claim --workspace runs/audit --intent I-7f2416177e61 --worker agent-1 --policy sandbox-policy.json --lease-seconds 900
-python scripts/board_scheduler.py heartbeat --workspace runs/audit --intent I-7f2416177e61 --worker agent-1 --lease-seconds 900
+python scripts/board_scheduler.py heartbeat --workspace runs/audit --intent I-7f2416177e61 --worker agent-1 --lease-id L-1-0123456789abcdef0123456789abcdef --lease-seconds 900
 python scripts/board_scheduler.py reclaim --workspace runs/audit --dry-run
 python scripts/board_scheduler.py complete --workspace runs/audit --intent I-7f2416177e61 --result result.json
 python scripts/board_store.py advance --workspace runs/audit --to-phase P2 --reason "进入动态验证" --evidence E-SVC

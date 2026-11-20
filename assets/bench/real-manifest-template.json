@@ -1,0 +1,62 @@
+{
+  "schema": "bench-manifest/1.0",
+  "template": true,
+  "instructions": "本文件是 R-03 真实固件基准 manifest 模板，不是可用数据集。复制后改名并使用模板中的字段结构登记真实样本；template=true 或 samples 为空时不得用于评测。",
+  "dataset": {
+    "name": "REPLACE-real-firmware-bench",
+    "version": "0.1.0",
+    "created": "YYYY-MM-DD",
+    "kind": "real",
+    "license": "REPLACE-dataset-license",
+    "description": "REPLACE：真实厂商固件基准说明（采集范围、授权依据、复核流程、使用限制）。",
+    "real_firmware": "REPLACE：厂商/型号@固件版本 列表",
+    "real_contract": "r03/1.0",
+    "curation": {
+      "custodian": "REPLACE：数据集保管人或组织",
+      "review_process": "REPLACE：独立双人复核流程（标签依据、证据、复核人、日期）",
+      "reviewed_at": "YYYY-MM-DD"
+    }
+  },
+  "splits": {
+    "synthetic-dev": [],
+    "real-dev": [],
+    "real-holdout": [],
+    "real-negative": []
+  },
+  "sample_contract": {
+    "note": "每个真实样本必须包含以下字段；本模板 samples 为空，不包含任何真实或伪造样本。",
+    "required": [
+      "id（唯一）",
+      "path（相对 manifest 的锚点文件）",
+      "sha256（64 位小写十六进制，锚点文件）",
+      "size（锚点文件字节数）",
+      "files[]（path/sha256/size，全部文件）",
+      "arch（mips/arm/x86_64，不得为 none）",
+      "endianness（little/big）",
+      "kind（vuln/safe/hard-negative）",
+      "partition（synthetic-dev/real-dev/real-holdout/real-negative；真实样本用 real-*）",
+      "source（http(s) 原始来源 URL）",
+      "license（样本许可证）",
+      "usage_restrictions（使用限制）",
+      "acquired_at（获取日期 YYYY-MM-DD）",
+      "authorization（合法获取与测试授权说明）",
+      "vendor/model/hardware/firmware_version/filesystem",
+      "original{sha256,size,filename}（原始固件包登记，不是解包后文件）",
+      "unpack{method,tool,tool_version,result,rootfs,key_files[]}（解包工具、版本、结果摘要、rootfs 根目录、关键文件）",
+      "negative_evidence（负样本必须）",
+      "negative_evidence_reviewer（负样本必须，需独立于标注人）",
+      "negative_evidence_reviewed_at（负样本必须，YYYY-MM-DD）",
+      "distribution{allowed,terms}（分发/授权条款）",
+      "labels[]：id/category/file/line/symbol/cwe/severity/evidence/review/basis/labeler/cwe_basis/evidence_ref；reviewed 还必须有 reviewer 与 reviewed_at，且 reviewer != labeler"
+    ]
+  },
+  "samples": [],
+  "real_benchmark": {
+    "status": "pending",
+    "reason": "模板不含真实样本；真实基准必须完成采集、授权、解包、标注与独立复核后才可登记。",
+    "doc": "references/benchmark-real.md"
+  },
+  "rule_version": "1.2",
+  "tool_version": "1.0.0",
+  "notes": "template=true 的清单只能用于说明字段契约；在登记真实样本并完成独立复核前，real_firmware 必须保持 pending，报告输出 REAL_DATASET_MISSING，不得宣称真实厂商固件漏洞检出率。"
+}

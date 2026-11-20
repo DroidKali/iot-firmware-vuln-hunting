@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import errno
 import hashlib
 import json
 import os
@@ -32,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
 FAILS: list = []
 TOTAL = 0          # 实际执行的断言数：由脚本自己报，避免文档里的数字靠数日志漂移
-NGROUPS = 28       # 组数：与各处 [N/28] 表头一致，末尾会自校验，防止数字漂移
+NGROUPS = 30       # 组数：与各处 [N/30] 表头一致，末尾会自校验，防止数字漂移
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
@@ -301,7 +302,7 @@ def main() -> int:
         with open(p, "w", encoding="utf-8", newline="\n") as f:
             f.write(txt)
 
-    print("\n[1/28] fw_triage.py — 度量 / 加固画像 / 分层")
+    print("\n[1/30] fw_triage.py — 度量 / 加固画像 / 分层")
     r = run([os.path.join(HERE, "fw_triage.py"), img, "--rootfs", root, "--tier",
              "--budget", "800", "--out", metrics, "--plan", plan, "--pretty"])
     check("fw_triage 退出码 0", r.returncode == 0, r.stderr.strip()[:200])
@@ -329,7 +330,7 @@ def main() -> int:
     check("T3 含 www/index.html", "www/index.html" in set(t["t3_list"]))
     check("EALB > 0", t["ealoc_total"] > 0, str(t["ealoc_total"]))
 
-    print("\n[2/28] sink_scan.py — Layer 1 危险模式扫描")
+    print("\n[2/30] sink_scan.py — Layer 1 危险模式扫描")
     r = run([os.path.join(HERE, "sink_scan.py"), root, "--json", sinks])
     check("sink_scan 退出码 0", r.returncode == 0, r.stderr.strip()[:200])
     if r.returncode != 0:
@@ -343,19 +344,19 @@ def main() -> int:
     check("etc/passwd 不再误报 P1-S-020", ("P1-S-020", "etc/passwd") not in key)
     check("文档目录被跳过", not any(f["file"].startswith("usr/share/doc") for f in sd["findings"]))
 
-    print("\n[3/28] coverage_gate.py — 覆盖率门禁（不完整应拒绝）")
+    print("\n[3/30] coverage_gate.py — 覆盖率门禁（不完整应拒绝）")
     r = run([os.path.join(HERE, "coverage_gate.py"), "--plan", plan,
              "--verified", vpart, "--tiering", tiering])
     check("不完整输入 → 退出码 1", r.returncode == 1, f"rc={r.returncode}")
 
-    print("\n[4/28] coverage_gate.py — 覆盖率门禁（完整应通过）")
+    print("\n[4/30] coverage_gate.py — 覆盖率门禁（完整应通过）")
     out = os.path.join(base, "40-coverage.md")
     r = run([os.path.join(HERE, "coverage_gate.py"), "--plan", plan,
              "--verified", vfull, "--tiering", tiering, "--out", out])
     check("完整输入 → 退出码 0", r.returncode == 0, r.stdout.strip()[-160:])
     check("门禁报告已生成", os.path.isfile(out))
 
-    print("\n[5/28] coverage_gate.py — CVE 纪律检查（版本命中 ≠ 可利用漏洞）")
+    print("\n[5/30] coverage_gate.py — CVE 纪律检查（版本命中 ≠ 可利用漏洞）")
     bad_rep = os.path.join(base, "report-bad.md")
     with open(bad_rep, "w", encoding="utf-8") as fh:
         fh.write(
@@ -443,7 +444,7 @@ def main() -> int:
     check("⑥ 保留指针行（移动语义）→ 退出码 0", r.returncode == 0,
           r.stdout.strip()[-200:])
 
-    print("\n[6/28] coverage_gate.py — 审阅清单三方对齐（计划 ↔ 声明 ↔ 结论）")
+    print("\n[6/30] coverage_gate.py — 审阅清单三方对齐（计划 ↔ 声明 ↔ 结论）")
     review_bad = os.path.join(base, "25-review-list.md")
     with open(review_bad, "w", encoding="utf-8") as fh:
         fh.write("- [x] `www/cgi-bin/ping.cgi`\n"     # 有结论 → OK
@@ -475,7 +476,7 @@ def main() -> int:
     check("审阅清单一致 → 退出码 0", r.returncode == 0,
           r.stdout.strip()[-160:])
 
-    print("\n[7/28] coverage_gate.py — 报告 9 必填字段校验")
+    print("\n[7/30] coverage_gate.py — 报告 9 必填字段校验")
     f_bad = os.path.join(base, "report-fields-bad.md")
     with open(f_bad, "w", encoding="utf-8") as fh:
         fh.write(
@@ -511,7 +512,7 @@ def main() -> int:
     check("9 字段齐全 → 退出码 0", r.returncode == 0, r.stdout.strip()[-160:])
     check("报告模板字段不误报", _template_fields_clean())
 
-    print("\n[8/28] coverage_gate.py — G4 入口级覆盖（文件级 100% ≠ 入口级 100%）")
+    print("\n[8/30] coverage_gate.py — G4 入口级覆盖（文件级 100% ≠ 入口级 100%）")
     tj_g4 = os.path.join(base, "02-tiering-g4.json")
     with open(tj_g4, "w", encoding="utf-8") as fh:
         json.dump({"rootfs_analysis": {"tiering": {"shards": [{"items": [
@@ -553,7 +554,7 @@ def main() -> int:
              "--entrypoints", ep_ok, "--out", os.path.join(base, "40-g4c.md")])
     check("入口枚举 + 全部处置 → 退出码 0", r.returncode == 0, r.stdout.strip()[-160:])
 
-    print("\n[9/28] coverage_gate.py — G5 绕过矩阵（「有防护」≠「防护有效」）")
+    print("\n[9/30] coverage_gate.py — G5 绕过矩阵（「有防护」≠「防护有效」）")
     vp_bad = os.path.join(base, "30-claim-bad.md")
     with open(vp_bad, "w", encoding="utf-8") as fh:
         fh.write("# 结论\n\n## F-001 · x\n\n- 影响: 已鉴权，不可利用\n")
@@ -583,7 +584,7 @@ def main() -> int:
     check("G5 端到端接入 → 退出码 1", r.returncode == 1, f"rc={r.returncode}")
     check("检出绕过矩阵缺失", "绕过矩阵完备（G5）" in open(out_g5, encoding="utf-8").read())
 
-    print("\n[10/28] coverage_gate.py — G6 跨请求污点溯源（持久化来源须声明写入面）")
+    print("\n[10/30] coverage_gate.py — G6 跨请求污点溯源（持久化来源须声明写入面）")
     _F = ("- **类型**：命令注入\n- **位置**：`usr/sbin/httpd:0x1`\n- **优先级**：P1\n"
           "- **置信度**：CONFIRMED\n- **CVSS 3.1**：`AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H` = 9.8\n"
           "{src}- **Sink**：system()\n- **完整调用链**：1. a @0x1\n- **证据**：`[E1]` disasm\n")
@@ -618,7 +619,7 @@ def main() -> int:
              os.path.join(base, "40-g6b.md")])
     check("声明写入面端到端 → 退出码 0", r.returncode == 0, r.stdout.strip()[-160:])
 
-    print("\n[11/28] coverage_gate.py — G1/G2/G3 自动修复 + 类型→Base 命中")
+    print("\n[11/30] coverage_gate.py — G1/G2/G3 自动修复 + 类型→Base 命中")
     out_rec = os.path.join(base, "40-recover.md")
     r = run([os.path.join(HERE, "coverage_gate.py"), "--plan", plan,
              "--verified", vpart, "--tiering", tiering,
@@ -652,7 +653,7 @@ def main() -> int:
     check("可映射类型 → 不报",
           not _cg.check_type_base(rep_mapped, base_md)["unmapped"])
 
-    print("\n[12/28] sink_scan.py — 结构级二次过滤（正则初筛 → 结构确认 / 否定 / 回退）")
+    print("\n[12/30] sink_scan.py — 结构级二次过滤（正则初筛 → 结构确认 / 否定 / 回退）")
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     import sink_scan as _ss  # noqa
@@ -738,7 +739,7 @@ def main() -> int:
           _ss.astgrep_exit_result(2, "") is None)
 
     # ── 13. 扫描完整性 + 门禁严格性（改进计划 §3 / §4 / §6 的回归）──────────
-    print("\n[13/28] 扫描完整性与门禁严格性")
+    print("\n[13/30] 扫描完整性与门禁严格性")
 
     sz = os.path.join(base, "scanint")
     os.makedirs(sz, exist_ok=True)
@@ -900,7 +901,7 @@ def main() -> int:
     check("组数常量与表头数量一致", n_hdr == NGROUPS, f"表头 {n_hdr} / 常量 {NGROUPS}")
 
     # ── 15. 高阶污点图：写面/读面必须分属不同 action ──────────────────────────
-    print("\n[15/28] taint_graph.py — 跨请求污点图（BDG/ADG）与 G7 门禁")
+    print("\n[15/30] taint_graph.py — 跨请求污点图（BDG/ADG）与 G7 门禁")
     tg = os.path.join(base, "tg")
     os.makedirs(tg, exist_ok=True)
     TG = os.path.join(HERE, "taint_graph.py")
@@ -1081,7 +1082,7 @@ def main() -> int:
           and r.returncode != 0, f"{row.get('status')}/{row.get('required')}")
 
     # ── 16. 候选输入契约：解析失败必须可见，strict 只吃版本化输入 ─────────────
-    print("\n[16/28] 候选输入契约：解析失败可见 / strict 只接受版本化输入")
+    print("\n[16/30] 候选输入契约：解析失败可见 / strict 只接受版本化输入")
     cd16 = os.path.join(base, "cand")
     os.makedirs(cd16, exist_ok=True)
 
@@ -1181,7 +1182,7 @@ def main() -> int:
           f"rc={rr.returncode}")
 
     # ── 17. 扫描完整性 / 阶段状态 / 结构引擎：降级可见，且 strict 能阻断 ─────
-    print("\n[17/28] 扫描完整性与阶段状态：降级可见、可阻断")
+    print("\n[17/30] 扫描完整性与阶段状态：降级可见、可阻断")
     sd17 = os.path.join(base, "scangate")
     os.makedirs(sd17, exist_ok=True)
     layer1_partial = os.path.join(sz, "out2.json")
@@ -1292,7 +1293,7 @@ def main() -> int:
           f"{row.get('status')}/{row.get('required')} rc={rr.returncode}")
 
     # ── 18. 结构化契约 / 固件清单 / EALB 校准 ────────────────────────────────
-    print("\n[18/28] 契约校验（contracts.py）、FirmwareManifest、EALB 校准")
+    print("\n[18/30] 契约校验（contracts.py）、FirmwareManifest、EALB 校准")
     cd18 = os.path.join(base, "contracts")
     os.makedirs(cd18, exist_ok=True)
     CONTRACTS = os.path.join(HERE, "contracts.py")
@@ -1417,7 +1418,7 @@ def main() -> int:
           json.dumps((ee.get("targets") or {}).get("minutes") or {},
                      ensure_ascii=False))
 
-    print("\n[19/28] sandbox_run.py — 不可信固件的隔离边界（fail-closed）")
+    print("\n[19/30] sandbox_run.py — 不可信固件的隔离边界（fail-closed）")
     SANDBOX = os.path.join(HERE, "sandbox_run.py")
     sb_dir = os.path.join(base, "sandbox")
     os.makedirs(sb_dir, exist_ok=True)
@@ -1483,7 +1484,7 @@ def main() -> int:
           rr.returncode == 4, f"rc={rr.returncode}")
 
     # ── 20. 基准评估：指标可复算、严格模式不吞未复核标签、回归可阻断 ──────────
-    print("\n[20/28] bench_eval.py — 基准评估（precision/recall/回归阻断）")
+    print("\n[20/30] bench_eval.py — 基准评估（precision/recall/回归阻断）")
     BENCH = os.path.join(HERE, "bench_eval.py")
     bench_manifest = os.path.join(os.path.dirname(HERE), "assets", "bench", "manifest.json")
     bd = os.path.join(base, "bench")
@@ -1781,7 +1782,7 @@ def main() -> int:
               and "自报元数据" in p103_md_text,
               p103_md_text[:160])
     # ── 21. 黑板：契约 / 事件日志 / 快照恢复 / 状态机 ────────────────────────
-    print("\n[21/28] board_* — 黑板契约、事件日志、快照恢复与状态转换")
+    print("\n[21/30] board_* — 黑板契约、事件日志、快照恢复与状态转换")
     BOARD = os.path.join(HERE, "board_store.py")
     BEV = os.path.join(HERE, "board_events.py")
     BTR = os.path.join(HERE, "board_transitions.py")
@@ -1960,6 +1961,38 @@ def main() -> int:
           run([BOARD, "transition", "--workspace", ws21, "--candidate", "C-21",
                "--to", "pending_dynamic_validation", "--reason", "进入动态"]).returncode == 0)
 
+    # R-02：confirmed 的每个判据都必须绑定可复核的原始产物；这里生成三份
+    # 真实文件，记录其 SHA256，后面由 evidence_verify 重新计算核对。
+    art_root = os.path.join(b21, "artifacts")
+    os.makedirs(art_root, exist_ok=True)
+
+    def _artifact21(name: str, payload: dict) -> dict:
+        body = (json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+        path = os.path.join(art_root, name)
+        with open(path, "wb") as fh:
+            fh.write(body)
+        return {"path": name, "sha256": hashlib.sha256(body).hexdigest(),
+                "size": len(body), "tool": "qiling", "tool_version": "1.4.11",
+                "firmware_sha256": FW21, "target_sha256": TGT21}
+
+    art_call = _artifact21("call-path.json", {
+        "cfg_nodes": ["/cgi-bin/upnp", "execve"],
+        "cfg_edges": [["/cgi-bin/upnp", "execve"]],
+        "function": "execve", "offset": "0x401000"})
+    art_call.update({"cfg_nodes": ["/cgi-bin/upnp", "execve"],
+                     "cfg_edges": [["/cgi-bin/upnp", "execve"]],
+                     "function": "execve", "offset": "0x401000"})
+    art_input = _artifact21("input-origin.json", {
+        "request_id": "REQ-21", "field": "cmd",
+        "propagation": [{"from": "HTTP query", "to": "cmd"}]})
+    art_input.update({"request_id": "REQ-21", "field": "cmd",
+                      "propagation": [{"from": "HTTP query", "to": "cmd"}]})
+    art_sink = _artifact21("sink-exec.json", {
+        "trace_event": {"type": "execve", "sink": "execve"},
+        "function": "execve", "argv": ["/bin/sh", "-c", "id"]})
+    art_sink.update({"trace_event": {"type": "execve", "sink": "execve"},
+                     "function": "execve", "argv": ["/bin/sh", "-c", "id"]})
+
     ev21 = _wj("evidence.json", {
         "schema": "evidence/1.1", "evidence_id": "E-21", "run_id": RUN21,
         "firmware_sha256": FW21, "target_sha256": TGT21, "type": "emulation",
@@ -1968,16 +2001,21 @@ def main() -> int:
         "event": {"type": "execve", "trigger": True},
         "supports": [
             {"criterion": "sink_reachable", "kind": "call-path",
-             "details": {"path": ["/cgi-bin/upnp", "execve"]}},
+             "details": {"path": ["/cgi-bin/upnp", "execve"],
+                         "function": "execve", "offset": "0x401000",
+                         "artifact": art_call}},
             {"criterion": "user_controlled_input", "kind": "input-origin",
-             "details": {"origin": "HTTP query", "field": "cmd"}},
+             "details": {"origin": "HTTP query", "field": "cmd",
+                         "artifact": art_input}},
             {"criterion": "command_execution", "kind": "sink-execution",
-             "details": {"sink": "execve", "argv": ["/bin/sh", "-c", "id"]}}]})
+             "details": {"sink": "execve", "argv": ["/bin/sh", "-c", "id"],
+                         "artifact": art_sink}}]})
     check("board_store：记录证据",
           run([BOARD, "add", "--workspace", ws21, "--kind", "evidence",
                "--file", ev21]).returncode == 0)
     policy21 = _wj("policy.json", {
         "vuln_type": "command-injection", "target_sha256": TGT21,
+        "artifact_root": art_root,
         "criteria": {"sink_reachable": True, "user_controlled_input": True,
                      "command_execution": True},
         "criterion_evidence": {"sink_reachable": ["E-21"],
@@ -2001,7 +2039,7 @@ def main() -> int:
           rr.returncode == 0
           and any(c.get("id") == "C-21" and c.get("status") == "confirmed"
                   for c in state21c.get("candidates") or []),
-          f"rc={rr.returncode}")
+          f"rc={rr.returncode} err={rr.stderr.strip()[:300]}")
 
     # ── A02：confirmed 只接受运行时证据 + 逐判据绑定 ─────────────────────
     ev_conf_sta = _wj("evidence-confirm-static.json", {
@@ -2422,7 +2460,7 @@ def main() -> int:
               for e in st21.get("emulation_results") or [])
           and run([BOARD, "verify", "--workspace", ws21]).returncode == 0)
 
-    print("\n[22/28] resource_manager.py — 资源准入、并发排队与执行路径清单")
+    print("\n[22/30] resource_manager.py — 资源准入、并发排队与执行路径清单")
     RM = os.path.join(HERE, "resource_manager.py")
     EXECP = os.path.join(HERE, "exec_paths.py")
     q22 = os.path.join(base, "resource22")
@@ -2643,7 +2681,7 @@ def main() -> int:
           rr.returncode == 1 and _r22(bad_out).get("ok") is False,
           f"rc={rr.returncode}")
 
-    print("\n[23/28] adapter_emba.py — 离线解析 EMBA 产物、三类观察与黑板导入")
+    print("\n[23/30] adapter_emba.py — 离线解析 EMBA 产物、三类观察与黑板导入")
     ADAPTER = os.path.join(HERE, "adapter_emba.py")
     q23 = os.path.join(base, "emba23")
     src23 = os.path.join(os.path.dirname(HERE), "assets", "emba-sample")
@@ -2929,7 +2967,7 @@ def main() -> int:
           and "REQUIREMENTS_INCONSISTENT" in rr_br.stdout,
           f"rc={rr_br.returncode}")
 
-    print("\n[24/28] emu_plan.py / emu_run.py — M4 计划、沙箱执行与结果分类")
+    print("\n[24/30] emu_plan.py / emu_run.py — M4 计划、沙箱执行与结果分类")
     EMUPLAN = os.path.join(HERE, "emu_plan.py")
     EMURUN = os.path.join(HERE, "emu_run.py")
     q24 = os.path.join(base, "m4")
@@ -3164,7 +3202,7 @@ sys.exit(0)
           and (res_panic.get("emulation_id") != res_part.get("emulation_id")),
           f"{res_ok.get('emulation_id')} / {res_panic.get('emulation_id')}")
 
-    print("\n[25/28] adapter_qiling.py — 计划、事件过滤、证据归一化与黑板导入")
+    print("\n[25/30] adapter_qiling.py — 计划、事件过滤、证据归一化与黑板导入")
     ADAPTERQ = os.path.join(HERE, "adapter_qiling.py")
     q25 = os.path.join(base, "qiling25")
     fw25 = os.path.join(q25, "fw")
@@ -3441,7 +3479,7 @@ sys.exit(0)
     check("contracts.py：qiling-import 禁止 host_fallback=true",
           rr_bh.returncode == 1 and "宿主机" in rr_bh.stdout,
           f"rc={rr_bh.returncode}")
-    print("\n[26/28] board_scheduler.py — Fact→Intent、准入、重试、回写与阶段回退")
+    print("\n[26/30] board_scheduler.py — Fact→Intent、准入、重试、回写与阶段回退")
     SCHED = os.path.join(HERE, "board_scheduler.py")
     s26 = os.path.join(base, "scheduler26")
     os.makedirs(s26, exist_ok=True)
@@ -3502,8 +3540,10 @@ sys.exit(0)
           f"rc={rr_br.returncode}")
 
     result26 = {
-        "schema": "scheduler-result/1.0", "intent_id": "I-26",
+        "schema": "scheduler-result/1.1", "intent_id": "I-26",
         "run_id": RUN26, "firmware_sha256": FW26, "status": "SUCCESS",
+        "worker": "contracts-worker", "attempt": 1,
+        "lease_id": "L-1-" + "a" * 32,
         "finished_at": "2026-11-05T00:01:00Z",
         "evidence": [{"schema": "evidence/1.1", "evidence_id": "E-26",
                       "run_id": RUN26, "firmware_sha256": FW26,
@@ -3518,9 +3558,30 @@ sys.exit(0)
                    "observed_at": "2026-11-05T00:00:30Z"}],
     }
     result26_path = _w26("result.json", result26)
-    check("contracts.py：scheduler-result 合法样本通过",
+    check("contracts.py：scheduler-result/1.1 合法样本（含 worker/attempt/lease_id）通过",
           run([CONTRACTS, "--kind", "scheduler-result",
                "--file", result26_path]).returncode == 0)
+    legacy_result = json.loads(json.dumps(result26))
+    legacy_result["schema"] = "scheduler-result/1.0"
+    for _key in ("worker", "attempt", "lease_id"):
+        legacy_result.pop(_key)
+    legacy_path = _w26("result-legacy.json", legacy_result)
+    check("contracts.py：旧 scheduler-result/1.0 仍可被校验器识别（回写由 complete 拒绝）",
+          run([CONTRACTS, "--kind", "scheduler-result",
+               "--file", legacy_path]).returncode == 0)
+    for _label, _mutate in (
+            ("缺 worker", lambda doc: doc.pop("worker")),
+            ("缺 attempt", lambda doc: doc.pop("attempt")),
+            ("缺 lease_id", lambda doc: doc.pop("lease_id")),
+            ("attempt=0", lambda doc: doc.__setitem__("attempt", 0)),
+    ):
+        _broken = json.loads(json.dumps(result26))
+        _mutate(_broken)
+        _broken_path = _w26("result-broken.json", _broken)
+        _rr_broken = run([CONTRACTS, "--kind", "scheduler-result",
+                          "--file", _broken_path])
+        check(f"contracts.py：scheduler-result/1.1 {_label} → 拒绝",
+              _rr_broken.returncode == 1, f"rc={_rr_broken.returncode}")
     empty_result = json.loads(json.dumps(result26))
     empty_result["evidence"] = []
     empty_result["facts"] = []
@@ -3598,13 +3659,16 @@ sys.exit(0)
 
     rr_c26, claim26 = _s26("claim", "--workspace", ws26, "--intent", iid26,
                            "--worker", "agent-26")
-    check("scheduler：准入通过后领取，attempts=1 且状态为 claimed",
-          rr_c26.returncode == 0 and claim26.get("attempts") == 1,
-          f"rc={rr_c26.returncode} {claim26}")
+    lease26 = (claim26.get("lease") or {}).get("lease_id")
+    check("scheduler：准入通过后领取，attempts=1、lease_id/fence 绑定第 1 次尝试",
+          rr_c26.returncode == 0 and claim26.get("attempts") == 1
+          and (claim26.get("lease") or {}).get("fence") == 1
+          and re.fullmatch(r"L-1-[0-9a-f]{32}", lease26 or "") is not None,
+          f"rc={rr_c26.returncode} lease={claim26.get('lease')}")
 
-    fail26 = {"schema": "scheduler-result/1.0", "intent_id": iid26,
+    fail26 = {"schema": "scheduler-result/1.1", "intent_id": iid26,
               "run_id": RUN26, "firmware_sha256": FW26, "status": "TIMED_OUT",
-              "worker": "agent-26", "attempt": 1,
+              "worker": "agent-26", "attempt": 1, "lease_id": lease26,
               "finished_at": "2026-11-05T00:02:00Z",
               "failure": {"code": "TIMEOUT", "message": "超时",
                           "category": "timeout", "retryable": True},
@@ -3621,6 +3685,85 @@ sys.exit(0)
                          "source": {"type": "dynamic", "tool": "sandbox"},
                          "observed_at": "2026-11-05T00:01:30Z"}]}
     fail26_path = _w26("fail1.json", fail26)
+
+    # 负向：绑定字段缺失、旧代际/错名都在写 Evidence/Fact 之前拒绝，黑板无副作用。
+    st_before_neg = _r26(os.path.join(ws26, "audit-board.json"))
+    ev_before_neg = len(st_before_neg.get("evidence") or [])
+    fact_before_neg = len(st_before_neg.get("facts") or [])
+
+    def _broken26(name, mutate):
+        doc = json.loads(json.dumps(fail26))
+        mutate(doc)
+        return _w26(name, doc)
+
+    def _late_ev26():
+        doc = json.loads(json.dumps(fail26))
+        doc["lease_id"] = "L-1-" + "b" * 32
+        doc["evidence"][0]["evidence_id"] = "E-LATE-26"
+        doc["facts"][0]["fact_id"] = "F-LATE-26"
+        doc["facts"][0]["evidence_refs"] = ["E-LATE-26"]
+        return _w26("late-ev.json", doc)
+
+    _neg_cases = [
+        ("缺 worker", _broken26("no-worker.json", lambda d: d.pop("worker")),
+         "WORKER_REQUIRED", 2),
+        ("缺 attempt", _broken26("no-attempt.json", lambda d: d.pop("attempt")),
+         "ATTEMPT_REQUIRED", 2),
+        ("缺 lease_id", _broken26("no-lease.json", lambda d: d.pop("lease_id")),
+         "LEASE_ID_MISSING", 2),
+        ("worker 不匹配", _broken26("wrong-worker.json",
+                                 lambda d: d.__setitem__("worker", "agent-26x")),
+         "WORKER_MISMATCH", 1),
+        ("旧 attempt", _broken26("old-attempt.json",
+                               lambda d: d.__setitem__("attempt", 2)),
+         "ATTEMPT_MISMATCH", 1),
+        ("旧 lease_id", _broken26("old-lease.json", lambda d: d.__setitem__(
+            "lease_id", "L-1-" + "b" * 32)),
+         "STALE_LEASE", 1),
+        ("旧 schema 1.0", _broken26("result-v10.json", lambda d: (
+            d.__setitem__("schema", "scheduler-result/1.0"),
+            d.pop("worker"), d.pop("attempt"), d.pop("lease_id"))),
+         "RESULT_VERSION_UNSUPPORTED", 1),
+        ("迟到旧代际结果", _late_ev26(), "STALE_LEASE", 1),
+    ]
+    for _label, _path, _code, _rc in _neg_cases:
+        _rr_neg, _obj_neg = _s26("complete", "--workspace", ws26,
+                                 "--intent", iid26, "--result", _path)
+        check(f"scheduler：complete 拒绝{_label}（{_code}）",
+              _rr_neg.returncode == _rc and _obj_neg.get("code") == _code,
+              f"rc={_rr_neg.returncode} code={_obj_neg.get('code')}")
+    st_after_neg = _r26(os.path.join(ws26, "audit-board.json"))
+    neg_row = next(i for i in st_after_neg["intents"] if i.get("intent_id") == iid26)
+    check("scheduler：被拒结果不写 Evidence/Fact、不增长 revision，Intent 仍 claimed",
+          st_after_neg.get("revision") == st_before_neg.get("revision")
+          and len(st_after_neg.get("evidence") or []) == ev_before_neg
+          and len(st_after_neg.get("facts") or []) == fact_before_neg
+          and "E-LATE-26" not in {e.get("evidence_id")
+                                  for e in st_after_neg.get("evidence") or []}
+          and neg_row.get("status") == "claimed",
+          f"rev={st_before_neg.get('revision')}->{st_after_neg.get('revision')} "
+          f"ev={ev_before_neg}->{len(st_after_neg.get('evidence') or [])}")
+
+    rr_hb_noid = run([SCHED, "heartbeat", "--workspace", ws26,
+                      "--intent", iid26, "--worker", "agent-26"])
+    check("scheduler：heartbeat 缺 --lease-id → 参数错误（rc2）",
+          rr_hb_noid.returncode == 2, f"rc={rr_hb_noid.returncode}")
+    rr_hb_stale, hb_stale = _s26(
+        "heartbeat", "--workspace", ws26, "--intent", iid26,
+        "--worker", "agent-26", "--lease-id", "L-1-" + "c" * 32)
+    check("scheduler：heartbeat 使用旧 lease_id → STALE_LEASE",
+          rr_hb_stale.returncode == 1 and hb_stale.get("code") == "STALE_LEASE",
+          f"rc={rr_hb_stale.returncode} code={hb_stale.get('code')}")
+    rr_hb26, hb26 = _s26("heartbeat", "--workspace", ws26, "--intent", iid26,
+                         "--worker", "agent-26", "--lease-id", lease26,
+                         "--lease-seconds", "60")
+    check("scheduler：heartbeat 用当前 lease_id 续租且 lease_id/fence 不变",
+          rr_hb26.returncode == 0
+          and (hb26.get("lease") or {}).get("lease_id") == lease26
+          and (hb26.get("lease") or {}).get("fence") == 1
+          and hb26.get("attempts") == 1,
+          f"rc={rr_hb26.returncode} lease={hb26.get('lease')}")
+
     rr_f26, retry26 = _s26("complete", "--workspace", ws26, "--intent", iid26,
                            "--result", fail26_path)
     st_retry = _r26(os.path.join(ws26, "audit-board.json"))
@@ -3632,12 +3775,36 @@ sys.exit(0)
           f"rc={rr_f26.returncode} {retry26} refs={retry_row.get('result_refs')}")
     rr_c26b, claim26b = _s26("claim", "--workspace", ws26, "--intent", iid26,
                              "--worker", "agent-26b")
-    check("scheduler：重试领取 attempts 递增到 2",
-          rr_c26b.returncode == 0 and claim26b.get("attempts") == 2,
-          f"rc={rr_c26b.returncode} {claim26b}")
+    lease26b = (claim26b.get("lease") or {}).get("lease_id")
+    check("scheduler：重试领取 attempts=2 且生成新一代 lease_id/fence",
+          rr_c26b.returncode == 0 and claim26b.get("attempts") == 2
+          and (claim26b.get("lease") or {}).get("fence") == 2
+          and lease26b != lease26
+          and re.fullmatch(r"L-2-[0-9a-f]{32}", lease26b or "") is not None,
+          f"rc={rr_c26b.returncode} lease={claim26b.get('lease')}")
+
+    _stale2_path = _broken26("fail2-stale.json", lambda d: (
+        d.__setitem__("attempt", 2),
+        d.__setitem__("worker", "agent-26b"),
+        d.__setitem__("lease_id", lease26)))
+    _rr_stale2, _obj_stale2 = _s26("complete", "--workspace", ws26,
+                                   "--intent", iid26, "--result", _stale2_path)
+    check("scheduler：新 attempt + 旧 lease_id → STALE_LEASE（旧租约永久失效）",
+          _rr_stale2.returncode == 1
+          and _obj_stale2.get("code") == "STALE_LEASE",
+          f"rc={_rr_stale2.returncode} code={_obj_stale2.get('code')}")
+    _old_attempt_path = _broken26("fail2-old-attempt.json", lambda d: (
+        d.__setitem__("worker", "agent-26b"),
+        d.__setitem__("lease_id", lease26b)))
+    _rr_oa, _obj_oa = _s26("complete", "--workspace", ws26,
+                           "--intent", iid26, "--result", _old_attempt_path)
+    check("scheduler：当前 lease + 旧 attempt=1 → ATTEMPT_MISMATCH",
+          _rr_oa.returncode == 1 and _obj_oa.get("code") == "ATTEMPT_MISMATCH",
+          f"rc={_rr_oa.returncode} code={_obj_oa.get('code')}")
 
     fail26["attempt"] = 2
     fail26["worker"] = "agent-26b"
+    fail26["lease_id"] = lease26b
     # 每次尝试的证据/事实必须有自己的 ID；复用上一轮 ID 会被原子回写拒绝。
     fail26["evidence"][0]["evidence_id"] = "E-FAIL2-26"
     fail26["facts"][0]["fact_id"] = "F-FAIL2-26"
@@ -3654,6 +3821,24 @@ sys.exit(0)
           and set(failed_row.get("result_refs") or []) == {
               "E-FAIL-26", "F-FAIL-26", "E-FAIL2-26", "F-FAIL2-26"},
           f"rc={rr_f26b.returncode} row={failed_row.get('status')}/{failed_row.get('outcome')}")
+    rev_failed = st_fail.get("revision")
+    rr_dup2, dup2 = _s26("complete", "--workspace", ws26, "--intent", iid26,
+                         "--result", fail26_path2)
+    st_dup2 = _r26(os.path.join(ws26, "audit-board.json"))
+    check("scheduler：终态重复 complete → duplicate，revision/证据不增长",
+          rr_dup2.returncode == 0 and dup2.get("duplicate") is True
+          and st_dup2.get("revision") == rev_failed
+          and len(st_dup2.get("evidence") or []) == len(st_fail.get("evidence") or []),
+          f"rc={rr_dup2.returncode} dup={dup2.get('duplicate')}")
+    _late_terminal = _broken26("terminal-old-lease.json", lambda d: (
+        d.__setitem__("attempt", 2),
+        d.__setitem__("worker", "agent-26b"),
+        d.__setitem__("lease_id", lease26)))
+    _rr_lt, _obj_lt = _s26("complete", "--workspace", ws26,
+                           "--intent", iid26, "--result", _late_terminal)
+    check("scheduler：终态后旧 lease_id 迟到结果 → STALE_LEASE",
+          _rr_lt.returncode == 1 and _obj_lt.get("code") == "STALE_LEASE",
+          f"rc={_rr_lt.returncode} code={_obj_lt.get('code')}")
 
     fact_svc2 = json.loads(json.dumps(fact_svc_doc))
     fact_svc2["fact_id"] = "F-SVC-27"
@@ -3667,11 +3852,12 @@ sys.exit(0)
           and created27[0].get("from") == ["F-SVC-27"],
           f"rc={rr_p27.returncode} created={len(created27)}")
     iid27 = created27[0]["intent_id"]
-    rr_c27, _ = _s26("claim", "--workspace", ws26, "--intent", iid27,
-                     "--worker", "agent-27")
-    ok26 = {"schema": "scheduler-result/1.0", "intent_id": iid27,
+    rr_c27, claim27 = _s26("claim", "--workspace", ws26, "--intent", iid27,
+                           "--worker", "agent-27")
+    lease27 = (claim27.get("lease") or {}).get("lease_id")
+    ok26 = {"schema": "scheduler-result/1.1", "intent_id": iid27,
             "run_id": RUN26, "firmware_sha256": FW26, "status": "SUCCESS",
-            "worker": "agent-27", "attempt": 1,
+            "worker": "agent-27", "attempt": 1, "lease_id": lease27,
             "finished_at": "2026-11-05T00:03:00Z",
             "evidence": [{"schema": "evidence/1.1", "evidence_id": "E-OK-26",
                           "run_id": RUN26, "firmware_sha256": FW26,
@@ -3695,6 +3881,21 @@ sys.exit(0)
           and set(done_row.get("result_refs") or []) == {"E-OK-26", "F-OK-26"}
           and any(e.get("evidence_id") == "E-OK-26" for e in st_ok.get("evidence") or []),
           f"rc={rr_ok26.returncode} refs={done_row.get('result_refs')}")
+    dup_ok = json.loads(json.dumps(ok26))
+    dup_ok["evidence"][0]["evidence_id"] = "E-DUP-26"
+    dup_ok["facts"][0]["fact_id"] = "F-DUP-26"
+    dup_ok["facts"][0]["evidence_refs"] = ["E-DUP-26"]
+    dup_ok_path = _w26("ok-dup.json", dup_ok)
+    rev_done = st_ok.get("revision")
+    rr_dup_ok, dup_ok_res = _s26("complete", "--workspace", ws26,
+                                 "--intent", iid27, "--result", dup_ok_path)
+    st_dup_ok = _r26(os.path.join(ws26, "audit-board.json"))
+    check("scheduler：相同 worker/attempt/lease 的重复 complete 幂等，不写入新证据",
+          rr_dup_ok.returncode == 0 and dup_ok_res.get("duplicate") is True
+          and st_dup_ok.get("revision") == rev_done
+          and "E-DUP-26" not in {e.get("evidence_id")
+                                 for e in st_dup_ok.get("evidence") or []},
+          f"rc={rr_dup_ok.returncode} dup={dup_ok_res.get('duplicate')}")
 
     rr_adv = run([BOARD, "advance", "--workspace", ws26, "--to-phase", "P1",
                   "--reason", "进入静态分析", "--evidence", "E-SVC-26"])
@@ -3719,7 +3920,9 @@ sys.exit(0)
           and st_skip26.get("phase") == "P0",
           f"rc={rr_skip26.returncode} phase={st_skip26.get('phase')}")
 
-    # P2-03：领取租约、心跳、过期拒绝与回收
+    # P2-03：领取租约、 fencing token、心跳、过期拒绝与回收。
+    # 租约代际 = Intent.attempts（fence 单调递增）；lease_id 每次 claim 重新生成，
+    # reclaim 之后旧 lease_id 永久失效，旧 worker 的迟到心跳/结果都会被拒绝。
     ws_lease = os.path.join(s26, "lease")
     run([BOARD, "init", "--workspace", ws_lease, "--run-id", "RUN-LEASE26",
          "--firmware-sha256", FW26])
@@ -3743,35 +3946,52 @@ sys.exit(0)
     iid_lease = (plan_lease.get("created") or [{}])[0].get("intent_id")
     rr_claim_lease, claim_lease = _s26("claim", "--workspace", ws_lease,
                                        "--intent", iid_lease, "--worker", "lease-w1",
-                                       "--lease-seconds", "1")
-    check("scheduler：claim 写入租约（expires_at/ttl）且 attempts=1",
+                                       "--lease-seconds", "60")
+    lease_id1 = (claim_lease.get("lease") or {}).get("lease_id")
+    check("scheduler：claim 写入租约（expires_at/ttl、lease_id、fence=1）且 attempts=1",
           rr_claim_lease.returncode == 0
-          and (claim_lease.get("lease") or {}).get("ttl_seconds") == 1
+          and (claim_lease.get("lease") or {}).get("ttl_seconds") == 60
           and (claim_lease.get("lease") or {}).get("worker") == "lease-w1"
+          and (claim_lease.get("lease") or {}).get("fence") == 1
+          and re.fullmatch(r"L-1-[0-9a-f]{32}", lease_id1 or "") is not None
           and claim_lease.get("attempts") == 1,
           f"rc={rr_claim_lease.returncode} lease={claim_lease.get('lease')}")
 
+    rr_hb_noid = run([SCHED, "heartbeat", "--workspace", ws_lease,
+                      "--intent", iid_lease, "--worker", "lease-w1"])
+    check("scheduler：heartbeat 缺 --lease-id → 参数错误（rc2）",
+          rr_hb_noid.returncode == 2, f"rc={rr_hb_noid.returncode}")
     rr_hb_wrong, hb_wrong = _s26("heartbeat", "--workspace", ws_lease,
-                                 "--intent", iid_lease, "--worker", "lease-w2")
+                                 "--intent", iid_lease, "--worker", "lease-w2",
+                                 "--lease-id", lease_id1)
     check("scheduler：非持有者不能续租（WORKER_MISMATCH）",
           rr_hb_wrong.returncode == 1 and hb_wrong.get("code") == "WORKER_MISMATCH",
           f"rc={rr_hb_wrong.returncode} code={hb_wrong.get('code')}")
+    rr_hb_stale, hb_stale = _s26("heartbeat", "--workspace", ws_lease,
+                                 "--intent", iid_lease, "--worker", "lease-w1",
+                                 "--lease-id", "L-1-" + "c" * 32)
+    check("scheduler：heartbeat 用旧 lease_id → STALE_LEASE",
+          rr_hb_stale.returncode == 1 and hb_stale.get("code") == "STALE_LEASE",
+          f"rc={rr_hb_stale.returncode} code={hb_stale.get('code')}")
     rr_hb, hb = _s26("heartbeat", "--workspace", ws_lease, "--intent", iid_lease,
-                     "--worker", "lease-w1", "--lease-seconds", "60")
-    check("scheduler：heartbeat 续租并刷新租约时长",
+                     "--worker", "lease-w1", "--lease-id", lease_id1,
+                     "--lease-seconds", "60")
+    check("scheduler：heartbeat 续租只刷新时间，lease_id/fence 保持不变",
           rr_hb.returncode == 0
           and (hb.get("lease") or {}).get("ttl_seconds") == 60
+          and (hb.get("lease") or {}).get("lease_id") == lease_id1
+          and (hb.get("lease") or {}).get("fence") == 1
           and hb.get("attempts") == 1,
           f"rc={rr_hb.returncode} lease={hb.get('lease')}")
     _s26("heartbeat", "--workspace", ws_lease, "--intent", iid_lease,
-         "--worker", "lease-w1", "--lease-seconds", "1")
+         "--worker", "lease-w1", "--lease-id", lease_id1, "--lease-seconds", "1")
     time.sleep(2.2)
 
     expired_result = _w26("lease-result.json", {
-        "schema": "scheduler-result/1.0", "intent_id": iid_lease,
+        "schema": "scheduler-result/1.1", "intent_id": iid_lease,
         "run_id": "RUN-LEASE26", "firmware_sha256": FW26, "status": "FAILED",
         "finished_at": "2026-11-05T00:10:00Z", "worker": "lease-w1",
-        "attempt": 1,
+        "attempt": 1, "lease_id": lease_id1,
         "failure": {"code": "timeout", "message": "租约过期",
                     "category": "timeout", "retryable": False}})
     rr_exp, exp = _s26("complete", "--workspace", ws_lease, "--intent", iid_lease,
@@ -3793,24 +4013,97 @@ sys.exit(0)
     rr_rec, rec = _s26("reclaim", "--workspace", ws_lease)
     st_rec = _r26(os.path.join(ws_lease, "audit-board.json"))
     rec_row = next(i for i in st_rec["intents"] if i.get("intent_id") == iid_lease)
-    check("scheduler：reclaim 把过期 claimed 回收为 open 并清空租约",
+    check("scheduler：reclaim 把过期 claimed 回收为 open，清空租约但保留 last_lease_id",
           rr_rec.returncode == 0 and rec.get("count") == 1
           and rec_row.get("status") == "open" and "lease" not in rec_row
-          and rec_row.get("worker") in (None, ""),
-          f"rc={rr_rec.returncode} status={rec_row.get('status')}")
+          and rec_row.get("worker") in (None, "")
+          and rec_row.get("last_lease_id") == lease_id1,
+          f"rc={rr_rec.returncode} status={rec_row.get('status')} "
+          f"last={rec_row.get('last_lease_id')}")
+
+    rr_hb_after, hb_after = _s26("heartbeat", "--workspace", ws_lease,
+                                 "--intent", iid_lease, "--worker", "lease-w1",
+                                 "--lease-id", lease_id1)
+    check("scheduler：reclaim 后旧 lease_id 心跳 → INTENT_NOT_CLAIMED",
+          rr_hb_after.returncode == 1
+          and hb_after.get("code") == "INTENT_NOT_CLAIMED",
+          f"rc={rr_hb_after.returncode} code={hb_after.get('code')}")
+    rr_exp2, exp2 = _s26("complete", "--workspace", ws_lease,
+                         "--intent", iid_lease, "--result", expired_result)
+    check("scheduler：reclaim 后旧租约结果 → INTENT_NOT_CLAIMED",
+          rr_exp2.returncode == 1 and exp2.get("code") == "INTENT_NOT_CLAIMED",
+          f"rc={rr_exp2.returncode} code={exp2.get('code')}")
+
+    # worker 名可以复用（lease-w1 再次领取），但代际必须前进且 lease_id 必须是新的。
     rr_reclaim_claim, reclaim_claim = _s26(
         "claim", "--workspace", ws_lease, "--intent", iid_lease,
-        "--worker", "lease-w2", "--lease-seconds", "60")
-    check("scheduler：回收后可由新 worker 领取，attempts 递增且新租约生效",
+        "--worker", "lease-w1", "--lease-seconds", "60")
+    lease_id2 = (reclaim_claim.get("lease") or {}).get("lease_id")
+    check("scheduler：回收后同名 worker 再领取，attempts/fence 递增且 lease_id 不复用",
           rr_reclaim_claim.returncode == 0 and reclaim_claim.get("attempts") == 2
-          and (reclaim_claim.get("lease") or {}).get("worker") == "lease-w2",
-          f"rc={rr_reclaim_claim.returncode} attempts={reclaim_claim.get('attempts')}")
+          and (reclaim_claim.get("lease") or {}).get("worker") == "lease-w1"
+          and (reclaim_claim.get("lease") or {}).get("fence") == 2
+          and lease_id2 != lease_id1
+          and re.fullmatch(r"L-2-[0-9a-f]{32}", lease_id2 or "") is not None,
+          f"rc={rr_reclaim_claim.returncode} lease={reclaim_claim.get('lease')}")
+
+    with open(expired_result, encoding="utf-8") as _fh:
+        _late2 = json.load(_fh)
+    _late2["attempt"] = 2
+    _late2["lease_id"] = lease_id1
+    _late2_path = _w26("lease-late2.json", _late2)
+    st_late2_before = _r26(os.path.join(ws_lease, "audit-board.json"))
+    rr_late2, late2 = _s26("complete", "--workspace", ws_lease,
+                           "--intent", iid_lease, "--result", _late2_path)
+    st_late2 = _r26(os.path.join(ws_lease, "audit-board.json"))
+    late2_row = next(i for i in st_late2["intents"]
+                     if i.get("intent_id") == iid_lease)
+    check("scheduler：新代际下旧 lease_id 结果 → STALE_LEASE，且不得写黑板",
+          rr_late2.returncode == 1 and late2.get("code") == "STALE_LEASE"
+          and st_late2.get("revision") == st_late2_before.get("revision")
+          and late2_row.get("status") == "claimed",
+          f"rc={rr_late2.returncode} code={late2.get('code')}")
+
+    retry_result = _w26("lease-retry.json", {
+        "schema": "scheduler-result/1.1", "intent_id": iid_lease,
+        "run_id": "RUN-LEASE26", "firmware_sha256": FW26, "status": "FAILED",
+        "finished_at": "2026-11-05T00:20:00Z", "worker": "lease-w1",
+        "attempt": 2, "lease_id": lease_id2,
+        "failure": {"code": "timeout", "message": "第二次尝试仍超时",
+                    "category": "timeout", "retryable": False},
+        "evidence": [{"schema": "evidence/1.1", "evidence_id": "E-RETRY-26",
+                      "run_id": "RUN-LEASE26", "firmware_sha256": FW26,
+                      "type": "dynamic", "observed_at": "2026-11-05T00:19:30Z",
+                      "status": "failed", "limitations": ["执行超时"],
+                      "source": {"type": "dynamic", "tool": "sandbox"},
+                      "event": {"type": "execve", "trigger": False}}],
+        "facts": [{"schema": "fact/1.0", "fact_id": "F-RETRY-26",
+                   "run_id": "RUN-LEASE26", "firmware_sha256": FW26,
+                   "type": "syscall", "value": {"name": "execve"},
+                   "evidence_refs": ["E-RETRY-26"],
+                   "source": {"type": "dynamic", "tool": "sandbox"},
+                   "observed_at": "2026-11-05T00:19:30Z"}]})
+    rr_retry, retry_lease = _s26("complete", "--workspace", ws_lease,
+                                 "--intent", iid_lease, "--result", retry_result)
+    st_retry_lease = _r26(os.path.join(ws_lease, "audit-board.json"))
+    retry_lease_row = next(i for i in st_retry_lease["intents"]
+                           if i.get("intent_id") == iid_lease)
+    check("scheduler：新代际结果正常回写，旧代际证据不污染终态",
+          rr_retry.returncode == 0 and retry_lease.get("status") == "failed"
+          and retry_lease_row.get("outcome") == "failed"
+          and set(retry_lease_row.get("result_refs") or [])
+          >= {"E-RETRY-26", "F-RETRY-26"}
+          and retry_lease_row.get("completed_lease_id") == lease_id2,
+          f"rc={rr_retry.returncode} outcome={retry_lease_row.get('outcome')}")
+    rr_v_lease = run([BOARD, "verify", "--workspace", ws_lease])
+    check("黑板：租约回收/重试工作区 verify 通过（事件链与快照一致）",
+          rr_v_lease.returncode == 0, rr_v_lease.stdout.strip()[:200])
 
     rr_v26 = run([BOARD, "verify", "--workspace", ws26])
     check("黑板：M7 全流程后 verify 通过（事件链与快照一致）",
           rr_v26.returncode == 0, rr_v26.stdout.strip()[:200])
 
-    print("\n[27/28] tool_index.py — Phase 0 工具盘点、缺口路径与安装策略")
+    print("\n[27/30] tool_index.py — Phase 0 工具盘点、缺口路径与安装策略")
     TOOL_INDEX = os.path.join(HERE, "tool_index.py")
     t27 = os.path.join(base, "toolindex27")
     os.makedirs(t27, exist_ok=True)
@@ -3941,7 +4234,7 @@ sys.exit(0)
           rr_strict.returncode == 0, f"rc={rr_strict.returncode}")
 
 
-    print("\n[28/28] 故障注入 — 并发写、CAS、原子回写、崩溃恢复与隔离默认值")
+    print("\n[28/30] 故障注入 — 并发写、CAS、原子回写、崩溃恢复与隔离默认值")
     t28 = os.path.join(base, "fault28")
     SINK28 = os.path.join(HERE, "sink_scan.py")
     os.makedirs(t28, exist_ok=True)
@@ -4059,6 +4352,124 @@ sys.exit(0)
     check("原子回写失败后 Intent 仍为 claimed，可安全重试",
           st_after.get("status") == "claimed", str(st_after.get("status")))
 
+    import board_events as _be28
+    real_dir = _be28.fsync_dir(t28)
+    check("目录 fsync：本平台结果明确，文件描述符已关闭",
+          real_dir.get("status") in ("synced", "unsupported")
+          and real_dir.get("fd_closed") is True,
+          f"status={real_dir.get('status')} fd_closed={real_dir.get('fd_closed')}")
+
+    def _fsync_case28(*, open_exc=None, fsync_exc=None, close_exc=None):
+        orig = (_be28.os.name, _be28.os.open, _be28.os.fsync, _be28.os.close)
+        seen = {"closed": [], "opened": 0}
+
+        def fake_open(path, flags):
+            seen["opened"] += 1
+            if open_exc is not None:
+                raise open_exc
+            return 99
+
+        def fake_fsync(fd):
+            if fsync_exc is not None:
+                raise fsync_exc
+            return None
+
+        def fake_close(fd):
+            seen["closed"].append(fd)
+            if close_exc is not None:
+                raise close_exc
+            return None
+
+        try:
+            _be28.os.name = "posix"
+            _be28.os.open = fake_open
+            _be28.os.fsync = fake_fsync
+            _be28.os.close = fake_close
+            try:
+                res = _be28.fsync_dir(t28)
+                err = None
+            except _be28.BoardEventError as exc:
+                res, err = None, exc
+        finally:
+            (_be28.os.name, _be28.os.open,
+             _be28.os.fsync, _be28.os.close) = orig
+        return res, err, seen
+
+    res_unsup, err_unsup, seen_unsup = _fsync_case28(
+        fsync_exc=OSError(errno.ENOTSUP, "not supported"))
+    check("目录 fsync：明确不支持时降级且关闭 fd",
+          res_unsup is not None and res_unsup.get("status") == "unsupported"
+          and seen_unsup.get("closed") == [99],
+          f"status={(res_unsup or {}).get('status')} closed={seen_unsup.get('closed')}")
+
+    res_eio, err_eio, seen_eio = _fsync_case28(
+        fsync_exc=OSError(errno.EIO, "disk error"))
+    check("目录 fsync：真实 I/O 错误不静默成功，且仍关闭 fd",
+          err_eio is not None and err_eio.code == "DIR_FSYNC_FAILED"
+          and seen_eio.get("closed") == [99],
+          f"code={getattr(err_eio, 'code', None)} closed={seen_eio.get('closed')}")
+
+    res_open, err_open, seen_open = _fsync_case28(
+        open_exc=OSError(errno.EACCES, "denied"))
+    check("目录 fsync：os.open 失败给出明确错误",
+          err_open is not None and err_open.code == "DIR_FSYNC_FAILED"
+          and seen_open.get("opened") == 1,
+          f"code={getattr(err_open, 'code', None)}")
+
+    res_close, err_close, seen_close = _fsync_case28(
+        close_exc=OSError(errno.EIO, "close failed"))
+    check("目录 fsync：关闭 fd 失败不静默",
+          err_close is not None and err_close.code == "DIR_FSYNC_CLOSE_FAILED"
+          and seen_close.get("closed") == [99],
+          f"code={getattr(err_close, 'code', None)}")
+
+    ev28_path = os.path.join(ws28, "audit-events.jsonl")
+    with open(ev28_path, encoding="utf-8") as fh:
+        event28 = json.loads(fh.readline())
+    perr_path = os.path.join(t28, "fsync-file.jsonl")
+    orig_fsync = _be28.os.fsync
+    try:
+        _be28.os.fsync = lambda fd: (_ for _ in ()).throw(
+            OSError(errno.EIO, "file fsync failed"))
+        try:
+            _be28.append_event(perr_path, dict(event28))
+            file_err = None
+        except _be28.BoardEventError as exc:
+            file_err = exc
+    finally:
+        _be28.os.fsync = orig_fsync
+    check("事件写入：文件 fsync 失败不返回成功",
+          file_err is not None and file_err.code == "FILE_FSYNC_FAILED",
+          f"code={getattr(file_err, 'code', None)}")
+
+    direrr_path = os.path.join(t28, "fsync-dir.jsonl")
+    orig = (_be28.os.name, _be28.os.open, _be28.os.fsync, _be28.os.close)
+    calls28 = {"n": 0, "closed": []}
+    try:
+        _be28.os.name = "posix"
+        _be28.os.open = lambda path, flags: 99
+        _be28.os.close = lambda fd: calls28["closed"].append(fd)
+
+        def _fsync_then_fail(fd):
+            calls28["n"] += 1
+            if calls28["n"] >= 2:
+                raise OSError(errno.EIO, "dir fsync failed")
+            return None
+
+        _be28.os.fsync = _fsync_then_fail
+        try:
+            _be28.append_event(direrr_path, dict(event28))
+            dir_err = None
+        except _be28.BoardEventError as exc:
+            dir_err = exc
+    finally:
+        (_be28.os.name, _be28.os.open,
+         _be28.os.fsync, _be28.os.close) = orig
+    check("事件写入：目录 fsync 失败报 EVENT_NOT_DURABLE",
+          dir_err is not None and dir_err.code == "EVENT_NOT_DURABLE"
+          and calls28.get("closed") == [99],
+          f"code={getattr(dir_err, 'code', None)} closed={calls28.get('closed')}")
+
     board_file = os.path.join(ws28, "audit-board.json")
     with open(board_file, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("{broken snapshot")
@@ -4152,6 +4563,124 @@ sys.exit(0)
     check("真实基准门禁：合成集 + real_firmware=pending → 拒绝",
           rr_br.returncode == 1 and "真实固件基准尚未建立" in rr_br.stderr,
           f"rc={rr_br.returncode}")
+
+
+    print("\n[29/30] report_lint.py — 审计简报结构、状态词与证据定位")
+    t29 = os.path.join(base, "reportlint29")
+    os.makedirs(t29, exist_ok=True)
+    report_lint = os.path.join(HERE, "report_lint.py")
+    sample_report = os.path.join(HERE, "..", "assets", "report-lint-sample.md")
+    rr_s29 = run([report_lint, "--report", sample_report, "--format", "json"])
+    d_s29 = _pj(rr_s29.stdout) if rr_s29.stdout.strip() else {}
+    sec_s29 = (d_s29.get("summary") or {}).get("sections") or {}
+    check("report_lint：内置样例 --strict 通过且 JSON 契约完整",
+          rr_s29.returncode == 0 and d_s29.get("passed") is True
+          and d_s29.get("schema_version") == "report-lint/1.0"
+          and sec_s29 and all(v == "ok" for v in sec_s29.values()),
+          f"rc={rr_s29.returncode} sections={sec_s29}")
+    check("report_lint：样例无问题、未执行项单独计数",
+          d_s29.get("issues") == []
+          and (d_s29.get("summary") or {}).get("not_run") == 2,
+          f"issues={len(d_s29.get('issues') or [])} not_run={(d_s29.get('summary') or {}).get('not_run')}")
+
+    bad_lines = [
+        "# 审计工作简报",
+        "",
+        "## 0. 审计工作简报",
+        "",
+        "**状态**：已完成",
+        "",
+        "**关键发现**",
+        "",
+        "| ID | 位置 | 类型 | 优先级 | 置信度 | 验证状态 |",
+        "|---|---|---|---|---|---|",
+        "| F-001 | usr/sbin/httpd:0x2A30 | command-injection | P0 | CONFIRMED | Verified |",
+        "",
+        "## 1. 执行摘要",
+        "",
+        "此问题已全部完成整改。",
+        "",
+    ]
+    bad29 = os.path.join(t29, "bad.md")
+    with open(bad29, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(bad_lines))
+    rr_b29 = run([report_lint, "--report", bad29, "--format", "json"])
+    d_b29 = _pj(rr_b29.stdout) if rr_b29.stdout.strip() else {}
+    codes_b29 = {i.get("code") for i in d_b29.get("issues") or [] if isinstance(i, dict)}
+    check("report_lint：缺失区块、已完成冒充已验证、绝对化表述都被拒绝",
+          rr_b29.returncode == 1 and d_b29.get("passed") is False
+          and "SECTION_MISSING" in codes_b29
+          and "STATUS_COMPLETED_NOT_VERIFIED" in codes_b29
+          and "LANG_ABSOLUTE" in codes_b29,
+          f"rc={rr_b29.returncode} codes={sorted(codes_b29)}")
+
+    row29 = "| F-001 | usr/sbin/httpd:0x2A30 | command-injection | P0 | HYPOTHESIS | Implemented, Not Verified |"
+    warn_lines = [
+        "# 审计工作简报",
+        "",
+        "## 0. 审计工作简报",
+        "",
+        "**状态**：Implemented, Not Verified：范围=示例；结论=尚无结论。",
+        "",
+        "**关键发现**",
+        "",
+        "| ID | 位置 | 类型 | 优先级 | 置信度 | 验证状态 |",
+        "|---|---|---|---|---|---|",
+    ] + [row29.replace("F-001", f"F-00{i}").replace("0x2A30", f"0x2A3{i}")
+         for i in range(1, 7)] + [
+        "",
+        "**验证**",
+        "",
+        "| 检查 | 方法 | 结果 | 范围与证据 |",
+        "|---|---|---|---|",
+        "| 示例检查 | 已测试 | Implemented, Not Verified | usr/sbin/httpd:0x2A30 |",
+        "",
+        "**未做**",
+        "",
+        "- not_run：真实设备复现。",
+        "",
+        "**待确认**",
+        "",
+        "1. 是否继续？",
+        "",
+    ]
+    warn29 = os.path.join(t29, "warn.md")
+    with open(warn29, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(warn_lines))
+    rr_w29 = run([report_lint, "--report", warn29, "--format", "json"])
+    d_w29 = _pj(rr_w29.stdout) if rr_w29.stdout.strip() else {}
+    wcodes29 = {i.get("code") for i in d_w29.get("issues") or [] if isinstance(i, dict)}
+    check("report_lint：warning 默认放行但显式披露",
+          rr_w29.returncode == 0 and d_w29.get("passed") is True
+          and "FINDINGS_TOO_MANY" in wcodes29,
+          f"rc={rr_w29.returncode} codes={sorted(wcodes29)}")
+    rr_ws29 = run([report_lint, "--report", warn29, "--format", "json", "--strict"])
+    d_ws29 = _pj(rr_ws29.stdout) if rr_ws29.stdout.strip() else {}
+    check("report_lint：--strict 把 warning 升级为失败",
+          rr_ws29.returncode == 1 and d_ws29.get("passed") is False
+          and (d_ws29.get("summary") or {}).get("strict") is True,
+          f"rc={rr_ws29.returncode}")
+
+    rr_m29 = run([report_lint, "--report", os.path.join(t29, "missing.md"),
+                  "--format", "json"])
+    d_m29 = _pj(rr_m29.stdout) if rr_m29.stdout.strip() else {}
+    mcodes29 = {i.get("code") for i in d_m29.get("issues") or [] if isinstance(i, dict)}
+    check("report_lint：输入文件不存在退出 2 且 JSON 可解析",
+          rr_m29.returncode == 2 and "REPORT_NOT_FOUND" in mcodes29,
+          f"rc={rr_m29.returncode} codes={sorted(mcodes29)}")
+
+    print("\n[30/30] evidence_verify.py — Schema / Semantic / Artifact 三层验证")
+    evidence_test = os.path.join(HERE, "evidence_verify_selftest.py")
+    rr_e29 = run([evidence_test])
+    check("evidence_verify：三层验证独立测试全通过",
+          rr_e29.returncode == 0 and "通过: 179   失败: 0" in rr_e29.stdout
+          and "全部通过" in rr_e29.stdout,
+          f"rc={rr_e29.returncode}")
+    check("evidence_verify：独立测试不依赖宿主机真实固件",
+          "Traceback" not in (rr_e29.stdout + rr_e29.stderr)
+          and "R-02 evidence 三层验证独立测试" in rr_e29.stdout,
+          f"stdout={len(rr_e29.stdout)} bytes")
+
 
     print()
     if FAILS:

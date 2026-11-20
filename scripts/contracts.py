@@ -64,10 +64,14 @@ SUPPORTED: Dict[str, List[str]] = {
     "qiling-import": ["qiling-import/1.0"],
     # ── M7 动态调度：确定性规则与执行结果 ────────────────────────────────
     "scheduler-rules": ["scheduler-rules/1.0"],
-    "scheduler-result": ["scheduler-result/1.0"],
+    "scheduler-result": ["scheduler-result/1.1", "scheduler-result/1.0"],
     # ── Phase 0 工具索引：版本探测、能力缺口与安装/降级路径 ────────────────
     "tool-index": ["tool-index/1.0"],
 }
+
+#: SchedulerResult 当前版本：cmd complete 只接受 1.1。1.0 仍留在 SUPPORTED 里，
+#: 这样旧产物能被契约校验器识别并给出明确的版本错误，而不是被静默接受。
+SCHEDULER_RESULT_CURRENT = "scheduler-result/1.1"
 
 CAND_STATUSES = (
     "hypothesis", "confirmed", "not_reproduced", "not_applicable",
@@ -1058,6 +1062,32 @@ def validate_intent(obj: Any) -> List[Dict[str, str]]:
                     and lease["worker"] != worker:
                 _err(out, "intent.lease.worker", "MISMATCH",
                      "lease.worker 必须与 Intent 的 worker 一致")
+            lease_id = lease.get("lease_id")
+            if lease_id is not None and (
+                    not isinstance(lease_id, str) or not lease_id.strip()):
+                _err(out, "intent.lease.lease_id", "BAD_TYPE",
+                     "lease.lease_id 必须是非空字符串")
+            fence = lease.get("fence")
+            if fence is not None:
+                if isinstance(fence, bool) or not isinstance(fence, int) \
+                        or fence < 1:
+                    _err(out, "intent.lease.fence", "OUT_OF_RANGE",
+                         "lease.fence 必须是 >=1 的整数")
+                else:
+                    attempts = obj.get("attempts")
+                    if isinstance(attempts, int) and not isinstance(attempts, bool) \
+                            and fence != attempts:
+                        _err(out, "intent.lease.fence", "MISMATCH",
+                             "lease.fence 必须等于本次尝试序号 attempts")
+            if obj.get("schema") == "intent/1.1" and (
+                    not isinstance(lease_id, str) or not lease_id.strip()):
+                _err(out, "intent.lease.lease_id", "MISSING",
+                     "intent/1.1 的租约必须带 lease_id（fencing token）")
+            if obj.get("schema") == "intent/1.1" and (
+                    isinstance(fence, bool) or not isinstance(fence, int)
+                    or fence < 1):
+                _err(out, "intent.lease.fence", "MISSING",
+                     "intent/1.1 的租约必须带单调 fence")
     if obj.get("status") == "claimed":
         if not isinstance(worker, str) or not worker.strip():
             _err(out, "intent.worker", "MISSING", "claimed 状态必须记录 worker")
@@ -1233,10 +1263,24 @@ def validate_scheduler_result(obj: Any) -> List[Dict[str, str]]:
     _req(out, obj, "result", "run_id", str)
     _hex(out, obj, "result", "firmware_sha256")
     _enum(out, obj, "result", "status", EMULATION_STATUSES)
-    if "worker" in obj and obj["worker"] is not None:
-        _opt_str(out, obj, "result", "worker")
-    if "attempt" in obj and obj["attempt"] is not None:
-        _opt_int(out, obj, "result", "attempt", minimum=1)
+    if obj.get("schema") == SCHEDULER_RESULT_CURRENT:
+        # 1.1 结果必须绑定到具体 worker / 尝试序号 / 租约代际；缺一不可回写。
+        _req(out, obj, "result", "worker", str)
+        if "attempt" not in obj or obj.get("attempt") is None:
+            _err(out, "result.attempt", "MISSING", "必填字段缺失")
+        else:
+            attempt = obj.get("attempt")
+            if isinstance(attempt, bool) or not isinstance(attempt, int) \
+                    or attempt < 1:
+                _err(out, "result.attempt", "OUT_OF_RANGE",
+                     "attempt 必须是 >=1 的整数")
+        _req(out, obj, "result", "lease_id", str)
+    else:
+        # scheduler-result/1.0 只为识别旧产物保留：字段可选，complete 会显式拒绝。
+        if "worker" in obj and obj["worker"] is not None:
+            _opt_str(out, obj, "result", "worker")
+        if "attempt" in obj and obj["attempt"] is not None:
+            _opt_int(out, obj, "result", "attempt", minimum=1)
     evidence = _list_of_dicts(out, obj, "result", "evidence", required=False)
     facts = _list_of_dicts(out, obj, "result", "facts", required=False)
     ev_ids, fact_ids = set(), set()
@@ -1868,6 +1912,23 @@ def validate_board_event(obj: Any) -> List[Dict[str, str]]:
                 if "retryable" in lf and not isinstance(lf["retryable"], bool):
                     _err(out, "event.payload.last_failure.retryable", "BAD_TYPE",
                          "retryable 必须是布尔值")
+        lease = payload.get("lease")
+        if lease is not None:
+            if not isinstance(lease, dict):
+                _err(out, "event.payload.lease", "BAD_TYPE", "lease 必须是对象")
+            else:
+                if "lease_id" in lease and lease["lease_id"] is not None and (
+                        not isinstance(lease["lease_id"], str)
+                        or not lease["lease_id"].strip()):
+                    _err(out, "event.payload.lease.lease_id", "BAD_TYPE",
+                         "lease_id 必须是非空字符串")
+                if "fence" in lease and lease["fence"] is not None:
+                    _opt_int(out, lease, "event.payload.lease", "fence", minimum=1)
+                if payload.get("to_status") == "claimed":
+                    _req(out, lease, "event.payload.lease", "lease_id", str)
+                    if "fence" not in lease or lease.get("fence") is None:
+                        _err(out, "event.payload.lease.fence", "MISSING",
+                             "claim 转换必须记录租约 fence")
     elif typ == "INTENT_LEASE_RENEWED":
         _req(out, payload, "event.payload", "intent_id", str)
         _req(out, payload, "event.payload", "worker", str)
@@ -1875,8 +1936,14 @@ def validate_board_event(obj: Any) -> List[Dict[str, str]]:
         if not isinstance(lease, dict):
             _err(out, "event.payload.lease", "MISSING", "续租必须带 lease 对象")
         else:
-            for key in ("worker", "acquired_at", "heartbeat_at", "expires_at"):
+            for key in ("worker", "acquired_at", "heartbeat_at", "expires_at",
+                        "lease_id"):
                 _req(out, lease, "event.payload.lease", key, str)
+            if "fence" not in lease or lease.get("fence") is None:
+                _err(out, "event.payload.lease.fence", "MISSING",
+                     "续租必须记录租约 fence，且同一代际内不得变化")
+            else:
+                _opt_int(out, lease, "event.payload.lease", "fence", minimum=1)
             ttl = lease.get("ttl_seconds")
             if not isinstance(ttl, int) or isinstance(ttl, bool) or ttl < 1:
                 _err(out, "event.payload.lease.ttl_seconds", "OUT_OF_RANGE",
@@ -1884,7 +1951,12 @@ def validate_board_event(obj: Any) -> List[Dict[str, str]]:
     elif typ == "INTENT_COMPLETED_WITH_RESULTS":
         _req(out, payload, "event.payload", "intent_id", str)
         _req(out, payload, "event.payload", "worker", str)
-        _opt_int(out, payload, "event.payload", "attempt", minimum=1)
+        if payload.get("attempt") is None:
+            _err(out, "event.payload.attempt", "MISSING",
+                 "结果回写必须记录 attempt（结果强绑定）")
+        else:
+            _opt_int(out, payload, "event.payload", "attempt", minimum=1)
+        _req(out, payload, "event.payload", "lease_id", str)
         result = payload.get("result")
         if not isinstance(result, dict):
             _err(out, "event.payload.result", "MISSING",
@@ -1897,6 +1969,15 @@ def validate_board_event(obj: Any) -> List[Dict[str, str]]:
             if isinstance(run_id, str) and result.get("run_id") != run_id:
                 _err(out, "event.payload.result.run_id", "RUN_MISMATCH",
                      "结果不属于当前黑板 run")
+            if result.get("worker") != payload.get("worker"):
+                _err(out, "event.payload.result.worker", "WORKER_MISMATCH",
+                     "结果 worker 与事件不一致")
+            if result.get("attempt") != payload.get("attempt"):
+                _err(out, "event.payload.result.attempt", "ATTEMPT_MISMATCH",
+                     "结果 attempt 与事件不一致")
+            if result.get("lease_id") != payload.get("lease_id"):
+                _err(out, "event.payload.result.lease_id", "LEASE_ID_MISMATCH",
+                     "结果 lease_id 与事件不一致")
     elif typ == "BACKTRACK":
         _validate_backtrack(out, payload, "event.payload")
     return out

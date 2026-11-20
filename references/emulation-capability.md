@@ -105,3 +105,32 @@
 - QEMU 只验证 OpenWrt Malta 通用内核；厂商 ath79 内核未通过格式检查。
 - Qiling 只验证静态 MIPS 目标与单个动态 BusyBox applet，未验证服务常驻。
 - 上述缺口不能由 EMBA 日志、`service` Fact 或端口扫描结果补足。
+
+## 7. 服务级运行记录（L3/L4）
+
+`assets/emulation-run-record-template.json` 是记录模板，不是运行结果。模板中的
+`status` 必须由实际执行改写；保留 `NOT_RUN` 或 `BLOCKED` 时，不得用它声明
+任何级别。
+
+L3/L4 至少需要以下独立字段；缺一项就不能把「服务已启动」或「请求有响应」
+写成已验证：
+
+| 字段 | 作用 | 不能替代它的东西 |
+| --- | --- | --- |
+| `service_start` | 真实 init/脚本拉起服务，记录命令、PID、时间与启动输出 hash | shell prompt、进程列表里出现同名进程 |
+| `network.listen` | guest 内监听协议、端口、持有进程 | 宿主机端口扫描、EMBA 日志里的端口 |
+| `request` / `response` | 受控客户端请求与可归因响应，记录 request_id 与 body hash | 只写「端口开放」或「返回 200」 |
+| `trace` | 从请求到目标函数/sink 的事件文件、hash 与事件 ID | 只有响应、没有执行路径 |
+| `firmware` / `rootfs` / `target` | 固件、rootfs、被测二进制的来源与 hash | 厂商名、型号名或「最新固件」 |
+| `reproduction` / `limitations` | 从干净环境复现的最短命令与未覆盖范围 | 一次成功截图、未记录的手工修改 |
+
+判定规则：
+
+1. 端口开放只证明「有监听」，不证明请求到达服务，也不证明漏洞成立。
+2. HTTP 响应只证明「服务回了响应」，不证明输入进入目标函数或 sink。
+3. sink 触发只证明「执行到危险点」，不证明输入可控，也不证明安全影响。
+4. L4 声明必须同时具备 L3 记录；L3 记录不能由 QEMU 启动到 shell 代替。
+5. 没有真实厂商固件与授权记录时，只能写 `Implemented, Not Verified` 或
+   `Designed Only`，不能写「服务级已验证」。
+
+当前仓库没有 L3/L4 的真实服务记录；该缺口保持未验证。

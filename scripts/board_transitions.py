@@ -42,6 +42,11 @@ try:
 except Exception:  # pragma: no cover - 单独拷走时状态机必须拒绝升级（fail-closed）
     _validate_evidence = None
 
+try:
+    from evidence_verify import verify_evidence as _verify_evidence
+except Exception:  # pragma: no cover - 验证器缺失时 confirmed 必须拒绝（fail-closed）
+    _verify_evidence = None
+
 VERSION = "1.1"
 EVIDENCE_SCHEMA = "evidence/1.1"
 HEX64 = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -329,6 +334,103 @@ def _support_status(ev: Dict[str, Any], criterion: str,
             continue
         return "OK"
     return "SEMANTICS"
+
+
+# ── R-02：confirmed 必须绑定可独立复核的原始产物 ─────────────────────────────
+def _verify_confirmed_artifacts(
+        by_id: Dict[str, Any],
+        criterion_sources: Dict[str, List[str]],
+        specs: Dict[str, Any],
+        policy: Dict[str, Any],
+        firmware_sha256: Optional[str],
+        target_sha256: Optional[str]) -> Dict[str, Any]:
+    """对 confirmed 的每个「判据 → 证据」绑定做产物层独立验证。
+
+    为什么需要它
+    ------------
+    supports 仍由 Evidence 自己书写：一条 Evidence 声称自己观察到了 CFG 路径、
+    Trace sink 事件或请求记录，本身不能证明原始产物真的存在且未被替换。这里用
+    独立验证器（evidence_verify）重查 schema / 语义 / artifact 三层，并可选地
+    按 policy.artifact_root 重算文件 SHA256。
+
+    fail-closed 语义
+    ----------------
+    * 没有 details.artifact → CONFIRM_ARTIFACT_MISSING；
+    * 产物元数据不合法（sha256 格式、缺少工具/版本/固件/目标、kind 材料缺失、
+      CFG 节点/边与声明不符、Trace 不含 sink、工具是模型/代理/人工）→
+      CONFIRM_ARTIFACT_INVALID；
+    * 产物无法独立复核（只有 id、没有 artifact_root、文件缺失、路径越界、
+      artifact_root 不存在）→ CONFIRM_ARTIFACT_UNVERIFIABLE，调用方应把候选
+      状态降级或转 blocked_by_environment；
+    * 独立验证器不可用 → CONFIRM_ARTIFACT_VERIFIER_UNAVAILABLE。
+    因此 confirmed 不能只凭 Evidence 自述通过；手工记录只能作为辅助材料。
+    """
+    artifacts: List[Dict[str, Any]] = []
+    if _verify_evidence is None:
+        return {"ok": False, "code": "CONFIRM_ARTIFACT_VERIFIER_UNAVAILABLE",
+                "message": "独立产物验证器 evidence_verify 不可用；不能确认关键判据",
+                "criterion": None, "evidence_id": None,
+                "status": "unverifiable", "artifact_code": None,
+                "errors": [], "artifacts": artifacts}
+    root = policy.get("artifact_root")
+    if root is not None and not isinstance(root, str):
+        return {"ok": False, "code": "CONFIRM_ARTIFACT_INVALID",
+                "message": "policy.artifact_root 必须是字符串路径",
+                "criterion": None, "evidence_id": None,
+                "status": "invalid", "artifact_code": "ARTIFACT_ROOT_INVALID",
+                "errors": [], "artifacts": artifacts}
+    for criterion, refs in criterion_sources.items():
+        spec = specs.get(criterion) or {}
+        for ref in refs:
+            row = by_id.get(ref)
+            if not isinstance(row, dict):
+                return {"ok": False, "code": "CONFIRM_ARTIFACT_INVALID",
+                        "message": f"判据 {criterion} 引用的证据 {ref} 不存在，"
+                                   "无法验证产物",
+                        "criterion": criterion, "evidence_id": ref,
+                        "status": "invalid", "artifact_code": "EVIDENCE_REF_MISSING",
+                        "errors": [], "artifacts": artifacts}
+            result = _verify_evidence(
+                row,
+                artifact_root=root,
+                required_criteria=[criterion],
+                criterion_specs={criterion: spec},
+                expected_firmware_sha256=firmware_sha256,
+                expected_target_sha256=target_sha256)
+            status = result.get("status")
+            errors = result.get("errors") or []
+            detail = errors[0].get("message") if errors else ""
+            if status == "ok":
+                artifacts.append({
+                    "criterion": criterion,
+                    "evidence_id": ref,
+                    "artifact_status": status,
+                    "artifact_code": result.get("code"),
+                    "verifier": result.get("verifier"),
+                    "artifacts": result.get("artifacts") or [],
+                })
+                continue
+            if status == "unverifiable":
+                code = "CONFIRM_ARTIFACT_UNVERIFIABLE"
+                prefix = "原始产物无法独立复核"
+            elif status == "missing":
+                code = "CONFIRM_ARTIFACT_MISSING"
+                prefix = "没有绑定可复核的原始产物"
+            else:
+                code = "CONFIRM_ARTIFACT_INVALID"
+                prefix = "原始产物验证失败"
+            message = f"判据 {criterion} 的证据 {ref} {prefix}"
+            if detail:
+                message = f"{message}：{detail}"
+            return {"ok": False, "code": code, "message": message,
+                    "criterion": criterion, "evidence_id": ref,
+                    "status": status, "artifact_code": result.get("code"),
+                    "errors": errors, "artifacts": artifacts}
+    return {"ok": True, "code": "EVIDENCE_VERIFIED",
+            "message": "confirmed 的判据均有可独立复核的原始产物",
+            "criterion": None, "evidence_id": None, "status": "ok",
+            "artifact_code": "EVIDENCE_VERIFIED",
+            "errors": [], "artifacts": artifacts}
 
 
 #: Intent 状态机：open → claimed → done/failed；claim 可以被释放回 open。
@@ -841,6 +943,10 @@ def validate_transition(candidate: Any, to_state: str,
                                    **base)
             criterion_sources[criterion] = list(refs)
 
+    # R-02：confirmed 额外要求每个判据的原始产物可被独立复核；成功返回时给出
+    # 实际核对过的产物清单（criterion/evidence_id/artifact 元数据），方便复算。
+    artifact_bindings: List[Dict[str, Any]] = []
+
     has_expected = "expected" in pol
     has_actual = "actual" in pol
     if has_expected != has_actual:
@@ -863,6 +969,25 @@ def validate_transition(candidate: Any, to_state: str,
                            "验证证据没有触发上下文（event.trigger / 触发事件 / PoC）",
                            **{"from": frm, "to": to, "vuln_type": vuln_type})
 
+    if to == "confirmed":
+        # R-02：语义/触发检查通过还不够，最终结论必须能追溯到原始产物
+        # （CFG/Trace/请求记录等），并由独立验证器重算哈希与材料。放在所有既有
+        # 检查之后，保证旧错误码优先，新增约束只收紧不放松。
+        artifact_check = _verify_confirmed_artifacts(
+            by_id, criterion_sources, specs, pol, cand_fw, target)
+        if not artifact_check.get("ok"):
+            return _result(False,
+                           str(artifact_check.get("code") or "CONFIRM_ARTIFACT_INVALID"),
+                           str(artifact_check.get("message")
+                               or "confirmed 的原始产物验证失败"),
+                           **{"from": frm, "to": to, "vuln_type": vuln_type,
+                              "criterion": artifact_check.get("criterion"),
+                              "evidence_id": artifact_check.get("evidence_id"),
+                              "artifact_status": artifact_check.get("status"),
+                              "artifact_code": artifact_check.get("artifact_code"),
+                              "errors": (artifact_check.get("errors") or [])[:8]})
+        artifact_bindings = artifact_check.get("artifacts") or []
+
     used: Dict[str, int] = {}
     for refs in criterion_sources.values():
         for ref in refs:
@@ -873,6 +998,7 @@ def validate_transition(candidate: Any, to_state: str,
                       "evidence_types": sorted(set(type_hits)),
                       "criteria": list(rule["required_criteria"]),
                       "criterion_sources": criterion_sources,
+                      "artifact_bindings": artifact_bindings,
                       "shared_evidence": sorted(k for k, n in used.items() if n > 1)})
 
 

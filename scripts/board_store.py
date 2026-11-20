@@ -39,14 +39,14 @@ import re
 import shutil
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Sequence
 
 try:
     from board_events import (BoardEventError, append_event, apply_event,
-                              canonical_json, make_dedupe_key, make_event,
-                              new_state, read_events, replay, utc_now,
-                              verify_events)
+                              canonical_json, fsync_dir, make_dedupe_key,
+                              make_event, new_state, read_events, replay,
+                              utc_now, verify_events)
     from board_transitions import (_valid_run_id, normalize_state,
                                    normalize_risk_disposition,
                                    validate_risk_disposition,
@@ -98,6 +98,25 @@ def _unlock_fd(fd: int) -> None:
             fcntl.flock(fd, fcntl.LOCK_UN)
     except (OSError, ValueError):
         pass
+
+
+def _format_utc(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).isoformat(
+        timespec="seconds").replace("+00:00", "Z")
+
+
+def _lease_expired(lease: Optional[Dict[str, Any]]) -> bool:
+    """租约是否过期；过期时间缺失或非法一律视为过期（fail-closed）。"""
+    if not isinstance(lease, dict):
+        return False
+    raw = lease.get("expires_at")
+    if not isinstance(raw, str):
+        return True
+    try:
+        expires = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    return datetime.now(timezone.utc) >= expires
 
 
 class WorkspaceLock:
@@ -162,40 +181,45 @@ class WorkspaceLock:
             self.fd = None
 
 
-def _fsync_dir(path: str) -> None:
-    """尽力同步目录项；Windows 不能打开目录，跳过不报错。"""
-    if os.name == "nt":
-        return
-    fd = None
-    try:
-        fd = os.open(path, os.O_RDONLY)
-        os.fsync(fd)
-    except OSError:
-        pass
-    finally:
-        if fd is not None:
-            try:
-                os.close(fd)
-            except OSError:
-                pass
-
-
-def _atomic_json(path: str, obj: Any) -> None:
-    """同目录临时文件 + fsync + os.replace + fsync 目录。
+def _atomic_json(path: str, obj: Any) -> Dict[str, Any]:
+    """同目录临时文件 + fsync + os.replace + fsync 目录，返回持久化结果。
 
     提交顺序固定为：事件日志先 fsync，快照后替换。快照只是加速器，即使
     replace 后掉电，日志仍能重建；反过来先换快照会让读者看到超前状态。
+    真实 I/O 错误不能被吞掉；目录 fsync 失败会抛 SNAPSHOT_NOT_DURABLE。
     """
     parent = os.path.dirname(os.path.abspath(path))
     os.makedirs(parent, exist_ok=True)
     tmp = f"{path}.tmp.{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(obj, fh, ensure_ascii=False, indent=2)
-        fh.write("\n")
-        fh.flush()
-        os.fsync(fh.fileno())
-    os.replace(tmp, path)
-    _fsync_dir(parent)
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(obj, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+    except OSError as exc:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise StoreError("SNAPSHOT_FSYNC_FAILED",
+                         f"快照 {path} 写入/同步失败：{exc}") from exc
+    try:
+        os.replace(tmp, path)
+    except OSError as exc:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise StoreError("SNAPSHOT_REPLACE_FAILED",
+                         f"快照 {path} 原子替换失败：{exc}") from exc
+    try:
+        dir_result = fsync_dir(parent)
+    except BoardEventError as exc:
+        raise StoreError("SNAPSHOT_NOT_DURABLE",
+                         f"快照 {path} 已替换，但目录同步失败：{exc.message}") from exc
+    return {"file": "synced", "replace": "atomic", "dir": dir_result,
+            "durable": dir_result.get("status") in ("synced", "unsupported")}
 
 
 def file_sha256(path: str) -> str:
@@ -366,11 +390,13 @@ class BoardStore:
                 candidate = apply_event(self.state, event)
             except BoardEventError as exc:
                 raise StoreError(exc.code, exc.message) from exc
-            append_event(self.events_path, event)
-            _atomic_json(self.board_path, candidate)
+            event_durability = append_event(self.events_path, event)
+            snapshot_durability = _atomic_json(self.board_path, candidate)
             self.state = candidate
             return {"ok": True, "duplicate": False, "event": event,
-                    "state": candidate}
+                    "state": candidate,
+                    "durability": {"event": event_durability,
+                                   "snapshot": snapshot_durability}}
 
     def _bind(self, row: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(row, dict):
@@ -451,16 +477,56 @@ class BoardStore:
 
     def complete_intent(self, intent_id: str, result: Dict[str, Any],
                         worker: str, attempt: Optional[int] = None,
+                        lease_id: Optional[str] = None,
                         ts: Optional[str] = None) -> Dict[str, Any]:
         """原子回写一次执行结果：证据、事实与 Intent 终态写在同一条事件里。
 
-        prepare 在黑板锁内重读状态并检查 run/固件；任何一步失败都不会落日志，
-        因此不会出现「Evidence 已写入、Intent 仍 claimed」的半成品。
+        prepare 在黑板锁内重读状态，并在写入任何 Evidence/Fact/Intent 之前
+        校验 worker + attempt + 当前租约 lease_id/fence 全部匹配；不匹配说明
+        这是旧 worker 的迟到结果，直接拒绝，黑板不会留下副作用。
         """
         if not isinstance(result, dict):
             raise StoreError("BAD_RESULT", "执行结果必须是 JSON 对象")
 
         def build(state: Dict[str, Any]) -> Dict[str, Any]:
+            intent = self._find_in(state, "intents", "intent_id", intent_id)
+            if intent.get("status") != "claimed":
+                raise StoreError(
+                    "INTENT_NOT_CLAIMED",
+                    f"Intent {intent_id} 当前是 {intent.get('status')}，"
+                    "不能回写结果")
+            if intent.get("worker") != worker:
+                raise StoreError(
+                    "WORKER_MISMATCH",
+                    f"Intent 由 {intent.get('worker')!r} 持有，不是 {worker!r}")
+            if attempt is None:
+                raise StoreError("ATTEMPT_REQUIRED",
+                                 "结果回写必须带 attempt（结果强绑定）")
+            if intent.get("attempts") != attempt:
+                raise StoreError(
+                    "ATTEMPT_MISMATCH",
+                    f"结果 attempt={attempt} 与 Intent attempts="
+                    f"{intent.get('attempts')} 不一致")
+            if not isinstance(lease_id, str) or not lease_id:
+                raise StoreError("LEASE_ID_MISSING",
+                                 "结果回写必须带 lease_id（租约代际绑定）")
+            lease = intent.get("lease")
+            if not isinstance(lease, dict) or not lease.get("lease_id"):
+                raise StoreError(
+                    "STALE_LEASE",
+                    "Intent 没有有效租约，拒绝回写（可能已被 reclaim）")
+            if lease.get("lease_id") != lease_id:
+                raise StoreError(
+                    "STALE_LEASE",
+                    f"lease_id {lease_id!r} 不是当前租约代际（旧租约已失效）")
+            if lease.get("fence") is not None \
+                    and lease.get("fence") != attempt:
+                raise StoreError("STALE_LEASE",
+                                 "租约 fence 与结果 attempt 不一致")
+            if _lease_expired(lease):
+                raise StoreError(
+                    "LEASE_EXPIRED",
+                    "租约已过期；先 heartbeat 续租或 reclaim 回收")
             if result.get("intent_id") != intent_id:
                 raise StoreError("INTENT_MISMATCH",
                                  "结果里的 intent_id 与目标 Intent 不一致")
@@ -470,11 +536,18 @@ class BoardStore:
             if not isinstance(fw, str) or fw.lower() != \
                     str(state.get("firmware_sha256", "")).lower():
                 raise StoreError("FIRMWARE_MISMATCH", "结果的固件哈希与黑板不一致")
-            payload: Dict[str, Any] = {"intent_id": intent_id,
-                                       "worker": worker, "result": result}
-            if attempt is not None:
-                payload["attempt"] = attempt
-            return payload
+            if result.get("worker") != worker:
+                raise StoreError("WORKER_MISMATCH",
+                                 "结果 worker 与回写 worker 不一致")
+            if result.get("attempt") != attempt:
+                raise StoreError("ATTEMPT_MISMATCH",
+                                 "结果 attempt 与回写 attempt 不一致")
+            if result.get("lease_id") != lease_id:
+                raise StoreError("LEASE_ID_MISMATCH",
+                                 "结果 lease_id 与回写 lease_id 不一致")
+            return {"intent_id": intent_id, "worker": worker,
+                    "attempt": attempt, "lease_id": lease_id,
+                    "result": result}
 
         return self.append("INTENT_COMPLETED_WITH_RESULTS", {}, ts=ts,
                            prepare=build)
@@ -510,9 +583,13 @@ class BoardStore:
 
         return self.append("INTENT_STATUS_CHANGED", {}, ts=ts, prepare=build)
 
-    def renew_lease(self, intent_id: str, worker: str, lease: Dict[str, Any],
-                    ts: Optional[str] = None) -> Dict[str, Any]:
-        """续租不改变 Intent 状态；事件里同时记录旧/新到期时间便于审计。"""
+    def renew_lease(self, intent_id: str, worker: str, lease_id: str,
+                    ttl_seconds: int, ts: Optional[str] = None) -> Dict[str, Any]:
+        """续租只刷新同一代际租约的时间字段；lease_id/fence 不可变。
+
+        只有当前 lease_id 才能续租：reclaim 之后旧 lease_id 永久失效，持有旧
+        token 的 worker 既不能 heartbeat 也不能回写结果。
+        """
         def build(state: Dict[str, Any]) -> Dict[str, Any]:
             intent = self._find_in(state, "intents", "intent_id", intent_id)
             if intent.get("status") != "claimed":
@@ -523,10 +600,31 @@ class BoardStore:
                 raise StoreError("WORKER_MISMATCH",
                                  f"Intent 由 {intent.get('worker')!r} 持有，"
                                  f"不是 {worker!r}")
-            old = intent.get("lease") if isinstance(intent.get("lease"), dict) else {}
+            current = intent.get("lease")
+            if not isinstance(current, dict) or not current.get("lease_id"):
+                raise StoreError("LEASE_INVALID", "Intent 没有可续租的租约")
+            if current.get("lease_id") != lease_id:
+                raise StoreError(
+                    "STALE_LEASE",
+                    f"lease_id {lease_id!r} 不是当前租约（旧租约永久失效）")
+            if current.get("fence") != intent.get("attempts"):
+                raise StoreError("LEASE_INVALID",
+                                 "租约 fence 与 Intent attempts 不一致")
+            if _lease_expired(current):
+                raise StoreError("LEASE_EXPIRED",
+                                 "租约已过期；先 reclaim 回收，不能直接续租")
+            now = datetime.now(timezone.utc)
+            lease = {"worker": worker, "lease_id": lease_id,
+                     "fence": current.get("fence"),
+                     "acquired_at": current.get("acquired_at"),
+                     "heartbeat_at": _format_utc(now),
+                     "expires_at": _format_utc(
+                         now + timedelta(seconds=ttl_seconds)),
+                     "ttl_seconds": ttl_seconds}
             return {"intent_id": intent_id, "worker": worker,
-                    "lease": dict(lease),
-                    "previous_expires_at": old.get("expires_at")}
+                    "lease": lease,
+                    "previous_expires_at": current.get("expires_at")}
+
         return self.append("INTENT_LEASE_RENEWED", {}, ts=ts, prepare=build)
 
     def advance_phase(self, to_phase: str, reason: str,

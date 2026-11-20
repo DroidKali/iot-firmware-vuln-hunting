@@ -10,6 +10,21 @@ assets/bench 下的样本是 100% 手工构造的迷你 rootfs 片段，不含�
 real_firmware=pending，补充后必须重新标注并单独报告，不得把本报告当作
 真实固件检出率。
 
+真实固件基准契约（R-03）
+========================
+真实数据使用四个分区：synthetic-dev / real-dev / real-holdout / real-negative。
+真实样本除旧的登记字段外，还必须登记端序、原始固件 SHA-256/大小/文件名、
+使用限制、解包工具及版本与解包结果摘要、标签 CWE 依据与可复核证据引用；
+负样本必须登记 negative_evidence 及其复核人与复核日期。数据集级要求至少两种
+真实架构、至少两个厂商、至少一个漏洞样本、至少一个真实负样本，real-dev 与
+real-holdout 均非空，Holdout 标签独立复核且不得泄漏到开发集。
+--require-real 保持旧的最小登记门禁；--require-real-ready 或 manifest 声明
+dataset.real_contract=r03/1.0 时执行完整契约，缺项以 [REAL_*]/[PARTITION_*]
+机器可读错误码报出。未达到 READY 时，报告和 JSON 中的 real_metrics 一律标记
+为非权威，且不得对外宣称真实固件检出率；没有真实数据时输出
+REAL_DATASET_MISSING。合成集与真实集分开计算、分开报告，unknown 标签不强行
+计入任何指标。
+
 指标定义
 ========
 - TP：reviewed 标签被至少一个 finding 命中；同一标签最多记一次 TP。
@@ -74,6 +89,45 @@ MAX_PRINT_ISSUES = 80
 HEX_RE = re.compile(r"^0[xX][0-9a-fA-F]+$")
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 CWE_RE = re.compile(r"^(?:CWE[-_ ]?)?([0-9]{1,5})$", re.IGNORECASE)
+
+# ---- R-03 真实固件基准契约 -------------------------------------------------
+# 真实数据分四区；synthetic-dev 承接全部合成样本。dev/holdout 作为向后兼容的
+# 旧划分保留，真实数据按 dev→real-dev、holdout→real-holdout 派生。
+SCHEMA_VALIDATION = "bench-validation/1.0"
+SCHEMA_READINESS = "bench-real-readiness/1.0"
+REAL_CONTRACT_VERSION = "r03/1.0"
+PARTITION_ORDER = ("synthetic-dev", "real-dev", "real-holdout", "real-negative")
+REAL_PARTITIONS = ("real-dev", "real-holdout", "real-negative")
+PARTITION_FAMILY = {
+    "synthetic-dev": "synthetic",
+    "real-dev": "real",
+    "real-holdout": "real",
+    "real-negative": "real",
+}
+# --split 作用域：real-negative 归 holdout 侧（负控制集不参与调参）。
+# 注意不要把 synthetic-dev 放进 dev：合成集内部仍按 dev/holdout 划分，
+# 否则 `--split dev` 会把合成 holdout 样本一起选进来，破坏旧的窄口径行为。
+SPLIT_SCOPE_MAP = {
+    "dev": ("dev", "real-dev"),
+    "holdout": ("holdout", "real-holdout", "real-negative"),
+}
+SPLIT_SCOPE_CHOICES = ("all",) + SPLIT_ORDER + PARTITION_ORDER
+REAL_ARCHES = ("mips", "arm", "x86_64")
+REAL_ENDIANNESS = ("little", "big")
+PLACEHOLDER_VALUES = ("", "pending", "unknown", "tbd", "none", "n/a", "na", "-")
+REAL_CURATION_FIELDS = ("custodian", "review_process", "reviewed_at")
+REAL_SAMPLE_STR_FIELDS = (
+    "vendor", "model", "hardware", "firmware_version", "filesystem",
+    "source", "license", "acquired_at", "authorization", "endianness",
+)
+REAL_UNPACK_FIELDS = ("method", "tool", "tool_version", "result")
+REAL_LABEL_FIELDS = ("basis", "labeler", "cwe_basis", "evidence_ref")
+PARTITION_TO_SPLITS = {
+    "synthetic-dev": ("dev", "holdout", "synthetic-dev"),
+    "real-dev": ("dev", "real-dev"),
+    "real-holdout": ("holdout", "real-holdout"),
+    "real-negative": ("holdout", "real-negative"),
+}
 
 # CWE 父子关系只登记本评测实际会遇到的常见族。父级列表是直接父级，
 # 查询时会递归展开；未登记的 CWE 只做相等比较，不猜测关系。
@@ -191,6 +245,17 @@ class Sample:
     distribution: dict[str, Any] = field(default_factory=dict)
     unpack: dict[str, Any] = field(default_factory=dict)
     curation: dict[str, Any] = field(default_factory=dict)
+    # R-03 真实基准扩展登记；合成集可留空，完整契约下逐项强制。
+    partition: str = ""
+    endianness: str = ""
+    usage_restrictions: str = ""
+    original: dict[str, Any] = field(default_factory=dict)
+    negative_evidence: str = ""
+    negative_evidence_reviewer: str = ""
+    negative_evidence_reviewed_at: str = ""
+    acquired_at: str = ""
+    authorization: str = ""
+    raw: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -204,6 +269,8 @@ class Bench:
     splits: dict[str, list[str]]
     issues: list[str]
     warnings: list[str]
+    partitions: dict[str, list[str]] = field(default_factory=dict)
+    readiness: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -421,9 +488,16 @@ def category_sort_key(value: str) -> tuple[int, str]:
 
 
 def split_sort_key(value: str) -> tuple[int, str]:
-    if value in SPLIT_ORDER:
-        return (SPLIT_ORDER.index(value), value)
-    return (len(SPLIT_ORDER), value)
+    order = SPLIT_ORDER + PARTITION_ORDER
+    if value in order:
+        return (order.index(value), value)
+    return (len(order), value)
+
+
+def partition_sort_key(value: str) -> tuple[int, str]:
+    if value in PARTITION_ORDER:
+        return (PARTITION_ORDER.index(value), value)
+    return (len(PARTITION_ORDER), value)
 
 
 def arch_sort_key(value: str) -> tuple[int, str]:
@@ -673,7 +747,419 @@ def validate_real_sample(
             issues.append(f"{lctx}.reviewer 不能与 labeler 相同（复核必须独立）")
 
 
-def validate_manifest(manifest_path: Path, require_real: bool = False) -> Bench:
+def placeholder_value(value: Any) -> bool:
+    """占位值（pending/unknown/空串等）不算真实数据已登记。"""
+    return str(value if value is not None else "").strip().lower() in PLACEHOLDER_VALUES
+
+
+def is_iso_date(value: Any) -> bool:
+    text = nonempty_str(value)
+    if not text:
+        return False
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
+def derive_partition(dataset_kind: Any, split_name: str) -> str:
+    """把旧 dev/holdout 划分映射到 R-03 四分区；无法判定时返回空串。"""
+    kind = str(dataset_kind or "").strip()
+    if split_name in PARTITION_ORDER:
+        return split_name
+    if kind == "real":
+        return {"dev": "real-dev", "holdout": "real-holdout"}.get(split_name, "")
+    if kind == "synthetic":
+        return "synthetic-dev"
+    return ""
+
+
+def sample_matches_scope(sample: Sample, split_scope: str) -> bool:
+    """--split 作用域判定；既接受旧 dev/holdout，也接受 R-03 分区名。"""
+    if split_scope == "all":
+        return True
+    if split_scope in PARTITION_ORDER:
+        return sample.partition == split_scope
+    allowed = SPLIT_SCOPE_MAP.get(split_scope)
+    if allowed is not None:
+        return sample.split in allowed or sample.partition in allowed
+    return sample.split == split_scope
+
+
+def _r03_check(
+    code: str,
+    ok: bool,
+    detail: str,
+    *,
+    level: str = "blocking",
+    scope: str = "dataset",
+    sample: str = "",
+    field: str = "",
+) -> dict[str, Any]:
+    return {
+        "code": code,
+        "ok": bool(ok),
+        "level": level,
+        "scope": scope,
+        "sample": sample,
+        "field": field,
+        "detail": detail,
+    }
+
+
+def _readiness_object(
+    bench: Bench,
+    status: str,
+    checks: list[dict[str, Any]],
+    real_samples: list[Sample],
+    kind: str,
+    real_firmware: Any,
+) -> dict[str, Any]:
+    blocking_codes: list[str] = []
+    for check in checks:
+        if check["ok"] or check["level"] != "blocking":
+            continue
+        if check["code"] not in blocking_codes:
+            blocking_codes.append(check["code"])
+    partition_counts = {
+        name: sum(1 for sample in bench.samples if sample.partition == name)
+        for name in PARTITION_ORDER
+    }
+    notes = {
+        "READY": "真实基准契约就绪；指标仍属自报元数据，报告必须附可复现记录与独立复核信息。",
+        "NOT_READY": "真实基准尚未就绪：real_metrics 只能作为内部排查数据，不得作为权威真实检出率。",
+        "REAL_DATASET_MISSING": "没有真实固件数据（REAL_DATASET_MISSING）：不得宣称真实厂商固件漏洞检出率。",
+    }
+    data = bench.data if isinstance(bench.data, dict) else {}
+    dataset = data.get("dataset") if isinstance(data.get("dataset"), dict) else {}
+    return {
+        "schema": SCHEMA_READINESS,
+        "status": status,
+        "ready": status == "READY",
+        "dataset_kind": kind or "unknown",
+        "real_firmware": real_firmware,
+        "real_contract": dataset.get("real_contract"),
+        "real_samples": len(real_samples),
+        "partitions": partition_counts,
+        "checks": checks,
+        "blocking_codes": blocking_codes,
+        "blocking_count": sum(
+            1 for check in checks if not check["ok"] and check["level"] == "blocking"
+        ),
+        "unknown_label_policy": "review 不是 reviewed 的标签不进入任何 P/R/FPR 分母",
+        "note": notes.get(status, ""),
+    }
+
+
+def assess_real_readiness(bench: Bench) -> dict[str, Any]:
+    """R-03 真实基准就绪检查（只读；不追加 issues）。
+
+    返回机器可读 readiness：status ∈ READY / NOT_READY / REAL_DATASET_MISSING，
+    逐项 checks 带错误码，供 --require-real-ready 与报告/JSON 使用。
+    这些字段都是自报元数据：就绪只表示登记完整，不表示内容已被第三方鉴证。
+    """
+    dataset = bench.data.get("dataset") if isinstance(bench.data, dict) else None
+    dataset = dataset if isinstance(dataset, dict) else {}
+    kind = str(dataset.get("kind") or "").strip()
+    real_firmware = dataset.get("real_firmware")
+    real_samples = [sample for sample in bench.samples if sample.partition in REAL_PARTITIONS]
+    checks: list[dict[str, Any]] = []
+
+    if kind != "real":
+        checks.append(_r03_check(
+            "REAL_DATASET_MISSING",
+            False,
+            f"dataset.kind={kind or '缺失'}，只登记了合成集；没有真实固件样本，"
+            "不得计算或宣称真实厂商固件漏洞检出率",
+        ))
+        return _readiness_object(
+            bench, "REAL_DATASET_MISSING", checks, real_samples, kind, real_firmware
+        )
+
+    if placeholder_value(real_firmware):
+        checks.append(_r03_check(
+            "REAL_DATASET_MISSING",
+            False,
+            f"dataset.real_firmware 仍为占位值 {real_firmware!r}；真实固件基准尚未建立",
+        ))
+
+    # ---- 数据集级：复核流程、架构/厂商覆盖、样本类型与分区完整性 ----
+    curation = dataset.get("curation") if isinstance(dataset.get("curation"), dict) else {}
+    missing_curation = [
+        key for key in REAL_CURATION_FIELDS if not nonempty_str(curation.get(key))
+    ]
+    if "reviewed_at" not in missing_curation and not is_iso_date(curation.get("reviewed_at")):
+        missing_curation.append("reviewed_at(ISO 日期)")
+    checks.append(_r03_check(
+        "REAL_CURATION_MISSING",
+        not missing_curation,
+        "dataset.curation 缺少字段: " + ", ".join(missing_curation)
+        if missing_curation
+        else "dataset.curation 已登记 custodian/review_process/reviewed_at",
+        field="curation",
+    ))
+    real_arches = sorted({sample.arch for sample in real_samples if sample.arch in REAL_ARCHES})
+    checks.append(_r03_check(
+        "REAL_ARCH_COVERAGE_INSUFFICIENT",
+        len(real_arches) >= 2,
+        f"真实架构覆盖 {real_arches}（要求至少 2 种，候选 {list(REAL_ARCHES)}）",
+        field="arch",
+    ))
+    vendors = sorted({
+        nonempty_str(sample.vendor) for sample in real_samples if nonempty_str(sample.vendor)
+    })
+    checks.append(_r03_check(
+        "REAL_VENDOR_COVERAGE_INSUFFICIENT",
+        len(vendors) >= 2,
+        f"真实厂商覆盖 {vendors}（要求至少 2 个厂商）",
+        field="vendor",
+    ))
+    vuln_samples = [sample for sample in real_samples if sample.kind == "vuln"]
+    checks.append(_r03_check(
+        "REAL_VULN_SAMPLES_MISSING",
+        bool(vuln_samples),
+        "真实基准没有漏洞样本" if not vuln_samples else f"真实漏洞样本 {len(vuln_samples)} 个",
+        field="kind",
+    ))
+    negative_samples = [sample for sample in real_samples if sample.kind in NEGATIVE_KINDS]
+    checks.append(_r03_check(
+        "REAL_NEGATIVE_SAMPLES_MISSING",
+        bool(negative_samples),
+        "真实基准没有真实负样本（safe/hard-negative）"
+        if not negative_samples
+        else f"真实负样本 {len(negative_samples)} 个",
+        field="kind",
+    ))
+    if not real_samples:
+        checks.append(_r03_check(
+            "REAL_SAMPLES_MISSING",
+            False,
+            "dataset.kind=real 但没有任何 real-* 分区样本",
+            scope="partition",
+            field="partitions",
+        ))
+    dev_ids = set(bench.splits.get("dev", [])) | set(bench.splits.get("real-dev", []))
+    holdout_ids = set(bench.splits.get("holdout", [])) | set(bench.splits.get("real-holdout", []))
+    leakage = sorted(holdout_ids & dev_ids)
+    checks.append(_r03_check(
+        "REAL_HOLDOUT_LEAKAGE",
+        not leakage,
+        "Holdout 样本同时出现在开发集: " + ", ".join(leakage)
+        if leakage
+        else "Holdout 与开发集无交集",
+        scope="partition",
+        field="splits",
+    ))
+    for name in ("real-dev", "real-holdout"):
+        members = [sample.id for sample in real_samples if sample.partition == name]
+        checks.append(_r03_check(
+            "REAL_DEV_MISSING" if name == "real-dev" else "REAL_HOLDOUT_MISSING",
+            bool(members),
+            f"{name} 分区为空（0 个样本）" if not members else f"{name} 分区 {len(members)} 个样本",
+            scope="partition",
+            field=name,
+        ))
+    holdout_reviewed = [
+        label
+        for sample in real_samples
+        if sample.partition == "real-holdout"
+        for label in sample.labels
+        if label.reviewed
+    ]
+    checks.append(_r03_check(
+        "REAL_HOLDOUT_LABEL_MISSING",
+        bool(holdout_reviewed),
+        "real-holdout 没有 reviewed 标签；Holdout 必须独立复核后才能用于盲测"
+        if not holdout_reviewed
+        else f"real-holdout 有 {len(holdout_reviewed)} 个 reviewed 标签",
+        scope="partition",
+        field="real-holdout",
+    ))
+
+    # ---- 样本级/标签级：逐项登记字段与独立复核 ----
+    for sample in real_samples:
+        raw = sample.raw if isinstance(sample.raw, dict) else {}
+        sid = sample.id
+        if not sample.partition:
+            checks.append(_r03_check(
+                "REAL_SAMPLE_PARTITION_MISSING", False,
+                f"样本 {sid} 没有分区（partition）",
+                scope="sample", sample=sid, field="partition",
+            ))
+        else:
+            declared = nonempty_str(raw.get("partition"))
+            if declared and declared in PARTITION_TO_SPLITS and sample.split:
+                if sample.split not in PARTITION_TO_SPLITS[declared]:
+                    checks.append(_r03_check(
+                        "REAL_SAMPLE_PARTITION_MISMATCH", False,
+                        f"样本 {sid} 的 partition={declared!r} 与划分 {sample.split!r} 不一致",
+                        scope="sample", sample=sid, field="partition",
+                    ))
+        missing_fields = [
+            key for key in REAL_SAMPLE_STR_FIELDS if not nonempty_str(raw.get(key))
+        ]
+        if missing_fields:
+            checks.append(_r03_check(
+                "REAL_SAMPLE_FIELD_MISSING", False,
+                f"样本 {sid} 缺少登记字段: " + ", ".join(missing_fields),
+                scope="sample", sample=sid, field=",".join(missing_fields),
+            ))
+        source = nonempty_str(raw.get("source"))
+        if source and not REAL_URL_RE.match(source):
+            checks.append(_r03_check(
+                "REAL_SAMPLE_SOURCE_INVALID", False,
+                f"样本 {sid}.source 必须是 http(s) 来源 URL，实际 {source!r}",
+                scope="sample", sample=sid, field="source",
+            ))
+        if sample.arch not in REAL_ARCHES:
+            checks.append(_r03_check(
+                "REAL_SAMPLE_ARCH_INVALID", False,
+                f"样本 {sid}.arch={sample.arch!r} 不是真实固件架构 {list(REAL_ARCHES)}",
+                scope="sample", sample=sid, field="arch",
+            ))
+        if sample.endianness not in REAL_ENDIANNESS:
+            checks.append(_r03_check(
+                "REAL_SAMPLE_ENDIANNESS_MISSING", False,
+                f"样本 {sid}.endianness={sample.endianness!r}，必须是 little/big",
+                scope="sample", sample=sid, field="endianness",
+            ))
+        original = raw.get("original") if isinstance(raw.get("original"), dict) else {}
+        original_problems: list[str] = []
+        original_sha256 = nonempty_str(original.get("sha256"))
+        if not (original_sha256 and SHA256_RE.match(original_sha256)):
+            original_problems.append("sha256")
+        size_value = original.get("size")
+        if (
+            not isinstance(size_value, int)
+            or isinstance(size_value, bool)
+            or size_value <= 0
+        ):
+            original_problems.append("size")
+        if not nonempty_str(original.get("filename")):
+            original_problems.append("filename")
+        if original_problems:
+            checks.append(_r03_check(
+                "REAL_SAMPLE_ORIGINAL_MISSING", False,
+                f"样本 {sid}.original 缺少原始固件登记: " + ", ".join(original_problems),
+                scope="sample", sample=sid, field="original",
+            ))
+        if not nonempty_str(raw.get("usage_restrictions")):
+            checks.append(_r03_check(
+                "REAL_SAMPLE_USAGE_RESTRICTIONS_MISSING", False,
+                f"样本 {sid}.usage_restrictions 未登记（使用限制/许可证边界）",
+                scope="sample", sample=sid, field="usage_restrictions",
+            ))
+        unpack = sample.unpack if isinstance(sample.unpack, dict) else {}
+        missing_unpack = [key for key in REAL_UNPACK_FIELDS if not nonempty_str(unpack.get(key))]
+        if missing_unpack:
+            checks.append(_r03_check(
+                "REAL_SAMPLE_UNPACK_METADATA_MISSING", False,
+                f"样本 {sid}.unpack 缺少工具/版本/结果登记: " + ", ".join(missing_unpack),
+                scope="sample", sample=sid, field="unpack",
+            ))
+        rootfs = nonempty_str(unpack.get("rootfs"))
+        if not rootfs or not (sample.dir / rootfs).exists():
+            checks.append(_r03_check(
+                "REAL_SAMPLE_UNPACK_METADATA_MISSING", False,
+                f"样本 {sid}.unpack.rootfs 缺失或不存在: {rootfs!r}",
+                scope="sample", sample=sid, field="unpack.rootfs",
+            ))
+        key_files = unpack.get("key_files")
+        if not isinstance(key_files, list) or not key_files:
+            checks.append(_r03_check(
+                "REAL_SAMPLE_UNPACK_METADATA_MISSING", False,
+                f"样本 {sid}.unpack.key_files 必须是非空数组",
+                scope="sample", sample=sid, field="unpack.key_files",
+            ))
+        else:
+            declared_files = {str(meta.get("path", "")) for meta in sample.files}
+            bad_key_files: list[str] = []
+            for item in key_files:
+                if not isinstance(item, str) or not is_plain_rel(item):
+                    bad_key_files.append(str(item))
+                    continue
+                rel = norm_path(item)
+                if rel not in declared_files or not (sample.dir / rel).is_file():
+                    bad_key_files.append(str(item))
+            if bad_key_files:
+                checks.append(_r03_check(
+                    "REAL_SAMPLE_UNPACK_METADATA_MISSING", False,
+                    f"样本 {sid}.unpack.key_files 无法在 files[]/磁盘复核: "
+                    + ", ".join(bad_key_files),
+                    scope="sample", sample=sid, field="unpack.key_files",
+                ))
+        if sample.kind == "vuln" and not any(label.reviewed for label in sample.labels):
+            checks.append(_r03_check(
+                "REAL_VULN_LABEL_UNREVIEWED", False,
+                f"漏洞样本 {sid} 没有 reviewed 标签（不得计入真实 Recall 分子）",
+                scope="sample", sample=sid, field="labels",
+            ))
+        if sample.kind in NEGATIVE_KINDS:
+            if not nonempty_str(raw.get("negative_evidence")):
+                checks.append(_r03_check(
+                    "REAL_SAMPLE_NEGATIVE_EVIDENCE_MISSING", False,
+                    f"真实负样本 {sid} 缺少 negative_evidence（分析证据）",
+                    scope="sample", sample=sid, field="negative_evidence",
+                ))
+            evidence_reviewer = nonempty_str(raw.get("negative_evidence_reviewer"))
+            if not evidence_reviewer or not is_iso_date(raw.get("negative_evidence_reviewed_at")):
+                checks.append(_r03_check(
+                    "REAL_SAMPLE_NEGATIVE_EVIDENCE_UNREVIEWED", False,
+                    f"真实负样本 {sid} 的 negative_evidence 缺独立复核人/复核日期",
+                    scope="sample", sample=sid, field="negative_evidence_reviewer",
+                ))
+        for label in sample.labels:
+            lraw = label.raw if isinstance(label.raw, dict) else {}
+            missing_label = [
+                key for key in REAL_LABEL_FIELDS if not nonempty_str(lraw.get(key))
+            ]
+            if not nonempty_str(label.cwe):
+                missing_label.append("cwe")
+            if label.reviewed:
+                if not nonempty_str(lraw.get("reviewer")):
+                    missing_label.append("reviewer")
+                if not is_iso_date(lraw.get("reviewed_at")):
+                    missing_label.append("reviewed_at")
+            if missing_label:
+                checks.append(_r03_check(
+                    "REAL_LABEL_FIELD_MISSING", False,
+                    f"样本 {sid} 标签 {label.id} 缺少字段: " + ", ".join(missing_label),
+                    scope="label", sample=sid, field=",".join(missing_label),
+                ))
+            reviewer = nonempty_str(lraw.get("reviewer"))
+            labeler = nonempty_str(lraw.get("labeler"))
+            if label.reviewed and reviewer and labeler and reviewer == labeler:
+                checks.append(_r03_check(
+                    "REAL_LABEL_REVIEW_NOT_INDEPENDENT", False,
+                    f"样本 {sid} 标签 {label.id} 的 reviewer 与 labeler 相同（复核必须独立）",
+                    scope="label", sample=sid, field="reviewer",
+                ))
+        if sample.partition == "real-negative" and sample.kind not in NEGATIVE_KINDS:
+            checks.append(_r03_check(
+                "REAL_NEGATIVE_PARTITION_KIND_MISMATCH", False,
+                f"real-negative 分区样本 {sid} 的 kind={sample.kind!r}，必须是 "
+                + "/".join(NEGATIVE_KINDS),
+                scope="sample", sample=sid, field="kind",
+            ))
+
+    blocking_codes = [
+        check["code"]
+        for check in checks
+        if not check["ok"] and check["level"] == "blocking"
+    ]
+    if placeholder_value(real_firmware) or not real_samples:
+        status = "REAL_DATASET_MISSING"
+    elif blocking_codes:
+        status = "NOT_READY"
+    else:
+        status = "READY"
+    return _readiness_object(bench, status, checks, real_samples, kind, real_firmware)
+
+
+def validate_manifest(
+    manifest_path: Path, require_real: bool = False, require_ready: bool = False
+) -> Bench:
     manifest_path = manifest_path.resolve()
     root = manifest_path.parent
     if not manifest_path.is_file():
@@ -753,10 +1239,20 @@ def validate_manifest(manifest_path: Path, require_real: bool = False) -> Bench:
             issues.append(f"[schema] 缺少非空字符串 {key}")
 
     splits_raw = data.get("splits")
+    legacy_mode = True
+    partition_mode = False
     if not isinstance(splits_raw, dict):
         issues.append("[splits] 缺少 splits object")
     else:
-        for name in SPLIT_ORDER:
+        # 旧式 dev/holdout 与 R-03 四分区可共存；只用分区键时进入分区模式。
+        legacy_mode = any(name in splits_raw for name in SPLIT_ORDER)
+        partition_mode = any(name in splits_raw for name in PARTITION_ORDER)
+        if not legacy_mode and not partition_mode:
+            legacy_mode = True  # 保持旧错误信息：dev/holdout 必填
+        names_to_check: list[str] = list(SPLIT_ORDER) if legacy_mode else []
+        if partition_mode:
+            names_to_check += [name for name in PARTITION_ORDER if name in splits_raw]
+        for name in names_to_check:
             value = splits_raw.get(name)
             if not isinstance(value, list) or not value:
                 issues.append(f"[splits] splits.{name} 必须是非空数组")
@@ -770,8 +1266,11 @@ def validate_manifest(manifest_path: Path, require_real: bool = False) -> Bench:
             if len(set(cleaned)) != len(cleaned):
                 issues.append(f"[splits] splits.{name} 含重复样本 ID")
             splits[name] = cleaned
-        for extra in sorted(set(splits_raw) - set(SPLIT_ORDER)):
-            warnings.append(f"[splits] 忽略未知 split {extra!r}（仅支持 dev/holdout）")
+        known_splits = set(SPLIT_ORDER) | set(PARTITION_ORDER)
+        for extra in sorted(set(splits_raw) - known_splits):
+            warnings.append(
+                f"[splits] 忽略未知 split {extra!r}（仅支持 dev/holdout 与四分区）"
+            )
 
     samples_raw = data.get("samples")
     if not isinstance(samples_raw, list) or not samples_raw:
@@ -983,6 +1482,16 @@ def validate_manifest(manifest_path: Path, require_real: bool = False) -> Bench:
             distribution=raw.get("distribution") if isinstance(raw.get("distribution"), dict) else {},
             unpack=raw.get("unpack") if isinstance(raw.get("unpack"), dict) else {},
             curation=dataset.get("curation") if isinstance(dataset.get("curation"), dict) else {},
+            partition=nonempty_str(raw.get("partition")) or "",
+            endianness=nonempty_str(raw.get("endianness")) or "",
+            usage_restrictions=nonempty_str(raw.get("usage_restrictions")) or "",
+            original=raw.get("original") if isinstance(raw.get("original"), dict) else {},
+            negative_evidence=nonempty_str(raw.get("negative_evidence")) or "",
+            negative_evidence_reviewer=nonempty_str(raw.get("negative_evidence_reviewer")) or "",
+            negative_evidence_reviewed_at=nonempty_str(raw.get("negative_evidence_reviewed_at")) or "",
+            acquired_at=nonempty_str(raw.get("acquired_at")) or "",
+            authorization=nonempty_str(raw.get("authorization")) or "",
+            raw=raw,
         )
         samples.append(sample)
         by_id[sid] = sample
@@ -1000,7 +1509,8 @@ def validate_manifest(manifest_path: Path, require_real: bool = False) -> Bench:
                 )
 
     split_of: dict[str, str] = {}
-    for name in SPLIT_ORDER:
+    assignment_order = [name for name in SPLIT_ORDER + PARTITION_ORDER if name in splits]
+    for name in assignment_order:
         for sid in splits.get(name, []):
             if sid not in seen_ids:
                 issues.append(f"[splits] splits.{name} 引用了不存在的样本 ID: {sid}")
@@ -1013,11 +1523,36 @@ def validate_manifest(manifest_path: Path, require_real: bool = False) -> Bench:
         sample.split = split_of.get(sample.id, "")
         if not sample.split:
             issues.append(f"[splits] 样本 {sample.id} 未出现在 dev/holdout 中")
-    for name in SPLIT_ORDER:
-        if not splits.get(name):
-            issues.append(f"[splits] split {name} 为空")
+    if legacy_mode:
+        for name in SPLIT_ORDER:
+            if not splits.get(name):
+                issues.append(f"[splits] split {name} 为空")
 
-    return Bench(
+    # ---- R-03 四分区：显式 partition 优先，否则由旧划分派生 ----
+    dataset_kind = dataset.get("kind")
+    contract_declared = str(dataset.get("real_contract") or "").strip()
+    if contract_declared and contract_declared != REAL_CONTRACT_VERSION:
+        warnings.append(
+            f"[dataset] 未知 real_contract {contract_declared!r}；"
+            f"已知版本 {REAL_CONTRACT_VERSION!r}"
+        )
+    for sample in samples:
+        declared_partition = sample.partition
+        if declared_partition and declared_partition not in PARTITION_ORDER:
+            issues.append(
+                f"[PARTITION_UNKNOWN] 样本 {sample.id}.partition 必须是 "
+                f"{'|'.join(PARTITION_ORDER)} 之一，实际 {declared_partition!r}"
+            )
+            declared_partition = ""
+        if not declared_partition:
+            declared_partition = derive_partition(dataset_kind, sample.split)
+        sample.partition = declared_partition
+    partitions: dict[str, list[str]] = {name: [] for name in PARTITION_ORDER}
+    for sample in samples:
+        if sample.partition:
+            partitions[sample.partition].append(sample.id)
+
+    bench = Bench(
         root=root,
         manifest_path=manifest_path,
         sha256=manifest_sha,
@@ -1027,7 +1562,18 @@ def validate_manifest(manifest_path: Path, require_real: bool = False) -> Bench:
         splits=splits,
         issues=issues,
         warnings=warnings,
+        partitions=partitions,
+        readiness={},
     )
+    bench.readiness = assess_real_readiness(bench)
+    # --require-real 保持旧的最小登记门禁；完整 R-03 契约由
+    # --require-real-ready 触发，或由 manifest 的 dataset.real_contract 显式声明。
+    strict_ready = bool(require_ready) or contract_declared == REAL_CONTRACT_VERSION
+    if strict_ready:
+        for check in bench.readiness.get("checks", []):
+            if check.get("level") == "blocking" and not check.get("ok"):
+                issues.append(f"[{check['code']}] {check['detail']}")
+    return bench
 
 
 # ---------------------------------------------------------------------------
@@ -1701,9 +2247,7 @@ def evaluate_slice(
     bench: Bench, all_findings: list[Finding], split_scope: str, strict: bool
 ) -> dict[str, Any]:
     selected_samples = [
-        sample
-        for sample in bench.samples
-        if split_scope == "all" or sample.split == split_scope
+        sample for sample in bench.samples if sample_matches_scope(sample, split_scope)
     ]
     sample_ids = {sample.id for sample in selected_samples}
     findings = [finding for finding in all_findings if finding.sample.id in sample_ids]
@@ -1780,7 +2324,57 @@ def evaluate_slice(
         fp_key_func=lambda case: case["sample"].vendor or "unknown",
         negative_key_func=lambda sample: sample.vendor or "unknown",
     )
+    by_partition = group_metrics(
+        cases,
+        fp_cases,
+        negatives,
+        lambda case: case["sample"].partition or "unknown",
+        partition_sort_key,
+        fp_key_func=lambda case: case["sample"].partition or "unknown",
+        negative_key_func=lambda sample: sample.partition or "unknown",
+    )
     macro = macro_metrics(by_category)
+
+    # 合成/真实两族分开算指标：匹配只做一次，这里只按分区重新分组，
+    # 避免真实与合成样本混在同一个 precision/recall 里。
+    families: dict[str, Any] = {}
+    for family in ("synthetic", "real"):
+        family_samples = [
+            sample
+            for sample in selected_samples
+            if PARTITION_FAMILY.get(sample.partition) == family
+        ]
+        if not family_samples:
+            families[family] = {"present": False, "samples": 0, "metrics": None}
+            continue
+        family_cases = [
+            case
+            for case in cases
+            if PARTITION_FAMILY.get(case["sample"].partition) == family
+        ]
+        family_fp_cases = [
+            case
+            for case in fp_cases
+            if PARTITION_FAMILY.get(case["finding"].sample.partition) == family
+        ]
+        family_negatives = [
+            sample
+            for sample in negatives
+            if PARTITION_FAMILY.get(sample.partition) == family
+        ]
+        families[family] = {
+            "present": True,
+            "samples": len(family_samples),
+            "metrics": compute_metrics(family_cases, family_fp_cases, family_negatives),
+        }
+
+    labels_by_review = {
+        state: sum(1 for label in labels if label.review == state)
+        for state in REVIEW_STATES
+    }
+    labels_by_review["other"] = sum(
+        1 for label in labels if label.review not in REVIEW_STATES
+    )
 
     tp_details: list[dict[str, Any]] = []
     fn_details: list[dict[str, Any]] = []
@@ -1872,20 +2466,26 @@ def evaluate_slice(
         }
 
     split_counts: dict[str, int] = {name: 0 for name in SPLIT_ORDER}
+    partition_counts: dict[str, int] = {name: 0 for name in PARTITION_ORDER}
     for sample in selected_samples:
         split_counts[sample.split] = split_counts.get(sample.split, 0) + 1
+        if sample.partition:
+            partition_counts[sample.partition] = partition_counts.get(sample.partition, 0) + 1
 
     return {
         "scope": {
             "split": split_scope,
             "samples": len(selected_samples),
             "samples_by_split": split_counts,
+            "samples_by_partition": partition_counts,
             "findings_in_scope": len(findings),
             "findings_total": len(all_findings),
             "findings_excluded_by_split": len(all_findings) - len(findings),
             "labels_total": len(labels),
             "labels_reviewed": len(reviewed),
             "labels_not_evaluable": len(pending),
+            "labels_by_review": labels_by_review,
+            "labels_excluded_from_metrics": len(pending),
             "negative_samples": len(negatives),
         },
         "confusion_matrix": {
@@ -1899,8 +2499,10 @@ def evaluate_slice(
         "by_category": by_category,
         "by_arch": by_arch,
         "by_split": by_split,
+        "by_partition": by_partition,
         "by_filesystem": by_filesystem,
         "by_vendor": by_vendor,
+        "families": families,
         "provisional": provisional,
         "details": {
             "true_positives": detail_block(tp_details),
@@ -2034,6 +2636,8 @@ def collect_dataset_info(bench: Bench) -> dict[str, Any]:
     reviewed = 0
     pending = 0
     categories: dict[str, int] = {}
+    labels_by_review = {state: 0 for state in REVIEW_STATES}
+    labels_by_review["other"] = 0
     for sample in bench.samples:
         kind_counts[sample.kind] = kind_counts.get(sample.kind, 0) + 1
         arch_counts[sample.arch] = arch_counts.get(sample.arch, 0) + 1
@@ -2049,6 +2653,8 @@ def collect_dataset_info(bench: Bench) -> dict[str, Any]:
                 pending += 1
             category = normalize_category(label.category)
             categories[category] = categories.get(category, 0) + 1
+            review_state = label.review if label.review in REVIEW_STATES else "other"
+            labels_by_review[review_state] += 1
     return {
         "name": dataset.get("name"),
         "version": dataset.get("version"),
@@ -2062,6 +2668,13 @@ def collect_dataset_info(bench: Bench) -> dict[str, Any]:
         "samples": len(bench.samples),
         "splits": {name: len(bench.splits.get(name, [])) for name in SPLIT_ORDER},
         "split_ids": {name: list(bench.splits.get(name, [])) for name in SPLIT_ORDER},
+        "partitions": {
+            name: len(bench.partitions.get(name, [])) for name in PARTITION_ORDER
+        },
+        "partition_ids": {
+            name: list(bench.partitions.get(name, [])) for name in PARTITION_ORDER
+        },
+        "real_contract": dataset.get("real_contract"),
         "arch_counts": {key: arch_counts.get(key, 0) for key in ARCH_ORDER},
         "kind_counts": {key: kind_counts.get(key, 0) for key in KIND_ORDER},
         "filesystem_counts": {
@@ -2077,6 +2690,7 @@ def collect_dataset_info(bench: Bench) -> dict[str, Any]:
             "reviewed": reviewed,
             "not_evaluable": pending,
         },
+        "labels_by_review": labels_by_review,
         "label_categories": {
             key: categories[key]
             for key in sorted(categories, key=category_sort_key)
@@ -2139,6 +2753,33 @@ def build_result(
     reasons = baseline_result["reasons"] if baseline_result else []
     not_evaluable = slice_result["details"]["not_evaluable"]
     dataset_info = collect_dataset_info(bench)
+    readiness = (
+        bench.readiness
+        if isinstance(bench.readiness, dict) and bench.readiness
+        else assess_real_readiness(bench)
+    )
+    families = slice_result.get("families", {})
+    synthetic_family = families.get("synthetic") or {
+        "present": False,
+        "samples": 0,
+        "metrics": None,
+    }
+    real_family = families.get("real") or {"present": False, "samples": 0, "metrics": None}
+    real_scope_complete = slice_result["scope"].get("split") == "all"
+    real_metrics_authoritative = bool(readiness.get("ready")) and real_scope_complete
+    real_dataset_block = {
+        "readiness": readiness,
+        "status": readiness.get("status"),
+        "ready": bool(readiness.get("ready")),
+        "real_samples_in_scope": real_family.get("samples", 0),
+        "metrics": real_family.get("metrics"),
+        "authoritative": real_metrics_authoritative,
+        "authoritative_reason": (
+            "真实基准契约就绪且评测范围为 all，真实指标可对外引用"
+            if real_metrics_authoritative
+            else "真实基准未就绪或评测范围非 all；真实指标仅作内部排查，不得宣称真实检出率"
+        ),
+    }
     result = {
         "schema": SCHEMA_RESULT,
         "tool": TOOL_NAME,
@@ -2146,6 +2787,13 @@ def build_result(
         "status": "regression" if regression else "ok",
         # 合成集与真实集不得混在一个指标里；这里由 manifest.dataset.kind 决定。
         "synthetic": dataset_info.get("kind") != "real",
+        "synthetic_metrics": synthetic_family.get("metrics"),
+        "real_metrics": real_family.get("metrics"),
+        "family_samples": {
+            "synthetic": synthetic_family.get("samples", 0),
+            "real": real_family.get("samples", 0),
+        },
+        "real_dataset": real_dataset_block,
         "regression": regression,
         "regression_reasons": reasons,
         "generated_at": generated_at,
@@ -2165,6 +2813,7 @@ def build_result(
             "by_category": slice_result["by_category"],
             "by_arch": slice_result["by_arch"],
             "by_split": slice_result["by_split"],
+            "by_partition": slice_result["by_partition"],
             "by_filesystem": slice_result["by_filesystem"],
             "by_vendor": slice_result["by_vendor"],
         },
@@ -2204,6 +2853,14 @@ def build_result(
             "匹配按定位（行差<=3）、类型（类别+CWE）、证据（符号/文本）三阶段；类型不通过不能靠行号命中。",
             "CWE 采用相等或已登记父子关系；CWE/类别缺失时只按剩余维度匹配并标记 missing。",
             "类别行的 FPR 分母为全部负样本，FP 按 finding.category 归组；架构/划分行按样本归组。",
+            "合成集与真实集分开报告：synthetic_metrics / real_metrics 只覆盖各自分区，"
+            "micro 是当前 --split 范围合计值，不能互相替代。",
+            "真实指标只在真实基准契约就绪（real_dataset.ready=true）且 --split all 时标记 "
+            "authoritative；否则只能作内部排查，不得宣称真实厂商固件检出率。",
+            "REAL_DATASET_MISSING 表示没有真实固件数据；此时所有真实指标为 null/0，"
+            "不得把 synthetic_metrics 当作真实检出率。",
+            "review 不是 reviewed 的标签（needs_review/unknown/other）单列且不进入任何 "
+            "P/R/FPR 分母，不强行计入。",
         ],
     }
     return result
@@ -2261,6 +2918,7 @@ def render_report(result: dict[str, Any]) -> str:
     parameters = result["parameters"]
     details = result["details"]
     matching = result.get("matching", {})
+    family_samples = result.get("family_samples") or {}
     is_real = dataset.get("kind") == "real"
     lines: list[str] = []
     lines.append(
@@ -2303,6 +2961,17 @@ def render_report(result: dict[str, Any]) -> str:
         )
     )
     lines.append(
+        "- 四分区："
+        + "，".join(
+            f"{key}={value}" for key, value in (dataset.get("partitions") or {}).items()
+        )
+    )
+    lines.append(
+        "- 合成/真实样本：合成 {} 个，真实 {} 个".format(
+            family_samples.get("synthetic", 0), family_samples.get("real", 0)
+        )
+    )
+    lines.append(
         "- 架构分布："
         + "，".join(
             f"{key}={value}" for key, value in dataset.get("arch_counts", {}).items()
@@ -2335,6 +3004,12 @@ def render_report(result: dict[str, Any]) -> str:
             label_counts.get("not_evaluable", 0),
         )
     )
+    review_counts = dataset.get("labels_by_review") or {}
+    if review_counts:
+        lines.append(
+            "- 标签复核状态："
+            + "，".join(f"{key}={value}" for key, value in review_counts.items())
+        )
     lines.append(
         "- 类别覆盖："
         + "，".join(
@@ -2360,6 +3035,13 @@ def render_report(result: dict[str, Any]) -> str:
         f"- 范围内样本 {scope.get('samples')} 个，reviewed 标签 {scope.get('labels_reviewed')} 个，"
         f"不可评估标签 {scope.get('labels_not_evaluable')} 个，负样本 {scope.get('negative_samples')} 个"
     )
+    scope_review = scope.get("labels_by_review") or {}
+    if scope_review:
+        lines.append(
+            "- 范围内标签复核状态："
+            + "，".join(f"{key}={value}" for key, value in scope_review.items())
+            + "（非 reviewed 不进入 P/R/FPR 分母）"
+        )
     findings_source = result.get("findings_source", {})
     lines.append(
         f"- findings：输入 {findings_source.get('input_total')} 条，manifest 内 "
@@ -2402,11 +3084,84 @@ def render_report(result: dict[str, Any]) -> str:
         "同一 finding 最多贡献一个 TP，同一标签只计一次 TP。"
     )
     lines.append("")
+    # R-03：就绪性与分族指标必须显式出现在报告里，避免把 pending 误读成已完成。
+    real_dataset = result.get("real_dataset") or {}
+    readiness = real_dataset.get("readiness") or {}
+    lines.append("## 真实固件基准就绪性（R-03）")
+    lines.append("")
+    lines.append(f"- 就绪状态：{readiness.get('status', 'REAL_DATASET_MISSING')}")
+    lines.append(f"- 数据集类型：{md_cell(readiness.get('dataset_kind'))}")
+    lines.append(f"- 真实固件登记：{md_cell(readiness.get('real_firmware'))}")
+    lines.append(f"- 真实样本数：{readiness.get('real_samples', 0)}")
+    lines.append(
+        "- 分区样本数："
+        + "，".join(
+            f"{key}={value}" for key, value in (readiness.get("partitions") or {}).items()
+        )
+    )
+    blocking_codes = readiness.get("blocking_codes") or []
+    lines.append(
+        "- 阻断错误码：" + ("，".join(blocking_codes) if blocking_codes else "无")
+    )
+    lines.append(
+        "- 真实指标权威性：{}（{}）".format(
+            "可引用" if real_dataset.get("authoritative") else "不可引用",
+            real_dataset.get("authoritative_reason", "真实基准未就绪"),
+        )
+    )
+    lines.append("")
+    lines.append(
+        "只有 readiness.status=READY 且 --split all 时，真实指标才标记 authoritative；"
+        "REAL_DATASET_MISSING 表示没有真实固件数据，不得宣称真实厂商固件漏洞检出率。"
+    )
+    lines.append("")
+    lines.append("## 合成集与真实集分开报告")
+    lines.append("")
+    lines.append("| 指标族 | 样本数 | TP | FP | FN | Precision | Recall | F1 | FPR |")
+    lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    for family_name, family_key in (
+        ("synthetic", "synthetic_metrics"),
+        ("real", "real_metrics"),
+    ):
+        family_metrics = result.get(family_key)
+        samples = family_samples.get(family_name, 0)
+        if not isinstance(family_metrics, dict):
+            lines.append(f"| {family_name} | {samples} | 0 | 0 | 0 | - | - | - | - |")
+            continue
+        lines.append(
+            "| {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
+                family_name,
+                samples,
+                family_metrics.get("tp", 0),
+                family_metrics.get("fp", 0),
+                family_metrics.get("fn", 0),
+                fmt_num(family_metrics.get("precision")),
+                fmt_num(family_metrics.get("recall")),
+                fmt_num(family_metrics.get("f1")),
+                fmt_num(family_metrics.get("fpr")),
+            )
+        )
+    lines.append("")
+    if not family_samples.get("real"):
+        lines.append(
+            "本数据集没有真实固件样本（REAL_DATASET_MISSING）：未计算真实指标，"
+            "上表 real 行为空，不得把 synthetic 行当作真实检出率。"
+        )
+    else:
+        lines.append(
+            "synthetic_metrics 只覆盖 synthetic-dev 分区，real_metrics 只覆盖 real-* 分区；"
+            "两族不得合并宣称。"
+        )
+    lines.append(
+        "unknown/needs_review 标签不计入任何一族的 P/R/FPR 分母，不强行计入。"
+    )
+    lines.append("")
     lines.extend(render_group_table("按类别", metrics.get("by_category", [])))
     lines.extend(render_group_table("按架构", metrics.get("by_arch", [])))
     lines.extend(render_group_table("按文件系统", metrics.get("by_filesystem", [])))
     lines.extend(render_group_table("按厂商/来源", metrics.get("by_vendor", [])))
     lines.extend(render_group_table("按划分", metrics.get("by_split", [])))
+    lines.extend(render_group_table("按分区", metrics.get("by_partition", [])))
     lines.append("### 聚合")
     lines.append("")
     lines.append("| 聚合 | Precision | Recall | F1 | FPR |")
@@ -2663,6 +3418,12 @@ def render_report(result: dict[str, Any]) -> str:
     lines.append("---")
     lines.append("")
     lines.append(
+        "真实基准状态：{}；REAL_DATASET_MISSING 时不得宣称真实厂商固件漏洞检出率。".format(
+            readiness.get("status", "REAL_DATASET_MISSING")
+        )
+    )
+    lines.append("")
+    lines.append(
         "本报告由 bench_eval.py {} 生成。合成集不是真实固件评测；"
         "接入真实固件后必须重新标注、重新计算指标并单独报告。".format(TOOL_VERSION)
     )
@@ -2683,6 +3444,12 @@ def console_summary(result: dict[str, Any], json_path: Optional[Path], md_path: 
             scope.get("negative_samples"),
         )
     )
+    partitions = dataset.get("partitions") or {}
+    if partitions:
+        print(
+            "四分区样本："
+            + "，".join(f"{key}={value}" for key, value in partitions.items())
+        )
     findings_source = result.get("findings_source", {})
     print(
         "评测范围：split={}，findings 输入 {} 条，manifest 内 {} 条，范围内 {} 条，"
@@ -2709,6 +3476,44 @@ def console_summary(result: dict[str, Any], json_path: Optional[Path], md_path: 
                 fmt_num(micro.get("fpr")),
             )
         )
+    real_dataset = result.get("real_dataset") or {}
+    readiness = real_dataset.get("readiness") or {}
+    if readiness:
+        print(
+            "真实基准就绪性：{}（real_samples={}，authoritative={}）".format(
+                readiness.get("status"),
+                readiness.get("real_samples"),
+                real_dataset.get("authoritative"),
+            )
+        )
+        blocking = readiness.get("blocking_codes") or []
+        if blocking:
+            print("  阻断错误码：" + "，".join(str(code) for code in blocking))
+        if readiness.get("status") == "REAL_DATASET_MISSING":
+            print("  REAL_DATASET_MISSING：真实固件基准尚未建立，不得宣称真实检出率")
+    families = result.get("family_samples") or {}
+    if families:
+        print("分族指标（合成/真实分开报告，不可互相替代）：")
+        for family in ("synthetic", "real"):
+            label = "合成集" if family == "synthetic" else "真实集"
+            family_metrics = (
+                result.get("synthetic_metrics")
+                if family == "synthetic"
+                else result.get("real_metrics")
+            )
+            count = families.get(family, 0)
+            if not family_metrics:
+                print(f"  {label}：{count} 个样本，无指标（真实集可能为 REAL_DATASET_MISSING）")
+                continue
+            print(
+                "  {}：{} 个样本，recall={} F1={} FPR={}".format(
+                    label,
+                    count,
+                    fmt_num(family_metrics.get("recall")),
+                    fmt_num(family_metrics.get("f1")),
+                    fmt_num(family_metrics.get("fpr")),
+                )
+            )
     if result.get("provisional"):
         pmetrics = result["provisional"].get("metrics", {})
         print(
@@ -2740,9 +3545,9 @@ def _add_eval_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--split",
-        choices=("dev", "holdout", "all"),
+        choices=SPLIT_SCOPE_CHOICES,
         default="all",
-        help="只评测指定划分（默认 all）",
+        help="只评测指定划分或分区（dev/holdout 兼容旧值；也可用 synthetic-dev/real-dev/real-holdout/real-negative；默认 all）",
     )
     parser.add_argument(
         "--out", type=Path, help="输出目录，自动写 bench-result.json 与 bench-report.md"
@@ -2773,6 +3578,11 @@ def _add_eval_arguments(parser: argparse.ArgumentParser) -> None:
         "--require-real",
         action="store_true",
         help="只接受真实固件基准；合成集或 real_firmware=pending 时校验失败",
+    )
+    parser.add_argument(
+        "--require-real-ready",
+        action="store_true",
+        help="启用 R-03 完整真实基准契约（四分区、≥2 架构/厂商、Holdout 隔离、独立复核等），并隐含 --require-real",
     )
     parser.add_argument("--quiet", action="store_true", help="不输出常规摘要")
 
@@ -2823,6 +3633,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="只接受真实固件基准；合成集或 real_firmware=pending 时校验失败",
     )
+    validate.add_argument(
+        "--require-real-ready",
+        action="store_true",
+        help="启用 R-03 完整真实基准契约（四分区、≥2 架构/厂商、Holdout 隔离、独立复核等），并隐含 --require-real",
+    )
+    validate.add_argument(
+        "--json",
+        type=Path,
+        help="把校验结果（含机器可读错误码与就绪状态）写成 JSON",
+    )
     validate.add_argument("--quiet", action="store_true", help="不输出常规摘要")
     return parser
 
@@ -2850,14 +3670,102 @@ def configure_stdio() -> None:
             pass
 
 
-def run_validate(args: argparse.Namespace) -> int:
+def issue_codes(issues: list[str]) -> list[str]:
+    """从 issue 文案前缀提取机器可读错误码（形如 [REAL_DATASET_MISSING]），去重保序。"""
+    codes: list[str] = []
+    for issue in issues:
+        text = str(issue).strip()
+        if not text.startswith("["):
+            continue
+        end = text.find("]")
+        if end <= 1:
+            continue
+        code = text[1:end]
+        if not code.isupper() or not code.replace("_", "").isalnum():
+            continue
+        if code not in codes:
+            codes.append(code)
+    return codes
+
+
+def build_validation_payload(
+    bench: Bench,
+    ok: bool,
+    issues: list[str],
+    warnings: list[str],
+) -> dict[str, Any]:
+    dataset = bench.data.get("dataset")
+    if not isinstance(dataset, dict):
+        dataset = {}
+    return {
+        "schema": SCHEMA_VALIDATION,
+        "ok": ok,
+        "manifest": str(bench.manifest_path.resolve()),
+        "manifest_sha256": bench.sha256,
+        "dataset": {
+            "name": dataset.get("name"),
+            "version": dataset.get("version"),
+            "kind": dataset.get("kind"),
+            "real_firmware": dataset.get("real_firmware"),
+            "real_contract": dataset.get("real_contract"),
+        },
+        "samples": len(bench.samples),
+        "partitions": {
+            name: len(bench.partitions.get(name, [])) for name in PARTITION_ORDER
+        },
+        "issues": list(issues),
+        "issue_codes": issue_codes(issues),
+        "warnings": list(warnings),
+        "readiness": bench.readiness,
+    }
+
+
+def write_validation_json(path: Optional[Path], payload: dict[str, Any]) -> bool:
+    if path is None:
+        return True
     try:
-        bench = validate_manifest(args.manifest, require_real=args.require_real)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+    except OSError as exc:
+        print(f"[错误] 写校验结果失败: {exc}", file=sys.stderr)
+        return False
+    return True
+
+
+def run_validate(args: argparse.Namespace) -> int:
+    require_ready = bool(getattr(args, "require_real_ready", False))
+    json_path: Optional[Path] = getattr(args, "json", None)
+    try:
+        bench = validate_manifest(
+            args.manifest,
+            require_real=bool(args.require_real) or require_ready,
+            require_ready=require_ready,
+        )
     except InputError as exc:
         print(f"[错误] {exc}", file=sys.stderr)
+        write_validation_json(
+            json_path,
+            {
+                "schema": SCHEMA_VALIDATION,
+                "ok": False,
+                "manifest": str(args.manifest.resolve()),
+                "issues": [str(exc)],
+                "issue_codes": [],
+                "warnings": [],
+                "readiness": None,
+            },
+        )
         return 1
     if bench.issues:
         print_validation_failure(bench.issues)
+        write_validation_json(
+            json_path,
+            build_validation_payload(bench, False, bench.issues, bench.warnings),
+        )
         return 1
     if not args.quiet:
         dataset = bench.data.get("dataset") or {}
@@ -2870,9 +3778,27 @@ def run_validate(args: argparse.Namespace) -> int:
                 sum(len(sample.labels) for sample in bench.samples),
                 sum(1 for sample in bench.samples for label in sample.labels if label.reviewed),
                 sum(1 for sample in bench.samples if sample.kind in NEGATIVE_KINDS),
-            )
+            ),
         )
+        partitions = bench.partitions or {}
+        if partitions:
+            print(
+                "四分区样本："
+                + "，".join(f"{name}={len(ids)}" for name, ids in partitions.items())
+            )
         print(f"数据集：{dataset.get('name')} {dataset.get('version')}（{dataset.get('kind')}）")
+        readiness = bench.readiness or {}
+        if readiness:
+            print(
+                "真实基准就绪性：{}（real_samples={}，ready={}）".format(
+                    readiness.get("status"),
+                    readiness.get("real_samples"),
+                    readiness.get("ready"),
+                )
+            )
+            blocking = readiness.get("blocking_codes") or []
+            if blocking:
+                print("阻断错误码：" + "，".join(str(code) for code in blocking))
         print(f"manifest：{args.manifest.resolve()}")
         if bench.warnings:
             print("校验警告：", file=sys.stderr)
@@ -2883,12 +3809,23 @@ def run_validate(args: argparse.Namespace) -> int:
                     f"  - 其余 {len(bench.warnings) - MAX_PRINT_ISSUES} 条警告已省略",
                     file=sys.stderr,
                 )
+    write_validation_json(
+        json_path,
+        build_validation_payload(bench, True, [], bench.warnings),
+    )
+    if json_path is not None and not args.quiet:
+        print(f"校验结果 JSON：{json_path.resolve()}")
     return 0
 
 
 def run_evaluate(args: argparse.Namespace) -> int:
+    require_ready = bool(getattr(args, "require_real_ready", False))
     try:
-        bench = validate_manifest(args.manifest, require_real=args.require_real)
+        bench = validate_manifest(
+            args.manifest,
+            require_real=bool(args.require_real) or require_ready,
+            require_ready=require_ready,
+        )
     except InputError as exc:
         print(f"[错误] {exc}", file=sys.stderr)
         return 1
@@ -2921,6 +3858,7 @@ def run_evaluate(args: argparse.Namespace) -> int:
         "split": args.split,
         "strict": bool(args.strict),
         "require_real": bool(args.require_real),
+        "require_real_ready": require_ready,
         "baseline": str(args.baseline.resolve()) if args.baseline else None,
         "max_recall_drop": args.max_recall_drop,
         "max_fpr_rise": args.max_fpr_rise,

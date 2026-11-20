@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态基线：2026-11-11（M1–M4 已落地；M6 证据强绑定、M7 动态调度、M8 可靠性整改、M9 复查整改已落地；Qiling 适配器、契约、黑板导入、1.4.6 静态受控目标与 1.4.11 动态 busybox 真实执行已落地；仿真能力只证到 L2，L3 仅到 shell）。当前仓库已交付 Phase 0–5 确定性流水线、覆盖率/Strict 门禁、
+> 状态基线：2026-11-19（M1–M4 已落地；M6 证据强绑定、M7 动态调度、M8 可靠性整改、M9 复查整改、M10 审计整改已落地；Qiling 适配器、契约、黑板导入、1.4.6 静态受控目标与 1.4.11 动态 busybox 真实执行已落地；仿真能力只证到 L2，L3 仅到 shell）。当前仓库已交付 Phase 0–5 确定性流水线、覆盖率/Strict 门禁、
 > 结构化契约、fail-closed 沙箱入口与合成基准；本文件描述在此之上的 **V2 渐进式架构**。
 >
 > 这是实施计划，不代表下列能力已经全部实现或通过测试。每个里程碑落地前都必须
@@ -15,10 +15,10 @@
 | 数据契约 | 24 种 schema，含 Fact / Intent / Hint / EmulationPlan / EmulationResult / BoardState / BoardEvent、QilingPlan / QilingEvent / QilingImport、SchedulerRules / SchedulerResult、ToolIndex、`evidence/1.1` 与 `emba-import/1.0`；状态转换由 `board_transitions.py` 校验，M6 起强制候选自带 run/固件、证据同 run/同固件/同目标并检查生命周期 | 随适配器扩展 `EmulationResult` 后端字段，保持向后兼容 |
 | 沙箱 | `sandbox_run.py` 已 fail-closed，但尚未证明所有执行路径都经过它 | 所有解包、执行、仿真、外部工具调用统一入口；隔离失败不回落宿主机 |
 | EMBA / Qiling / QEMU | M3 的 EMBA 适配仅用于导入既有日志；M4 的 `emu_plan.py` / `emu_run.py` 已落地并经沙箱执行 QEMU；Qiling 适配器已落地，静态受控目标已在 Qiling 1.4.6 下执行、动态 `busybox` 已在 Qiling 1.4.11 下执行并产出 Evidence | 适配器只消费既有产物；整机仿真按架构/内核/init/网络判据执行，输出统一 `EmulationResult` |
-| 检测质量评估 | 合成基准 + 回归门禁 | 增加合法来源、可追溯、人工复核的真实固件基准 |
+| 检测质量评估 | 合成基准 + 回归门禁；真实基准分 `--require-real`（最小登记）与 `--require-real-ready`（四分区完整契约），真实指标未就绪时 `authoritative=false` | 增加合法来源、可追溯、人工复核的真实固件基准 |
 | EALB | 校准工具已就绪，样本不足时标 `heuristic` | 用真实工时样本校准，并在报告中限定适用范围 |
 
-**近期优先级**：M1（契约与黑板）、M2（资源与沙箱统一）、M3（EMBA 适配器）、M4（整机/定向仿真）已落地；2026-11-05 复查把 **M6 证据强绑定**与 **M7 动态调度闭环**提到 M5 之前并已落地：前者堵住「证据与候选不同 run/固件/目标也能升级」，后者把 Fact→Intent→执行→回写→阶段回退连成可审计闭环。2026-11-10 按 `writing-block.md` 完成 **M8 可靠性整改**（跨进程事务、CAS、确认策略、原子回写、遍历错误、输出权限、分析器隔离、真实基准门禁、故障注入）。2026-11-11 按 `AUDIT-2026-11-11.md` 完成 **M9 复查整改**（判据语义、CWE/真实基准、能力阶梯、哈希链/尾行恢复、CI、租约回收、Python 版本）。下一步进入 M5（真实固件基准）；网络/服务、多 applet 与厂商内核仍未验证。M0 的盘点动作持续进行，不单独占一个版本。
+**近期优先级**：M1（契约与黑板）、M2（资源与沙箱统一）、M3（EMBA 适配器）、M4（整机/定向仿真）已落地；2026-11-05 复查把 **M6 证据强绑定**与 **M7 动态调度闭环**提到 M5 之前并已落地：前者堵住「证据与候选不同 run/固件/目标也能升级」，后者把 Fact→Intent→执行→回写→阶段回退连成可审计闭环。2026-11-10 按 `writing-block.md` 完成 **M8 可靠性整改**（跨进程事务、CAS、确认策略、原子回写、遍历错误、输出权限、分析器隔离、真实基准门禁、故障注入）。2026-11-11 按 `AUDIT-2026-11-11.md` 完成 **M9 复查整改**（判据语义、CWE/真实基准、能力阶梯、哈希链/尾行恢复、CI、租约回收、Python 版本）。2026-11-19 按 `AUDIT-2026-11-19.md` 完成 **M10 审计整改**（fencing token、证据三层验证、真实基准完整契约、`report_lint`、fsync 错误分类、服务级运行记录模板、CI 证据留档）。下一步进入 M5（真实固件基准）；网络/服务、多 applet 与厂商内核仍未验证。M0 的盘点动作持续进行，不单独占一个版本。
 
 ## 1. 设计原则
 
@@ -202,7 +202,7 @@ G1–G7 必须是代码校验器，而不是 Prompt、README 或报告模板。�
 记录命令、版本、退出码与结果。重点确认 Strict、Coverage、沙箱和结构化证据的真实调用路径。
 
 **现状**：2026-10 已完成一轮门禁、契约、沙箱入口与合成基准整改；M3/M4/M7 落地后
-selftest 覆盖 28 组 / 397 条断言，`exec_paths.py` 已给出 22 个脚本 / 15 条子进程调用的
+selftest 覆盖 30 组 / 441 条断言，`exec_paths.py` 已给出 25 个脚本 / 16 条子进程调用的
 分类清单（`host-static-analyzer` 2 条，结构分析器另有 sandbox-client 路径）。2026-11-06 增加 Phase 0 前置的 `scripts/tool_index.py`：工具与能力清单外置在
 `assets/tool-registry.json`（`tool-registry/1.0`，41 个工具 / 54 项能力），探测这些实现的版本与
 可用性，输出 `00-tool-index.json`；缺失工具给出官方文档、固定安装配方与 fallback，不让 Agent
@@ -463,6 +463,23 @@ M7 落地时 26 组 / 331 条断言；加入工具索引第 27 组后 27 组 / 3
 
 **边界**：真实固件基准数据集仍未建立（P1-03 只是门禁与指标）；CI 配置尚未在 GitHub 实跑；租约回收没有做 SIGKILL 时序注入，只用不完整尾行与中间坏行模拟崩溃；L4–L7 仍无真实服务、网络触发或多进程记录。
 
+### M10：审计整改（2026-11-19 已落地）
+
+**为什么需要**：`AUDIT-2026-11-19.md` 指出 M9 之后仍有七处「验证强度不足」：调度结果不绑定 worker/attempt/租约代际，旧 worker 可回写；`supports` 只检查自述语义，没有独立产物；真实基准只查标志位，没有分区与 Holdout 隔离；审计简报没有机器检查；fsync 失败没有分类；L3 以上服务级仿真没有运行记录；CI 结果只写在提交说明里。
+
+**已落地**
+- **R-01 fencing**：`scheduler-result/1.1` 强制 `worker` / `attempt` / `lease_id`；`claim` 生成不可复用 token `L-<attempt>-<32 hex>` 并令 `fence=attempts`；`heartbeat` 必须带 `--lease-id`；`complete` 在写任何 Evidence/Fact 之前同时匹配 worker/attempt/lease_id/租约代际/过期时间，旧 token 报 `STALE_LEASE`；终态保留 `completed_worker` / `completed_attempt` / `completed_lease_id`，三者全等才算幂等重复。旧 `scheduler-result/1.0` 只识别、不能回写。
+- **R-02 证据三层验证**：新增 `scripts/evidence_verify.py`（Schema / Semantic / Artifact-backed）。`supports[].details.artifact` 必须给出 id 或 path、SHA256、可信工具与版本、固件/目标哈希及该 kind 的最低材料；验证器重算文件哈希并限制在 `artifact_root` 内。`board_transitions.py` 在 `confirmed` 调用它，失败码 `CONFIRM_ARTIFACT_MISSING` / `INVALID` / `UNVERIFIABLE` / `VERIFIER_UNAVAILABLE`，验证器缺失时 fail-closed。
+- **R-03 真实基准完整契约**：`bench_eval.py` 增加 `r03/1.0` 四分区（`synthetic-dev` / `real-dev` / `real-holdout` / `real-negative`）、`--require-real-ready`、`bench-real-readiness/1.0`、`bench-validation/1.0` 与 `REAL_*` / `PARTITION_*` 错误码；Holdout 泄漏、架构/厂商覆盖、标签独立复核、负样本证据都阻断。`synthetic_metrics` 与 `real_metrics` 分开，真实指标仅在就绪且 `--split all` 时 `authoritative=true`。
+- **R-04 报告检查**：新增 `scripts/report_lint.py`，检查五区块、固定状态词、已完成不等于已验证、关键发现是否有可核对定位；`--format json` 输出 `report-lint/1.0`，`--strict` 把 warning 升级为失败。它不替代 Coverage Gate，也未接入 Phase 5。
+- **R-05 fsync 分类**：`board_events.fsync_dir` 返回 `{status, platform, errno, error, fd_closed}`；Windows 记 `unsupported`，POSIX 只对 `ENOSYS` / `ENOTSUP` / `EOPNOTSUPP` 降级，其余 I/O 错误抛 `DIR_FSYNC_FAILED`；文件 fsync、目录 fsync、快照替换分别有结构化错误码，关键审计事件持久化失败不返回成功。
+- **R-06 服务级运行记录**：新增 `assets/emulation-run-record-template.json`（`emulation-run-record/1.0`，`status=NOT_RUN`）与 `references/emulation-capability.md` §7，规定 L3/L4 必须记录固件/rootfs/架构/后端版本/启动参数/网络/服务命令/请求响应/Trace/失败范围；端口可达不等于请求到达，请求不等于 Sink，Sink 不等于漏洞。
+- **R-07 CI 证据**：GitHub Actions run `43206175413`（head `a545a23`）completed/success，6 个 job 全部 success；`sandbox-docker` 实际执行 checkpoint/pull/execute，`sandbox-fail-closed` 验证无运行时 `--check` 非零且 `host_fallback=false`。证据写入 README，不再只引用提交说明。
+
+**验收**：`PYTHONIOENCODING=utf-8 python scripts/selftest.py` → EXIT=0，**30 组 / 441 条断言**；`evidence_verify_selftest.py` 独立 179/179 通过；CI run 43206175413 全部 job success。
+
+**边界**：真实固件数据集仍未建立，`real_metrics` 为空且不得对外宣称真实检出率；L3/L4 服务级仿真只有模板与判据，未启动真实服务；fsync 故障注入是 monkeypatch，不是真实断电或 SIGKILL；`report_lint` 未接入 Phase 5；产物验证只能拒绝已知的模型/代理工具名，不能证明工具本身没有伪造；CI 的 Docker 作业只跑沙箱冒烟，不跑真实固件。
+
 ### M5：真实固件基准
 
 建立合法来源、可追溯且有人工作为真值复核的真实固件基准。评估 Precision、Recall、
@@ -470,7 +487,9 @@ M7 落地时 26 组 / 331 条断言；加入工具索引第 27 组后 27 组 / 3
 EALB 等启发式估算应使用真实样本校准并报告适用范围。
 
 **现状**：`assets/bench/` 为合成基准（`real_firmware: pending`），只验证流水线契约
-与指标计算，不能据此推断真实固件的检测能力。
+与指标计算，不能据此推断真实固件的检测能力。真实基准的登记、四分区、Holdout
+隔离与就绪门禁（`r03/1.0` / `--require-real-ready`）已由 M10 落地，模板在
+`assets/bench/real-manifest-template.json`；缺的是合法来源、已授权、人工复核的真实样本本身。
 
 **验收**：基准清单含来源与许可；标签有复核人/时间；固定命令可复现指标；报告同时给出
 Precision / Recall / F1 / FPR、成本与失败样本；真实基准与合成基准分开报告。

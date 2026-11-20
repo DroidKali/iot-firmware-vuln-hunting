@@ -14,9 +14,13 @@
   不允许把超时或阻断折叠成「没有发现」。
 * 资源准入先于领取：claim 调用 resource_manager.check_request；执行阶段
   仍必须经 sandbox_run.py，调度器不是执行器。
-* 领取带租约：claim 写入 lease（expires_at），执行中的 worker 必须 heartbeat
-  续租；租约过期的 claimed 可以被 reclaim 回收为 open，旧 worker 的结果会被
-  拒绝（LEASE_EXPIRED / WORKER_MISMATCH），避免两个 worker 同时写同一任务。
+* 领取带租约栅栏：claim 写入 lease（lease_id + fence + expires_at），fence 随
+  attempt 单调递增；执行中的 worker 必须带 --lease-id heartbeat 续租。租约
+  过期的 claimed 可被 reclaim 回收为 open，旧 lease_id 永久失效，旧 worker 的
+  heartbeat/结果会被拒绝（STALE_LEASE / LEASE_EXPIRED / WORKER_MISMATCH），
+  避免两个 worker 同时写同一任务。
+* 结果强绑定：scheduler-result/1.1 必须带 worker/attempt/lease_id，complete
+  在写任何 Evidence/Fact/Intent 之前完成全部匹配校验；迟到结果不产生副作用。
 
 子命令：plan / next / claim / heartbeat / reclaim / complete / backtrack /
 status / rules。
@@ -38,15 +42,16 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 try:
     from board_events import BoardEventError, canonical_json, utc_now
     from board_store import BoardStore, StoreError
-    from contracts import (validate_intent, validate_scheduler_result,
-                           validate_scheduler_rules)
+    from contracts import (SCHEDULER_RESULT_CURRENT, validate_intent,
+                           validate_scheduler_result, validate_scheduler_rules)
     from resource_manager import AdmissionError, check_request, load_policy
 except Exception as exc:  # pragma: no cover
     raise SystemExit(f"无法加载同目录模块：{exc}")
 
-VERSION = "1.0"
+VERSION = "1.1"
 SCHEMA = "scheduler-plan/1.0"
 TOKEN_RE = re.compile(r"\{([A-Za-z0-9_.]+)\}")
+LEASE_ID_RE = re.compile(r"^L-[1-9][0-9]*-[0-9a-f]{32}$")
 CREATOR_RE = re.compile(r"^rule:(R-[A-Za-z0-9._-]+)@(.+)$")
 
 # 默认规则只覆盖「有明确触发事实」的少数动作；它们不是漏洞判定，
@@ -574,14 +579,27 @@ def _lease_seconds(value: Any) -> int:
     return value
 
 
-def _make_lease(worker: str, ttl: int,
+def _make_lease(worker: str, ttl: int, attempt: int,
                 now: Optional[datetime.datetime] = None) -> Dict[str, Any]:
+    """生成新一代租约：lease_id 随机且全生命周期不复用，fence 随 attempt 单调。"""
     current = now or _utc_now()
+    lease_id = f"L-{attempt}-{os.urandom(16).hex()}"
     return {"worker": worker,
+            "lease_id": lease_id,
+            "fence": attempt,
             "acquired_at": _format_ts(current),
             "heartbeat_at": _format_ts(current),
             "expires_at": _format_ts(current + datetime.timedelta(seconds=ttl)),
             "ttl_seconds": ttl}
+
+
+def _lease_id_of(intent: Dict[str, Any]) -> Optional[str]:
+    """当前有效租约的 lease_id；没有租约（例如已被 reclaim）返回 None。"""
+    lease = intent.get("lease")
+    if not isinstance(lease, dict):
+        return None
+    lease_id = lease.get("lease_id")
+    return lease_id if isinstance(lease_id, str) and lease_id else None
 
 
 def _lease_expired(intent: Dict[str, Any],
@@ -618,12 +636,16 @@ def cmd_claim(args: argparse.Namespace) -> Dict[str, Any]:
         raise SchedulerError("RESOURCE_DENIED", "资源准入拒绝，Intent 保持 open",
                              5, denied)
     ttl = _lease_seconds(getattr(args, "lease_seconds", None))
-    lease = _make_lease(args.worker, ttl)
+    previous = intent.get("attempts")
+    attempt = (previous if isinstance(previous, int) else 0) + 1
+    # 每次 claim 都生成全新 lease_id；fence=attempt，旧代际的 token 永久失效。
+    lease = _make_lease(args.worker, ttl, attempt)
     try:
         # expected_status 让「检查 open」与「写 claimed」在同一把黑板锁内完成：
         # 两个 worker 同时 claim 时，后到的那个会看到 claimed 并失败。
         res = store.set_intent_status(args.intent, "claimed", args.worker,
-                                      lease=lease, expected_status="open")
+                                      attempts=attempt, lease=lease,
+                                      expected_status="open")
     except StoreError as exc:
         raise SchedulerError(exc.code, exc.message)
     updated = _get_intent(store, args.intent)
@@ -639,10 +661,15 @@ def cmd_claim(args: argparse.Namespace) -> Dict[str, Any]:
 def cmd_heartbeat(args: argparse.Namespace) -> Dict[str, Any]:
     store = BoardStore.load(args.workspace)
     _get_intent(store, args.intent)
+    lease_id = getattr(args, "lease_id", None)
+    if not isinstance(lease_id, str) or not lease_id.strip():
+        raise SchedulerError(
+            "LEASE_ID_MISSING",
+            "续租必须带 --lease-id（当前租约代际）；旧工作进程不得续租", 2)
     ttl = _lease_seconds(getattr(args, "lease_seconds", None))
-    lease = _make_lease(args.worker, ttl)
     try:
-        res = store.renew_lease(args.intent, args.worker, lease)
+        # store 在锁内校验 lease_id 仍是当前代际；reclaim 后旧 token 永久失效。
+        res = store.renew_lease(args.intent, args.worker, lease_id, ttl)
     except StoreError as exc:
         raise SchedulerError(exc.code, exc.message)
     updated = _get_intent_state(res.get("state") or store.state, args.intent)
@@ -685,28 +712,6 @@ def cmd_reclaim(args: argparse.Namespace) -> Dict[str, Any]:
             "reclaimed": reclaimed, "count": len(reclaimed)}
 
 
-def _record_result_rows(store: BoardStore,
-                        result: Dict[str, Any]) -> List[str]:
-    refs: List[str] = []
-    for ev in result.get("evidence") or []:
-        if not isinstance(ev, dict):
-            continue
-        try:
-            store.record_evidence(ev)
-        except StoreError as exc:
-            raise SchedulerError("EVIDENCE_RECORD_FAILED", exc.message)
-        refs.append(str(ev.get("evidence_id")))
-    for fact in result.get("facts") or []:
-        if not isinstance(fact, dict):
-            continue
-        try:
-            store.record_fact(fact)
-        except StoreError as exc:
-            raise SchedulerError("FACT_RECORD_FAILED", exc.message)
-        refs.append(str(fact.get("fact_id")))
-    return refs
-
-
 def cmd_complete(args: argparse.Namespace) -> Dict[str, Any]:
     store = BoardStore.load(args.workspace)
     try:
@@ -715,6 +720,28 @@ def cmd_complete(args: argparse.Namespace) -> Dict[str, Any]:
         raise SchedulerError("RESULT_READ_ERROR", f"无法读取结果：{exc}", 2)
     except json.JSONDecodeError as exc:
         raise SchedulerError("RESULT_PARSE_ERROR", f"结果不是合法 JSON：{exc}", 2)
+    if not isinstance(result, dict):
+        raise SchedulerError("RESULT_INVALID", "执行结果必须是 JSON 对象")
+    # 版本栅栏：complete 只接受 1.1。旧 1.0 产物能被契约校验器识别，但这里
+    # 必须显式拒绝，不能把缺少 worker/attempt/lease_id 绑定的结果静默写黑板。
+    if result.get("schema") != SCHEDULER_RESULT_CURRENT:
+        schema = result.get("schema")
+        message = f"complete 只接受 {SCHEDULER_RESULT_CURRENT}；收到 {schema!r}"
+        if schema == "scheduler-result/1.0":
+            message += ("。旧版 scheduler-result/1.0 缺少 worker/attempt/lease_id "
+                        "绑定，不能被回写")
+        raise SchedulerError("RESULT_VERSION_UNSUPPORTED", message,
+                             details=validate_scheduler_result(result))
+    # 绑定字段先用专门错误码拒绝，避免与普通契约错误混在一起。
+    worker = result.get("worker")
+    if not isinstance(worker, str) or not worker.strip():
+        raise SchedulerError("WORKER_REQUIRED", "结果必须带非空 worker", 2)
+    attempt = result.get("attempt")
+    if attempt is None:
+        raise SchedulerError("ATTEMPT_REQUIRED", "结果必须带 attempt", 2)
+    lease_id = result.get("lease_id")
+    if not isinstance(lease_id, str) or not lease_id.strip():
+        raise SchedulerError("LEASE_ID_MISSING", "结果必须带非空 lease_id", 2)
     errors = validate_scheduler_result(result)
     if errors:
         raise SchedulerError("RESULT_INVALID", "执行结果未通过契约校验",
@@ -728,43 +755,61 @@ def cmd_complete(args: argparse.Namespace) -> Dict[str, Any]:
     if str(result.get("firmware_sha256", "")).lower() != \
             str(store.state.get("firmware_sha256", "")).lower():
         raise SchedulerError("FIRMWARE_MISMATCH", "结果的固件哈希与黑板不一致")
-    if intent.get("status") == "claimed" and _lease_expired(intent):
+    current_lease = intent.get("lease") if isinstance(intent.get("lease"), dict) else {}
+    current_lease_id = current_lease.get("lease_id")
+    # 以下匹配全部发生在写任何 Evidence/Fact/Intent 之前：迟到结果在这里被
+    # 拒绝，黑板不会出现「旧结果已写、新 worker 仍在执行」的分裂状态。
+    if intent.get("status") != "claimed":
+        if intent.get("status") in ("done", "failed"):
+            same = (intent.get("completed_worker") == worker
+                    and intent.get("completed_attempt") == attempt
+                    and intent.get("completed_lease_id") == lease_id)
+            if same:
+                return {"schema": SCHEMA, "ok": True, "duplicate": True,
+                        "intent_id": args.intent,
+                        "status": intent.get("status"),
+                        "outcome": intent.get("outcome"),
+                        "result_refs": list(intent.get("result_refs") or [])}
+            if intent.get("completed_worker") != worker:
+                raise SchedulerError(
+                    "WORKER_MISMATCH",
+                    "Intent 已终结，但结果 worker 与已记录终态不一致")
+            if intent.get("completed_attempt") != attempt:
+                raise SchedulerError(
+                    "ATTEMPT_MISMATCH",
+                    "Intent 已终结，但结果 attempt 与已记录终态不一致")
+            raise SchedulerError(
+                "STALE_LEASE",
+                "Intent 已终结，但结果 lease_id 与已记录终态不一致（旧租约迟到）")
+        raise SchedulerError("INTENT_NOT_CLAIMED",
+                             f"Intent 当前是 {intent.get('status')}，不能回写结果")
+    if intent.get("worker") != worker:
+        raise SchedulerError("WORKER_MISMATCH", "结果 worker 与领取者不一致")
+    if intent.get("attempts") != attempt:
+        raise SchedulerError("ATTEMPT_MISMATCH",
+                             f"结果 attempt={attempt} 与 "
+                             f"Intent attempts={intent.get('attempts')} 不一致")
+    if not isinstance(current_lease_id, str) or not current_lease_id:
+        raise SchedulerError(
+            "STALE_LEASE",
+            "Intent 没有有效租约（可能已被 reclaim）；旧结果不能回写")
+    if current_lease_id != lease_id:
+        raise SchedulerError(
+            "STALE_LEASE",
+            "结果 lease_id 不是当前租约代际（旧租约已永久失效）")
+    if current_lease.get("fence") is not None \
+            and current_lease.get("fence") != attempt:
+        raise SchedulerError("STALE_LEASE", "租约 fence 与结果 attempt 不一致")
+    if _lease_expired(intent):
         raise SchedulerError(
             "LEASE_EXPIRED",
             f"Intent {args.intent} 的租约已过期；先 heartbeat 续租，"
             "或用 reclaim 回收后再重试")
-    if intent.get("status") != "claimed":
-        if intent.get("status") in ("done", "failed"):
-            prev = set(intent.get("result_refs") or [])
-            now = {str(x.get("evidence_id")) for x in result.get("evidence") or []}
-            now |= {str(x.get("fact_id")) for x in result.get("facts") or []}
-            outcome = {"SUCCESS": "success", "PARTIAL": "partial",
-                       "NOT_APPLICABLE": "not_applicable",
-                       "FAILED": "failed", "BLOCKED": "blocked",
-                       "TIMED_OUT": "timed_out"}.get(result.get("status"))
-            # 重试会累积 result_refs；本次结果引用已全部记录过即视为重复。
-            # 失败结果可以没有 Evidence/Fact，这时用 outcome 判断是否为同一次终态。
-            if (now and now <= prev) or (
-                    not now and not prev and intent.get("outcome") == outcome):
-                return {"schema": SCHEMA, "ok": True, "duplicate": True,
-                        "intent_id": args.intent,
-                        "status": intent.get("status"),
-                        "outcome": intent.get("outcome")}
-        raise SchedulerError("INTENT_NOT_CLAIMED",
-                             f"Intent 当前是 {intent.get('status')}，不能回写结果")
-    if result.get("worker") is not None and \
-            result.get("worker") != intent.get("worker"):
-        raise SchedulerError("WORKER_MISMATCH", "结果 worker 与领取者不一致")
-    if result.get("attempt") is not None and \
-            result.get("attempt") != intent.get("attempts"):
-        raise SchedulerError("ATTEMPT_MISMATCH",
-                             f"结果 attempt={result.get('attempt')} 与 "
-                             f"Intent attempts={intent.get('attempts')} 不一致")
     # 单条 INTENT_COMPLETED_WITH_RESULTS 事件：Evidence/Fact 插入、result_refs
     # 累积和 Intent 状态迁移在同一个 apply_event 里完成，崩溃不会留下半成品。
     try:
-        res = store.complete_intent(args.intent, result, intent.get("worker"),
-                                    attempt=intent.get("attempts"))
+        res = store.complete_intent(args.intent, result, worker,
+                                    attempt=attempt, lease_id=lease_id)
     except StoreError as exc:
         raise SchedulerError(exc.code, exc.message)
     updated = _get_intent_state(res.get("state") or {}, args.intent)
@@ -857,6 +902,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--workspace", required=True)
     q.add_argument("--intent", required=True)
     q.add_argument("--worker", required=True)
+    q.add_argument("--lease-id", required=True, dest="lease_id")
     q.add_argument("--lease-seconds", type=int, dest="lease_seconds")
 
     q = sub.add_parser("reclaim", help="回收租约过期的 claimed Intent")

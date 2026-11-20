@@ -637,7 +637,7 @@ strings -a -t x usr/sbin/httpd | rg -i 'referer|cmd|ping|traceroute'
 
 静态链路完整 ≠ 可利用。固件场景还必须过三关：**能不能跑到这段代码**、**环境依赖（NVRAM/ioctl/硬件）能不能满足**、**有没有运行时防护**。
 
-黑板上对应 `pending_dynamic_validation → validated → confirmed`：`validated` 是静态/仿真链路闭合，`confirmed` 是动态复现后的最终态；两步都要过 `board_transitions.py check` 的类型化证据校验。M6 起，候选必须自带合法 `run_id` 与 `firmware_sha256`，所有参与判定的证据必须是 `evidence/1.1`、同 run / 同固件，并按漏洞类型带 `target_sha256`；撤销、过期、被取代、冲突证据一律拒绝，`contracts.py` 不可导入时 fail-closed。A02 起 `confirmed` 再收紧：命令注入 / 路径遍历 / 认证绕过 / SSRF / 反序列化只接受 `dynamic` 或 `emulation`，缓冲区溢出另接受 `fuzzing`，硬编码凭据可接受静态证据；`verify-policy.json` 的 `criterion_evidence` 必须把每个 `required_criteria` 绑到本轮 Evidence ID，候选自带的 `poc` / `trigger` 不能替代触发证据。仅引用 ID 还不够：每条 Evidence 必须用 `supports` 声明它支撑哪个 criterion、属于哪种 evidence kind，并给出该判据要求的 `details`（例如可达链 `path`、输入来源 `origin`/`field`、sink `sink` 与 `argv`）。同一条 `execve` 证据不能同时冒充“输入可控”和“sink 执行”；类型、kind、必填字段或路径长度不符分别报 `CONFIRM_CRITERION_TYPE` / `CONFIRM_CRITERION_UNSUPPORTED` / `CONFIRM_CRITERION_SEMANTICS`。状态与事件日志是审计留痕，不替代 `coverage_gate.py` 的门禁判定。
+黑板上对应 `pending_dynamic_validation → validated → confirmed`：`validated` 是静态/仿真链路闭合，`confirmed` 是动态复现后的最终态；两步都要过 `board_transitions.py check` 的类型化证据校验。M6 起，候选必须自带合法 `run_id` 与 `firmware_sha256`，所有参与判定的证据必须是 `evidence/1.1`、同 run / 同固件，并按漏洞类型带 `target_sha256`；撤销、过期、被取代、冲突证据一律拒绝，`contracts.py` 不可导入时 fail-closed。A02 起 `confirmed` 再收紧：命令注入 / 路径遍历 / 认证绕过 / SSRF / 反序列化只接受 `dynamic` 或 `emulation`，缓冲区溢出另接受 `fuzzing`，硬编码凭据可接受静态证据；`verify-policy.json` 的 `criterion_evidence` 必须把每个 `required_criteria` 绑到本轮 Evidence ID，候选自带的 `poc` / `trigger` 不能替代触发证据。仅引用 ID 还不够：每条 Evidence 必须用 `supports` 声明它支撑哪个 criterion、属于哪种 evidence kind，并给出该判据要求的 `details`（例如可达链 `path`、输入来源 `origin`/`field`、sink `sink` 与 `argv`）。同一条 `execve` 证据不能同时冒充“输入可控”和“sink 执行”；类型、kind、必填字段或路径长度不符分别报 `CONFIRM_CRITERION_TYPE` / `CONFIRM_CRITERION_UNSUPPORTED` / `CONFIRM_CRITERION_SEMANTICS`。状态与事件日志是审计留痕，不替代 `coverage_gate.py` 的门禁判定。黑板事件与快照的持久化结果必须显式返回：目录 `fsync` 只有平台明确不支持时才降级；文件 `fsync`、目录 `fsync`、原子替换失败分别报 `FILE_FSYNC_FAILED` / `EVENT_NOT_DURABLE` / `SNAPSHOT_*`，不得把未落盘的写入当作成功。
 
 #### 前置：执行边界（在选路之前）
 
@@ -786,9 +786,9 @@ Phase 4/5 的「下一步做什么」不再只靠 Agent 记忆：`board_schedule
 - **规则与去重**：`scheduler-rules/1.0` 的 `when` 支持 `fact_type` / `value_present` / `value_truthy` / `value_equals`；`plan` 生成 `intent/1.1`，带 `from`、`creator`、`provenance.fact_ids` 与 `dedupe_key=sha256(rule,version,type,target,params)`。重复评估只记 `deduped`，不会因同一事实反复建任务。
 - **优先级与依赖**：`priority` 0..100；Hint 最多加 15，只能调顺序，不能绕过准入。`depends_on` 按规则拓扑排序，环直接拒绝；依赖 `failed` / `cancelled` / 缺失分别阻断，不会永久 `WAITING`。
 - **统一准入与 CAS**：`claim` 只领取 READY 且 `open` 的 Intent，先调 `resource_manager.check_request` 对拍 `sandbox-policy/1.0`；超时/内存/CPU/PID/镜像越界，或策略未允许 host 时退出 **5**，Intent 保持 `open`。状态写入带 `expected_status=open`，两个 worker 竞争时只有一个成功。领取**不占容器槽位**，真正槽位由 `sandbox_run.py` 启动时占用。
-- **结果回写与停止**：`complete` 校验 `scheduler-result/1.0` 后只追加一条 `INTENT_COMPLETED_WITH_RESULTS`，在一次加锁重放中同时插入 Evidence/Fact 并更新 Intent；任一 ID 冲突或悬空引用整笔拒绝，不会留下半份证据；`SUCCESS` / `PARTIAL` / `NOT_APPLICABLE → done`，可重试失败在 `max_retries` 内回 `open` 并保留 `last_failure`，超限转 `failed` 且必须记录 `outcome`。`PARTIAL` 必须列 `limitations`，不能冒充成功；`SUCCESS` 没有任何输出会被 `RESULT_NO_OUTPUT` 拒绝。
+- **结果回写与停止**：`complete` 校验 `scheduler-result/1.1` 后只追加一条 `INTENT_COMPLETED_WITH_RESULTS`，在一次加锁重放中同时插入 Evidence/Fact 并更新 Intent；任一 ID 冲突或悬空引用整笔拒绝，不会留下半份证据；`SUCCESS` / `PARTIAL` / `NOT_APPLICABLE → done`，可重试失败在 `max_retries` 内回 `open` 并保留 `last_failure`，超限转 `failed` 且必须记录 `outcome`。`PARTIAL` 必须列 `limitations`，不能冒充成功；`SUCCESS` 没有任何输出会被 `RESULT_NO_OUTPUT` 拒绝。
 - **阶段前进/回退**：`board_store.py advance` 写 `PHASE_ADVANCED`，`from` 必须是当前阶段、`to` 必须是下一阶段、`reason` 必填，如给出证据则必须已存在；`backtrack` 只能从当前阶段回退，两者都不允许跳阶段或静默改状态。
-- **租约、心跳与回收**：`claim` 默认写 900 秒租约（`--lease-seconds` 可调，上限 86400），记录 holder、获取/心跳/过期时间与 TTL。执行中用 `heartbeat` 续租；非持有者续租报 `WORKER_MISMATCH`。租约过期后 `complete` 报 `LEASE_EXPIRED`；`reclaim` 把过期 `claimed` 转回 `open` 并保留 `attempts`，下一次领取 `attempts+1`，`--dry-run` 只报告。旧式无租约的 `claimed` 不按过期处理。
+- **租约、心跳与回收**：`claim` 默认写 900 秒租约（`--lease-seconds` 可调，上限 86400），记录 holder、`lease_id`、`fence`、获取/心跳/过期时间与 TTL；`lease_id` 每次领取随机生成且永不复用，`fence=attempt` 单调递增。执行中必须带同一 `--lease-id` 用 `heartbeat` 续租；非持有者续租报 `WORKER_MISMATCH`。租约过期后 `complete` 报 `LEASE_EXPIRED`；`reclaim` 把过期 `claimed` 转回 `open` 并保留 `attempts`，下一次领取 `attempts+1` 且旧 `lease_id` 永久失效，`--dry-run` 只报告。`complete` 同时匹配 worker / attempt / lease_id / 当前租约；迟到结果报 `STALE_LEASE`，在写任何 Evidence/Fact 前拒绝。旧式无租约的 `claimed` 不按过期处理。
 
 ```bash
 # 评估规则并写入 Intent；重复执行幂等
@@ -803,7 +803,7 @@ uv run scripts/board_scheduler.py claim --workspace fw-audit/$TARGET/board \
 
 # 执行中续租；过期任务先回收
 uv run scripts/board_scheduler.py heartbeat --workspace fw-audit/$TARGET/board \
-    --intent I-... --worker agent-1 --lease-seconds 900
+    --intent I-... --worker agent-1 --lease-id L-1-<32-hex> --lease-seconds 900
 uv run scripts/board_scheduler.py reclaim --workspace fw-audit/$TARGET/board
 
 # 回写调度结果；重试/停止由 max_retries 与 result.status 决定
@@ -1069,6 +1069,22 @@ uv run scripts/entrypoints_init.py --tiering fw-audit/<target>/02-tiering.json \
 
 每条规则注明来源 finding ID 与命中条件，避免「规则越加越多、噪声越来越大」。
 
+#### 5.2.1 产物验证与报告检查（R-02 / R-04）
+
+`confirmed` 不只看 Evidence ID：`board_transitions.py check --to confirmed` 会自动调用 `evidence_verify.py`，对每个判据的 `artifact` 重算文件 SHA256/size，并检查 kind 材料（CFG 节点/边、Trace sink、请求字段映射、工具名与版本、固件/目标哈希）。缺产物、哈希不符、路径越出 `artifact_root`、工具名是模型/代理/人工，分别报 `CONFIRM_ARTIFACT_MISSING` / `INVALID` / `UNVERIFIABLE`。也可以单独核一条证据：
+
+```bash
+uv run scripts/evidence_verify.py --evidence fw-audit/$TARGET/evidence-E-001.json \
+    --artifact-root fw-audit/$TARGET/artifacts --vuln-type command-injection \
+    --json fw-audit/$TARGET/evidence-E-001.verify.json
+```
+
+报告写完后用 `report_lint.py` 检查结构、状态词与证据定位；它不替代 Coverage Gate，`--strict` 只把 warning 升级为失败：
+
+```bash
+uv run scripts/report_lint.py --report fw-audit/$TARGET/report.md --format json --strict
+```
+
 #### 5.3 报告（工作简报 + 固定 7 个技术区块，不得缺项）
 
 模板见 `assets/report-template.md`。报告开头必须先写第 0 区块「审计工作简报」，一页以内，按 `references/reporting-style.md`：首句用固定状态词写范围与结果，然后写关键发现表、验证表、未做、待确认。只写结果、证据、下一步，不写过程。「已完成」不得当成「已验证」。
@@ -1123,6 +1139,8 @@ CVSS 3.1 基础分不足以反映固件漏洞的实战价值。每条漏洞额�
 | `references/reporting.md` | Phase 5 需要报告字段、工作简报、评分表、脱敏规范 |
 | `references/reporting-style.md` | **审计工作简报的受控中文规范**：10 个固定状态词、关键发现表、句子与证据规则、简报结构、示例、交付前自检 |
 | `references/resource-index.md` | 需要外部资料：awesome-connected-things-sec 精编索引（按阶段映射） |
+| `references/benchmark-real.md` | **R-03 真实固件基准契约**：最小门禁与 `--require-real-ready` 两档、四分区、样本/标签必填字段、Holdout 隔离、错误码、采集授权与复核流程；真实数据未建立前不得引用其指标 |
+| `references/report-lint.md` | **R-04 报告检查**：五区块结构、固定状态词、已完成≠已验证、证据定位、CLI/JSON 与 CI 接入；明确不替代 Coverage Gate |
 | `references/data-contracts.md` | **跨阶段数据契约**：24 种 schema——FirmwareManifest / AuditTask / Candidate / Finding / Evidence（含 `evidence/1.1` 归一化） / GateResult / AuditStages / ScanWaiver / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent / QilingImport / Fact / Intent / Hint / EmulationResult / BoardState / BoardEvent / SchedulerRules / SchedulerResult / ToolIndex 的字段、版本规则、strict 兼容边界、黑板事件与状态机、**沙箱策略/资源准入/执行路径清单**、EMBA / Qiling 导入、迁移清单 |
 
 ## 脚本
@@ -1136,21 +1154,24 @@ CVSS 3.1 基础分不足以反映固件漏洞的实战价值。每条漏洞额�
 | `scripts/taint_graph.py` | Phase 3/5：跨请求污点图（BDG/ADG 最小实现）——`recover` 从反编译产物恢复常量键（literal / local-const / fill-composed），`build` 构图并校验「写请求 ≠ 触发读的请求、键一致、两端有证据、跨进程读带 via_control」；产出 `taint-graph.json` 供 G7 消费 |
 | `scripts/entrypoints_init.py` | Phase 3/5：从 `02-tiering.json` 生成入口枚举骨架 `entrypoints.json`（G4 的输入） |
 | `scripts/contracts.py` | Phase 0–5 / M1 / M7：数据契约校验（24 种 schema：FirmwareManifest / AuditTask / Candidate / Finding / Evidence / GateResult / AuditStages / ScanWaiver / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent / QilingImport / Fact / Intent / Hint / EmulationResult / BoardState / BoardEvent / SchedulerRules / SchedulerResult / ToolIndex）；`--list` 列受支持版本，`--json` 出机器可读结果 |
-| `scripts/board_transitions.py` | M1 / M6 / Phase 3–5：候选状态机——`graph` 列合法转换，`check` 做类型化证据校验（候选自带 run/固件、`evidence/1.1`、同 run/固件/目标哈希、生命周期与冲突、证据类型、判据、触发上下文），contracts 不可导入时 fail-closed；`risk` 校验风险处置而非候选状态 |
+| `scripts/board_transitions.py` | M1 / M6 / R-02 / Phase 3–5：候选状态机——`graph` 列合法转换，`check` 做类型化证据校验（候选自带 run/固件、`evidence/1.1`、同 run/固件/目标哈希、生命周期与冲突、证据类型、判据、触发上下文），`confirmed` 另调 `evidence_verify.py` 重算产物并拒绝缺产物/哈希不符/模型自证；contracts 或验证器不可导入时 fail-closed；`risk` 校验风险处置而非候选状态 |
 | `scripts/board_events.py` | M1：append-only 事件日志——`verify` 校验结构与 `seq` 连续性，`replay` 从日志重建快照；重复 `dedupe_key` 跳过，非法 JSON 行报错 |
 | `scripts/board_store.py` | M1 / M7：黑板存储与导入——`init` / `import` / `add` / `transition` / `intent` / `advance` / `backtrack` / `replay` / `verify` / `show`；`import --emba` 导入 M3 适配结果、`import --qiling` 导入 M4 Qiling 结果；事件日志是真相源，快照可重建 |
-| `scripts/board_scheduler.py` | M7：确定性调度——`scheduler-rules/1.0` 的 Fact→Intent、去重/优先级/依赖、`claim` 统一资源准入（拒绝退出 5）与租约、`heartbeat` 续租、`reclaim` 回收过期任务、`complete` 校验 `scheduler-result/1.0` 并回写、失败重试与停止、阶段回退 |
+| `scripts/board_scheduler.py` | M7：确定性调度——`scheduler-rules/1.0` 的 Fact→Intent、去重/优先级/依赖、`claim` 统一资源准入（拒绝退出 5）与租约、`heartbeat` 续租、`reclaim` 回收过期任务、`complete` 校验 `scheduler-result/1.1` 并回写、失败重试与停止、阶段回退 |
 | `scripts/adapter_emba.py` | M3：EMBA 产物离线解析——F50/P99/S09/L15/L10/S115 → `emba-import/1.0`；三类观察分型（`service` / `runtime-process` / `port-response`）、PE32/ELF 区分、`--require` 显式产物、结构化失败、重复解析字节稳定 |
 | `scripts/ealb_calib.py` | Phase 2：用实测工时样本校准 EALB；样本不足时只报 `heuristic`，达到门槛才标 `calibrated` |
 | `scripts/sandbox_run.py` | Phase 4 / M2：不可信固件的一次性隔离执行（`--network none`、只读根、cap-drop、非 root、内存/CPU/PID 限额）；无隔离运行时 **fail-closed**（退出 3），宿主机执行必须显式授权；`sandbox-run/1.1` 记录资源准入（退出 5） |
 | `scripts/resource_manager.py` | M2：`sandbox-policy/1.0` 策略校验、跨进程文件锁槽位、墙钟预算；`validate` / `defaults`；超限排队而不是先启动 |
 | `scripts/exec_paths.py` | M2：AST 盘点 `scripts/*.py` 的子进程调用并分类（`sandbox-boundary` / `host-static-analyzer` / `trusted-metadata` / `test-harness`）；未分类即退出 1 |
-| `scripts/bench_eval.py` | Phase 5/回归：基准集 precision / recall / F1 / FPR；匹配按定位/类型/证据三阶段，CWE 支持等价与已登记父子；`--require-real` 要求来源/授权/哈希/解包/标签依据/独立复核，缺项拒绝；`--baseline` 检测召回暴跌与 FPR 上升（退出码 3） |
+| `scripts/bench_eval.py` | Phase 5/回归：基准集 precision / recall / F1 / FPR；匹配按定位/类型/证据三阶段，CWE 支持等价与已登记父子；`--require-real` 要求来源/授权/哈希/解包/标签依据/独立复核，`--require-real-ready` 另强制四分区、≥2 架构/厂商、真实负样本与 Holdout 隔离，数据未就绪时 `authoritative=false`；`--baseline` 检测召回暴跌与 FPR 上升（退出码 3） |
 | `scripts/emu_plan.py` | M4：只读探测 rootfs/内核/init/镜像，生成 `emulation-plan/1.0`（架构、QEMU argv、blockers、预算）；不执行 QEMU，也不自动构建镜像 |
 | `scripts/emu_run.py` | M4：复核计划、镜像与内核哈希，固定经 `sandbox_run.py --mode sandbox` 执行 QEMU，采串口/退出码并输出 `emulation-result/1.0`；无宿主机回退 |
 | `scripts/adapter_qiling.py` | M4：Qiling 定向仿真——只读计划、经 sandbox 执行、按 trigger marker / sink hook 重算事件并输出 `qiling-import/1.0`；无宿主机回退 |
 | `scripts/qiling_runner.py` | M4：容器内 Qiling runner——安装 syscall / API / libc Hook，写事件 JSONL 与运行报告；不判定漏洞，无宿主模式 |
-| `scripts/selftest.py` | 安装自检：生成合成固件与 rootfs，端到端验证其余二十一个脚本的判据，并把**文档示例命令与 CLI 参数表对拍**；覆盖工具注册表、黑板事件/快照/状态机、资源准入、EMBA 适配、整机仿真计划/结果分类、Qiling 定向仿真、M7 调度闭环与租约回收（28 组 / 397 条断言，结尾自报总数） |
+| `scripts/evidence_verify.py` | R-02：Evidence 独立验证器——Schema / Semantic / Artifact 三层，重算产物 SHA256/size，校验 kind 材料、CFG/Trace/请求引用、固件/目标哈希；模型或代理自证、缺产物、越界路径均拒绝 |
+| `scripts/report_lint.py` | R-04：审计简报检查——五区块、固定状态词、已完成≠已验证、证据定位；`--format json` / `--strict`，退出码 0/1/2；不替代 Coverage Gate |
+| `scripts/evidence_verify_selftest.py` | R-02：179 条独立断言，覆盖验证器三层、24 种 kind 材料、哈希/路径边界、状态机集成与 CLI 退出码 |
+| `scripts/selftest.py` | 安装自检：生成合成固件与 rootfs，端到端验证其余二十四个脚本的判据，并把**文档示例命令与 CLI 参数表对拍**；覆盖工具注册表、黑板事件/快照/状态机、资源准入、EMBA 适配、整机仿真计划/结果分类、Qiling 定向仿真、M7 调度闭环与租约回收、报告检查与产物验证（30 组 / 441 条断言，结尾自报总数） |
 
 除 `qiling_runner.py`（只在 Qiling 容器镜像内运行）外，脚本都只用 Python 标准库，无第三方依赖，Windows / Linux / macOS 均可运行。用 `uv` 管理环境（`uv run` 自动建临时环境；无 `uv` 时直接 `python scripts/xxx.py` 亦可）。安装后建议先跑一次自检：
 

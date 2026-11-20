@@ -29,6 +29,7 @@
   "samples": [
     {
       "id": "B-001",
+      "partition": "synthetic-dev",
       "path": "samples/B-001/usr/sbin/httpd",
       "sha256": "76a338cd9612cf823ac3af71fa3f7386fdf3fcafd6ff10788a9d394bb498e708",
       "size": 510,
@@ -65,6 +66,7 @@
     },
     {
       "id": "B-002",
+      "partition": "synthetic-dev",
       "path": "samples/B-002/usr/sbin/upnpd",
       "sha256": "d3aa5fcb434e7d74a4782c368ae0ad4f6eacadaa4d2e9febd08317ac79e3cf55",
       "size": 511,
@@ -101,6 +103,7 @@
     },
     {
       "id": "B-003",
+      "partition": "synthetic-dev",
       "path": "samples/B-003/www/cgi-bin/download.cgi",
       "sha256": "70c6e1bce2bd0f2daa10703037a9ed42a0d1532238b3131e2ff1eb233b138fbd",
       "size": 367,
@@ -137,6 +140,7 @@
     },
     {
       "id": "B-004",
+      "partition": "synthetic-dev",
       "path": "samples/B-004/etc/config/system.conf",
       "sha256": "61130c78ff90548dcf9644c25c2a0606be0e6040e29cf2572f0d8205fb470e2d",
       "size": 256,
@@ -184,6 +188,7 @@
     },
     {
       "id": "B-005",
+      "partition": "synthetic-dev",
       "path": "samples/B-005/usr/sbin/safe_httpd",
       "sha256": "8eb4327d845229b91c0f5a1a98bae204fbc762611f7634522c50879cad50c9c8",
       "size": 510,
@@ -208,6 +213,7 @@
     },
     {
       "id": "B-006",
+      "partition": "synthetic-dev",
       "path": "samples/B-006/etc/init.d/rcS",
       "sha256": "18e27c7c03d1ce7a154945a5a93b9f382ca14839a592850b1de3eebe1f096e0f",
       "size": 326,
@@ -232,6 +238,7 @@
     },
     {
       "id": "B-007",
+      "partition": "synthetic-dev",
       "path": "samples/B-007/www/cgi-bin/status.cgi",
       "sha256": "700f104c70417fc7c4e3bfc6341d0757094558f832a86b612e41fbdc25ef4010",
       "size": 709,
@@ -251,6 +258,7 @@
     },
     {
       "id": "B-008",
+      "partition": "synthetic-dev",
       "path": "samples/B-008/usr/sbin/fw_upgrade",
       "sha256": "8a67f03273b4e27cc16090b36626cfcf9edd10458b7ec358eabee4689f0400ed",
       "size": 897,
@@ -275,6 +283,7 @@
     },
     {
       "id": "B-009",
+      "partition": "synthetic-dev",
       "path": "samples/B-009/usr/sbin/camera_daemon",
       "sha256": "9754add8a024c67acf6cc25240313a03ecbb53284db0dba5d7c362760a4472b4",
       "size": 566,
@@ -299,6 +308,7 @@
     },
     {
       "id": "B-010",
+      "partition": "synthetic-dev",
       "path": "samples/B-010/tests/test_httpd.c",
       "sha256": "8eee91ab0c2c0bc7ebe072cdc3e8abf91ebdec86f338e21b2ece540709a0558e",
       "size": 467,
@@ -323,6 +333,7 @@
     },
     {
       "id": "B-011",
+      "partition": "synthetic-dev",
       "path": "samples/B-011/www/js/vendor.min.js",
       "sha256": "e5761003120a6a7f7fd0b8826f5620010fbc79714925ba5abaf19d5a9c7f6bc6",
       "size": 346,
@@ -346,7 +357,13 @@
       "notes": "困难负样本：JS 字符串表里出现 system(/exec(/strcpy(/eval( 文本，没有真实调用。用于检验前端字符串误报。非真实固件。"
     }
   ],
+  "real_benchmark": {
+    "status": "pending",
+    "reason": "尚未获取任何真实厂商固件样本；真实基准必须完成采集、授权、解包、标注与独立复核后才可登记，详见 references/benchmark-real.md。",
+    "template": "assets/bench/real-manifest-template.json",
+    "doc": "references/benchmark-real.md",
+    "note": "本字段只声明真实基准尚未就绪，不代表已完成；real_firmware=pending 与 REAL_DATASET_MISSING 均表示不得宣称真实厂商固件漏洞检出率。"
+  },
   "rule_version": "1.2",
-  "tool_version": "1.0.0",
-  "notes": "标签 review=reviewed 才进入主指标；B-004 的 L-005 故意保留 needs_review，用于验证未复核标签不计入 P/R 分母的披露与 --strict 降级路径。每个样本的 sha256/size 是 path 指向的锚点文件；files[] 给出该样本全部文件的大小与哈希。"
+  "tool_version": "1.0.0",  "notes": "标签 review=reviewed 才进入主指标；B-004 的 L-005 故意保留 needs_review，用于验证未复核标签不计入 P/R 分母的披露与 --strict 降级路径。每个样本的 sha256/size 是 path 指向的锚点文件；files[] 给出该样本全部文件的大小与哈希。"
 }

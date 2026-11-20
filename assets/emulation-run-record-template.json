@@ -1,0 +1,97 @@
+{
+  "schema": "emulation-run-record/1.0",
+  "template": true,
+  "note": "模板不是运行记录；所有 <...> 必须替换为真实值，且 artifacts 必须可复核。",
+  "run_id": "<run_id>",
+  "capability_level": 3,
+  "status": "NOT_RUN",
+  "firmware": {
+    "vendor": "<vendor>",
+    "model": "<model>",
+    "version": "<version>",
+    "sha256": "<64hex>",
+    "source": "<https-url>",
+    "authorization": "<authorization-ref>"
+  },
+  "backend": {
+    "name": "<qemu|qiling>",
+    "version": "<exact-version>",
+    "sandbox": "sandbox_run.py",
+    "policy_sha256": "<64hex>"
+  },
+  "rootfs": {
+    "path": "<path>",
+    "sha256": "<64hex>",
+    "distribution": "<distribution>",
+    "architecture": "<arch>",
+    "endianness": "<little|big>"
+  },
+  "target": {
+    "service": "<service>",
+    "binary": "<guest-path>",
+    "sha256": "<64hex>"
+  },
+  "boot": {
+    "kernel": "<guest-path>",
+    "kernel_sha256": "<64hex>",
+    "cmdline": "<cmdline>",
+    "init": "<init-path>",
+    "patches": "none"
+  },
+  "network": {
+    "mode": "<none|user|tap>",
+    "guest_ip": "<ip>",
+    "host_port": "<port>",
+    "listen": [
+      {
+        "proto": "tcp",
+        "port": 80,
+        "process": "<process>"
+      }
+    ]
+  },
+  "service_start": {
+    "command": "<command>",
+    "pid": 0,
+    "observed_at": "<ISO-8601>",
+    "stdout_sha256": "<64hex>"
+  },
+  "request": {
+    "client": "<client-command>",
+    "request_id": "<id>",
+    "payload_sha256": "<64hex>"
+  },
+  "response": {
+    "status_code": 0,
+    "body_sha256": "<64hex>",
+    "headers_sha256": "<64hex>"
+  },
+  "trace": {
+    "path": "<path>",
+    "sha256": "<64hex>",
+    "sink_event_ids": [
+      "<event-id>"
+    ]
+  },
+  "observations": {
+    "expected": "<pre-registered observation>",
+    "actual": "<actual observation>"
+  },
+  "failure_category": null,
+  "artifacts": [
+    {
+      "path": "<path>",
+      "sha256": "<64hex>"
+    }
+  ],
+  "reproduction": [
+    "<command>"
+  ],
+  "limitations": [
+    "<uncovered scope>"
+  ],
+  "verified_by": {
+    "reviewer": "<independent reviewer>",
+    "reviewed_at": "<ISO-8601>"
+  }
+}

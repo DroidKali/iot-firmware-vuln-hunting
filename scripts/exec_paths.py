@@ -69,6 +69,11 @@ KNOWN = {
         "input_trust": "test-only",
         "note": "测试框架自身的子进程；不用于生产审计",
     },
+    "evidence_verify_selftest.py": {
+        "classification": "test-harness",
+        "input_trust": "test-only",
+        "note": "证据验证器的负向测试；只调用本仓 CLI，不用于生产审计",
+    },
     "exec_paths.py": {
         "classification": "inventory",
         "input_trust": "none",

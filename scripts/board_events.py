@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import errno
 import hashlib
 import json
 import os
@@ -305,10 +306,29 @@ def apply_event(state: Optional[Dict[str, Any]], event: Dict[str, Any],
             raise BoardEventError("WORKER_MISMATCH",
                                   "回写 worker 与领取者不一致", "intent.worker")
         attempt = payload.get("attempt")
-        if attempt is not None and attempt != intent.get("attempts"):
+        if intent.get("attempts") is not None and attempt != intent.get("attempts"):
             raise BoardEventError("ATTEMPT_MISMATCH",
                                   "回写 attempt 与 Intent attempts 不一致",
                                   "intent.attempts")
+        # 结果必须绑定到当前租约代际：旧 worker 的迟到结果在写入任何
+        # Evidence/Fact 之前就被拒绝，黑板不会留下过期尝试的副作用。
+        lease_id = payload.get("lease_id")
+        current_lease = intent.get("lease") if isinstance(intent.get("lease"), dict) else {}
+        current_lease_id = current_lease.get("lease_id")
+        if not isinstance(current_lease_id, str) or not current_lease_id:
+            raise BoardEventError("LEASE_INVALID",
+                                  "Intent 没有有效租约，拒绝回写结果",
+                                  "intent.lease")
+        if lease_id != current_lease_id:
+            raise BoardEventError(
+                "STALE_LEASE",
+                "回写 lease_id 不是当前租约（旧 worker 的迟到结果）",
+                "intent.lease.lease_id")
+        if current_lease.get("fence") is not None \
+                and current_lease.get("fence") != intent.get("attempts"):
+            raise BoardEventError("LEASE_INVALID",
+                                  "租约 fence 与 Intent attempts 不一致",
+                                  "intent.lease.fence")
         result = payload.get("result") or {}
         evidence_rows = result.get("evidence") or []
         fact_rows = result.get("facts") or []
@@ -348,6 +368,10 @@ def apply_event(state: Optional[Dict[str, Any]], event: Dict[str, Any],
         failure_map = {"FAILED": "failed", "BLOCKED": "blocked",
                        "TIMED_OUT": "timed_out"}
         if status in done_map:
+            intent["completed_worker"] = worker
+            intent["completed_attempt"] = attempt
+            intent["completed_lease_id"] = lease_id
+            intent["last_lease_id"] = lease_id
             intent["outcome"] = done_map[status]
             intent["status"] = "done"
             intent["concluded_at"] = event.get("ts")
@@ -366,6 +390,10 @@ def apply_event(state: Optional[Dict[str, Any]], event: Dict[str, Any],
                 intent["worker"] = None
                 intent["status"] = "open"
             else:
+                intent["completed_worker"] = worker
+                intent["completed_attempt"] = attempt
+                intent["completed_lease_id"] = lease_id
+                intent["last_lease_id"] = lease_id
                 intent["outcome"] = failure_map.get(status, "failed")
                 intent["status"] = "failed"
                 intent["concluded_at"] = event.get("ts")
@@ -438,8 +466,49 @@ def apply_event(state: Optional[Dict[str, Any]], event: Dict[str, Any],
             intent["worker"] = payload.get("worker")
             intent["claimed_at"] = event.get("ts")
             lease = payload.get("lease")
-            if isinstance(lease, dict):
+            if lease is None:
+                if intent.get("schema") == "intent/1.1":
+                    raise BoardEventError(
+                        "LEASE_INVALID",
+                        "intent/1.1 的领取必须带 lease（lease_id + fence）",
+                        "intent.lease")
+            elif not isinstance(lease, dict):
+                raise BoardEventError("LEASE_INVALID", "lease 必须是对象",
+                                      "intent.lease")
+            else:
+                new_lease_id = lease.get("lease_id")
+                if not isinstance(new_lease_id, str) or not new_lease_id:
+                    raise BoardEventError("LEASE_INVALID",
+                                          "领取的租约必须带非空 lease_id",
+                                          "intent.lease.lease_id")
+                fence = lease.get("fence")
+                if isinstance(fence, bool) or not isinstance(fence, int) \
+                        or fence < 1:
+                    raise BoardEventError("LEASE_INVALID",
+                                          "领取的租约必须带 >=1 的 fence",
+                                          "intent.lease.fence")
+                if fence != given:
+                    raise BoardEventError(
+                        "FENCE_MISMATCH",
+                        f"租约 fence={fence} 必须等于 attempts={given}",
+                        "intent.lease.fence")
+                previous_fence = intent.get("lease_fence")
+                if isinstance(previous_fence, int) and fence <= previous_fence:
+                    raise BoardEventError(
+                        "STALE_LEASE",
+                        f"租约 fence 必须单调递增（上次 {previous_fence}）",
+                        "intent.lease.fence")
+                if new_lease_id == intent.get("last_lease_id"):
+                    raise BoardEventError("LEASE_ID_REUSED",
+                                          "新领取复用了旧 lease_id",
+                                          "intent.lease.lease_id")
+                if lease.get("worker") != payload.get("worker"):
+                    raise BoardEventError("LEASE_INVALID",
+                                          "lease.worker 与领取者不一致",
+                                          "intent.lease.worker")
                 intent["lease"] = dict(lease)
+                intent["last_lease_id"] = new_lease_id
+                intent["lease_fence"] = fence
         elif target in ("done", "failed", "cancelled"):
             intent.pop("lease", None)
             if versioned:
@@ -506,6 +575,28 @@ def apply_event(state: Optional[Dict[str, Any]], event: Dict[str, Any],
             raise BoardEventError("LEASE_INVALID",
                                   "lease.ttl_seconds 必须是 >=1 的整数",
                                   "intent.lease.ttl_seconds")
+        current = intent.get("lease")
+        if not isinstance(current, dict) or not current.get("lease_id"):
+            raise BoardEventError("LEASE_INVALID",
+                                  "Intent 没有可续租的租约（可能已被 reclaim）",
+                                  "intent.lease")
+        if lease.get("lease_id") != current.get("lease_id"):
+            raise BoardEventError(
+                "STALE_LEASE",
+                "续租 lease_id 不是当前租约（旧租约已失效）",
+                "intent.lease.lease_id")
+        if lease.get("fence") != current.get("fence"):
+            raise BoardEventError("FENCE_MISMATCH",
+                                  "续租不得改变 fence（同一代际）",
+                                  "intent.lease.fence")
+        if lease.get("fence") != intent.get("attempts"):
+            raise BoardEventError("FENCE_MISMATCH",
+                                  "续租 fence 必须等于 Intent attempts",
+                                  "intent.lease.fence")
+        if lease.get("acquired_at") != current.get("acquired_at"):
+            raise BoardEventError("LEASE_INVALID",
+                                  "续租不得改变 acquired_at",
+                                  "intent.lease.acquired_at")
         intent["lease"] = dict(lease)
     elif typ == "PHASE_ADVANCED":
         frm, to = payload.get("from_phase"), payload.get("to_phase")
@@ -708,22 +799,70 @@ def verify_events(events: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
             "hash_chain": hash_chain, "last_hash": prev_hash or ""}
 
 
-def fsync_dir(path: str) -> None:
-    """尽力同步目录项；Windows 不允许打开目录，跳过后由文件自身 fsync 保证。"""
+# 目录 fsync 在部分平台/文件系统上明确不支持。只有这些错误可以降级；
+# EIO、ENOSPC、EROFS 等真实 I/O 错误必须失败，不能把「没确认落盘」当成功。
+_UNSUPPORTED_DIR_FSYNC = {
+    getattr(errno, name) for name in ("ENOSYS", "ENOTSUP", "EOPNOTSUPP")
+    if hasattr(errno, name)
+}
+
+
+def fsync_dir(path: str) -> Dict[str, Any]:
+    """同步目录项并返回可审计结果；真实 I/O 错误抛出 BoardEventError。
+
+    返回字段：
+      status:    synced | unsupported
+      platform:  windows | posix
+      errno:     降级时的 errno（成功为 None）
+      error:     降级时的错误文本（成功为 None）
+      fd_closed: 文件描述符是否已关闭（没有打开时为 True）
+
+    Windows 不能以目录方式打开路径，返回 unsupported；这是平台差异，
+    不是「已持久化」的证明。POSIX 的 ENOSYS/ENOTSUP/EOPNOTSUPP 才允许降级。
+    """
+    result: Dict[str, Any] = {"status": "synced", "platform": os.name,
+                              "errno": None, "error": None,
+                              "fd_closed": True}
     if os.name == "nt":
-        return
-    fd = None
+        result.update(status="unsupported", platform="windows",
+                      error="Windows 不支持目录 fsync")
+        return result
     try:
         fd = os.open(path, os.O_RDONLY)
+    except OSError as exc:
+        if exc.errno in _UNSUPPORTED_DIR_FSYNC:
+            result.update(status="unsupported", errno=exc.errno,
+                          error=str(exc))
+            return result
+        raise BoardEventError(
+            "DIR_FSYNC_FAILED",
+            f"无法打开目录 {path} 做 fsync：{exc}（errno={exc.errno}）",
+            "durability.dir_fsync") from exc
+    sync_error: Optional[OSError] = None
+    try:
         os.fsync(fd)
-    except OSError:
-        pass
+    except OSError as exc:
+        sync_error = exc
     finally:
-        if fd is not None:
-            try:
-                os.close(fd)
-            except OSError:
-                pass
+        try:
+            os.close(fd)
+        except OSError as exc:
+            result["fd_closed"] = False
+            raise BoardEventError(
+                "DIR_FSYNC_CLOSE_FAILED",
+                f"目录 {path} 的 fsync 文件描述符关闭失败：{exc}",
+                "durability.dir_fsync") from exc
+    if sync_error is not None:
+        if sync_error.errno in _UNSUPPORTED_DIR_FSYNC:
+            result.update(status="unsupported", errno=sync_error.errno,
+                          error=str(sync_error))
+            return result
+        raise BoardEventError(
+            "DIR_FSYNC_FAILED",
+            f"目录 {path} fsync 失败：{sync_error}"
+            f"（errno={sync_error.errno}），不能确认事件已持久化",
+            "durability.dir_fsync") from sync_error
+    return result
 
 
 def quarantine_tail(path: str, info: Dict[str, Any]) -> Optional[str]:
@@ -763,11 +902,14 @@ def quarantine_tail(path: str, info: Dict[str, Any]) -> Optional[str]:
     return backup
 
 
-def append_event(path: str, event: Dict[str, Any]) -> None:
+def append_event(path: str, event: Dict[str, Any]) -> Dict[str, Any]:
     """原子追加一行；先做结构校验，校验失败不落盘。
 
     写入顺序：校验 -> 隔离不完整尾行 -> 写一行 -> fsync 文件 -> fsync 目录。
     中间损坏的日志直接拒绝，不能在坏行后面继续追加。
+
+    返回持久化结果 {file, dir, durable, explicit_dir_fsync}，供调用方审计。
+    文件 fsync 或真实目录 fsync 失败时抛出明确错误，绝不返回成功。
     """
     errors = validate_event(event)
     if errors:
@@ -788,11 +930,32 @@ def append_event(path: str, event: Dict[str, Any]) -> None:
     if "prev_hash" in event:
         event["hash"] = event_hash(event)
     line = canonical_json(event) + "\n"
-    with open(path, "a", encoding="utf-8", newline="\n") as fh:
-        fh.write(line)
-        fh.flush()
-        os.fsync(fh.fileno())
-    fsync_dir(parent)
+    stage = "write"
+    try:
+        with open(path, "a", encoding="utf-8", newline="\n") as fh:
+            fh.write(line)
+            fh.flush()
+            stage = "file_fsync"
+            os.fsync(fh.fileno())
+    except OSError as exc:
+        code = "FILE_FSYNC_FAILED" if stage == "file_fsync" else "EVENT_WRITE_FAILED"
+        raise BoardEventError(
+            code,
+            f"事件日志 {path} 写入/同步失败：{exc}（errno={exc.errno}）",
+            "durability.file_fsync") from exc
+    try:
+        dir_result = fsync_dir(parent)
+    except BoardEventError as exc:
+        raise BoardEventError(
+            "EVENT_NOT_DURABLE",
+            f"事件已写入 {path}，但目录同步失败：{exc.message}",
+            "durability.dir_fsync") from exc
+    return {
+        "file": "synced",
+        "dir": dir_result,
+        "durable": dir_result.get("status") in ("synced", "unsupported"),
+        "explicit_dir_fsync": dir_result.get("status") == "synced",
+    }
 
 
 def main(argv: Optional[List[str]] = None) -> int:
