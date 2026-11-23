@@ -953,7 +953,35 @@ Phase 4 不只服务自研 finding，也是 **⑥ 组件风险（未验证）** 
 
 ### Phase 5 · 门禁、沉淀与报告
 
-#### 5.1 覆盖率门禁（硬性）
+#### 5.0 Phase 5 正式入口（报告生成后自动 Lint）
+
+Phase 5 只能从 `phase5_gate.py` 进入。它先冻结报告 SHA256，以 `--strict` 调 `report_lint.py` 并写 `40-report-lint.json`；lint 通过才跑 Coverage，最后跑 Delivery；入口冻结的报告 SHA256 会传给 Delivery，报告在流程中被替换即 `REPORT_CHANGED_DURING_PHASE5`。`--` 之后是 Coverage Gate 的原样参数，**不要**重复传 `--profile` / `--report` / `--out` / `--gate-config`。
+
+```bash
+uv run scripts/phase5_gate.py \
+    --report         fw-audit/$TARGET/report.md \
+    --out-dir        fw-audit/$TARGET \
+    --require-evidence \
+    --evidence       fw-audit/$TARGET/evidence/E-001.json \
+    --artifact-root  fw-audit/$TARGET/evidence \
+    -- \
+    --plan           fw-audit/$TARGET/03-audit-plan.md \
+    --verified       fw-audit/$TARGET/30-findings-verified.md \
+    --candidates     fw-audit/$TARGET/20-findings-candidates.jsonl \
+    --review-list    fw-audit/$TARGET/25-review-list.md \
+    --tiering        fw-audit/$TARGET/02-tiering.json \
+    --entrypoints    fw-audit/$TARGET/entrypoints.json \
+    --taint-graph    fw-audit/$TARGET/taint-graph.json \
+    --layer1         fw-audit/$TARGET/10-layer1-sinks.json \
+    --stages         fw-audit/$TARGET/30-stages.json \
+    --manifest       fw-audit/$TARGET/00-manifest.json \
+    --audit-task     fw-audit/$TARGET/20-tasks.json \
+    --require-structural
+```
+
+lint 失败时**不运行 Coverage**，但仍写 BLOCKED 的 `41-delivery.json` 保留现场。退出码 `0` = Lint、Coverage、Delivery 全部通过；`1` = 阻断；`2` = 用法或输入不可读。
+
+#### 5.1 覆盖率门禁（组件；由 5.0 调用）
 
 正式审计一律用 **strict 档位**——它强制启用全部高级检查，并且**任何必需检查未执行都判失败**：
 
@@ -1069,7 +1097,7 @@ uv run scripts/entrypoints_init.py --tiering fw-audit/<target>/02-tiering.json \
 
 每条规则注明来源 finding ID 与命中条件，避免「规则越加越多、噪声越来越大」。
 
-#### 5.2.1 产物验证与报告检查（R-02 / R-04）
+#### 5.2.1 产物验证、报告检查与交付门禁（R-02 / R-04 / M11）
 
 `confirmed` 不只看 Evidence ID：`board_transitions.py check --to confirmed` 会自动调用 `evidence_verify.py`，对每个判据的 `artifact` 重算文件 SHA256/size，并检查 kind 材料（CFG 节点/边、Trace sink、请求字段映射、工具名与版本、固件/目标哈希）。缺产物、哈希不符、路径越出 `artifact_root`、工具名是模型/代理/人工，分别报 `CONFIRM_ARTIFACT_MISSING` / `INVALID` / `UNVERIFIABLE`。也可以单独核一条证据：
 
@@ -1079,11 +1107,25 @@ uv run scripts/evidence_verify.py --evidence fw-audit/$TARGET/evidence-E-001.jso
     --json fw-audit/$TARGET/evidence-E-001.verify.json
 ```
 
-报告写完后用 `report_lint.py` 检查结构、状态词与证据定位；它不替代 Coverage Gate，`--strict` 只把 warning 升级为失败：
+报告写完后用 `report_lint.py` 检查结构、状态词与证据定位；单独运行时它不替代 Coverage Gate，`--strict` 把 warning 升级为失败：
 
 ```bash
 uv run scripts/report_lint.py --report fw-audit/$TARGET/report.md --format json --strict
 ```
+
+Phase 5 的最终交付由 `phase5_gate.py` 编排，`delivery_gate.py` 是其中最内层组件。它在 lint 前冻结报告 SHA256，以子进程 `--strict` 调 `report_lint.py`，lint 后重算哈希；再核对 `gate-config/1.1` 必须是 `profile=strict`、`result=pass`、`blocked` 为空，且 `inputs.report.sha256` 绑定同一份报告。Evidence 可选：未要求且未提供记 `NOT_APPLICABLE`，`--require-evidence` 时缺证据直接 BLOCKED。退出码 `0` = PASS，`1` = BLOCKED，`2` = 用法错误或输入不可读：
+
+```bash
+uv run scripts/delivery_gate.py \
+    --report          fw-audit/$TARGET/report.md \
+    --coverage-config fw-audit/$TARGET/40-coverage.gate-config.json \
+    --out             fw-audit/$TARGET/41-delivery.json \
+    --require-evidence \
+    --evidence        fw-audit/$TARGET/evidence/E-001.json \
+    --artifact-root   fw-audit/$TARGET/evidence
+```
+
+结果写独立的 `41-delivery.json`（`delivery-record/1.0`），不写回报告；失败记录保留现场，不写 PASS。
 
 #### 5.3 报告（工作简报 + 固定 7 个技术区块，不得缺项）
 
@@ -1139,9 +1181,9 @@ CVSS 3.1 基础分不足以反映固件漏洞的实战价值。每条漏洞额�
 | `references/reporting.md` | Phase 5 需要报告字段、工作简报、评分表、脱敏规范 |
 | `references/reporting-style.md` | **审计工作简报的受控中文规范**：10 个固定状态词、关键发现表、句子与证据规则、简报结构、示例、交付前自检 |
 | `references/resource-index.md` | 需要外部资料：awesome-connected-things-sec 精编索引（按阶段映射） |
-| `references/benchmark-real.md` | **R-03 真实固件基准契约**：最小门禁与 `--require-real-ready` 两档、四分区、样本/标签必填字段、Holdout 隔离、错误码、采集授权与复核流程；真实数据未建立前不得引用其指标 |
-| `references/report-lint.md` | **R-04 报告检查**：五区块结构、固定状态词、已完成≠已验证、证据定位、CLI/JSON 与 CI 接入；明确不替代 Coverage Gate |
-| `references/data-contracts.md` | **跨阶段数据契约**：24 种 schema——FirmwareManifest / AuditTask / Candidate / Finding / Evidence（含 `evidence/1.1` 归一化） / GateResult / AuditStages / ScanWaiver / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent / QilingImport / Fact / Intent / Hint / EmulationResult / BoardState / BoardEvent / SchedulerRules / SchedulerResult / ToolIndex 的字段、版本规则、strict 兼容边界、黑板事件与状态机、**沙箱策略/资源准入/执行路径清单**、EMBA / Qiling 导入、迁移清单 |
+| `references/benchmark-real.md` | **R-03 真实固件基准契约与工具链**：来源扫描、采集、标签复核、A–F 准入、清单组装、Holdout 隔离；两档门禁、四分区、样本/标签必填字段、错误码、采集授权与复核流程；真实数据未建立前不得引用其指标 |
+| `references/report-lint.md` | **R-04 报告检查**：五区块结构、固定状态词、已完成≠已验证、证据定位、CLI/JSON 与 CI 接入；M11 起由 `phase5_gate.py` 在 Phase 5 自动 strict 调用，`delivery_gate.py` 再独立绑定，单独运行时不替代 Coverage Gate |
+| `references/data-contracts.md` | **跨阶段数据契约**：26 种 schema——FirmwareManifest / AuditTask / Candidate / Finding / Evidence（含 `evidence/1.1` 归一化） / GateResult / AuditStages / ScanWaiver / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent / QilingImport / Fact / Intent / Hint / EmulationResult / BoardState / BoardEvent / SchedulerRules / SchedulerResult / ToolIndex / ReportLintRun / DeliveryRecord 的字段、版本规则、strict 兼容边界、黑板事件与状态机、**沙箱策略/资源准入/执行路径清单**、EMBA / Qiling 导入、迁移清单 |
 
 ## 脚本
 
@@ -1153,7 +1195,7 @@ CVSS 3.1 基础分不足以反映固件漏洞的实战价值。每条漏洞额�
 | `scripts/coverage_gate.py` | Phase 5：覆盖率门禁校验 + **CVE 纪律检查**（`--report`）+ **审阅清单三方对齐**（`--review-list`）+ **G4 入口级覆盖**（`--entrypoints`）+ **G5 绕过矩阵**（`--bypass-check`）+ **G6 跨请求污点溯源**（`--cross-request`）+ **G7 跨请求污点图**（`--taint-graph`）+ **类型→Base 命中**（`--type-base`）+ **自动修复计划**（`--auto-recover`）+ **`--profile {light,standard,strict}` 档位与 `gate-config.json` 执行台账** |
 | `scripts/taint_graph.py` | Phase 3/5：跨请求污点图（BDG/ADG 最小实现）——`recover` 从反编译产物恢复常量键（literal / local-const / fill-composed），`build` 构图并校验「写请求 ≠ 触发读的请求、键一致、两端有证据、跨进程读带 via_control」；产出 `taint-graph.json` 供 G7 消费 |
 | `scripts/entrypoints_init.py` | Phase 3/5：从 `02-tiering.json` 生成入口枚举骨架 `entrypoints.json`（G4 的输入） |
-| `scripts/contracts.py` | Phase 0–5 / M1 / M7：数据契约校验（24 种 schema：FirmwareManifest / AuditTask / Candidate / Finding / Evidence / GateResult / AuditStages / ScanWaiver / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent / QilingImport / Fact / Intent / Hint / EmulationResult / BoardState / BoardEvent / SchedulerRules / SchedulerResult / ToolIndex）；`--list` 列受支持版本，`--json` 出机器可读结果 |
+| `scripts/contracts.py` | Phase 0–5 / M1 / M7 / M11：数据契约校验（26 种 schema：FirmwareManifest / AuditTask / Candidate / Finding / Evidence / GateResult / AuditStages / ScanWaiver / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent / QilingImport / Fact / Intent / Hint / EmulationResult / BoardState / BoardEvent / SchedulerRules / SchedulerResult / ToolIndex / ReportLintRun / DeliveryRecord）；`--list` 列受支持版本，`--json` 出机器可读结果 |
 | `scripts/board_transitions.py` | M1 / M6 / R-02 / Phase 3–5：候选状态机——`graph` 列合法转换，`check` 做类型化证据校验（候选自带 run/固件、`evidence/1.1`、同 run/固件/目标哈希、生命周期与冲突、证据类型、判据、触发上下文），`confirmed` 另调 `evidence_verify.py` 重算产物并拒绝缺产物/哈希不符/模型自证；contracts 或验证器不可导入时 fail-closed；`risk` 校验风险处置而非候选状态 |
 | `scripts/board_events.py` | M1：append-only 事件日志——`verify` 校验结构与 `seq` 连续性，`replay` 从日志重建快照；重复 `dedupe_key` 跳过，非法 JSON 行报错 |
 | `scripts/board_store.py` | M1 / M7：黑板存储与导入——`init` / `import` / `add` / `transition` / `intent` / `advance` / `backtrack` / `replay` / `verify` / `show`；`import --emba` 导入 M3 适配结果、`import --qiling` 导入 M4 Qiling 结果；事件日志是真相源，快照可重建 |
@@ -1164,14 +1206,27 @@ CVSS 3.1 基础分不足以反映固件漏洞的实战价值。每条漏洞额�
 | `scripts/resource_manager.py` | M2：`sandbox-policy/1.0` 策略校验、跨进程文件锁槽位、墙钟预算；`validate` / `defaults`；超限排队而不是先启动 |
 | `scripts/exec_paths.py` | M2：AST 盘点 `scripts/*.py` 的子进程调用并分类（`sandbox-boundary` / `host-static-analyzer` / `trusted-metadata` / `test-harness`）；未分类即退出 1 |
 | `scripts/bench_eval.py` | Phase 5/回归：基准集 precision / recall / F1 / FPR；匹配按定位/类型/证据三阶段，CWE 支持等价与已登记父子；`--require-real` 要求来源/授权/哈希/解包/标签依据/独立复核，`--require-real-ready` 另强制四分区、≥2 架构/厂商、真实负样本与 Holdout 隔离，数据未就绪时 `authoritative=false`；`--baseline` 检测召回暴跌与 FPR 上升（退出码 3） |
+| `scripts/bench_source_common.py` | M5：真实基准来源公共层——受限 YAML、路径安全、流式 SHA256、8 类材料分类、只读 git 元数据；不联网、不执行仓库脚本 |
+| `scripts/adapter_iotvulbench.py` | M5：扫描本地 IoTVulBench 仓库 → `bench-source-candidates/1.0`；不执行 PoC |
+| `scripts/adapter_iot_vulhub.py` | M5：扫描本地 IoT-vulhub 仓库 → 候选；不假定条目含固件 |
+| `scripts/adapter_iotpwnbench.py` | M5：扫描本地 IoTPwnBench 合成用例 → 候选；强制 `dataset.kind=synthetic`、`real_metrics_eligible=false`；只登记构建脚本，不执行 |
+| `scripts/bench_firmware_ingest.py` | M5：采集本地材料、算 SHA256、把 label 路径映射到 `extracted/...` → staging 样本；不下载、不解包、不执行 |
+| `scripts/bench_label_review.py` | M5：标签复核 `propose` / `review` / `validate`；reviewer 必须独立于 labeler |
+| `scripts/bench_admission.py` | M5：真实样本 A–F 六门准入 → `bench-admission/1.0`；未通过不得进正式清单 |
+| `scripts/bench_real_manifest.py` | M5：已准入 `samples/<id>/` → `bench-manifest/1.0`，并跑 `--require-real-ready` 预检 |
+| `scripts/bench_split_guard.py` | M5：Holdout 隔离审计 → `split-audit/1.0`；泄漏即失败 |
 | `scripts/emu_plan.py` | M4：只读探测 rootfs/内核/init/镜像，生成 `emulation-plan/1.0`（架构、QEMU argv、blockers、预算）；不执行 QEMU，也不自动构建镜像 |
 | `scripts/emu_run.py` | M4：复核计划、镜像与内核哈希，固定经 `sandbox_run.py --mode sandbox` 执行 QEMU，采串口/退出码并输出 `emulation-result/1.0`；无宿主机回退 |
 | `scripts/adapter_qiling.py` | M4：Qiling 定向仿真——只读计划、经 sandbox 执行、按 trigger marker / sink hook 重算事件并输出 `qiling-import/1.0`；无宿主机回退 |
 | `scripts/qiling_runner.py` | M4：容器内 Qiling runner——安装 syscall / API / libc Hook，写事件 JSONL 与运行报告；不判定漏洞，无宿主模式 |
 | `scripts/evidence_verify.py` | R-02：Evidence 独立验证器——Schema / Semantic / Artifact 三层，重算产物 SHA256/size，校验 kind 材料、CFG/Trace/请求引用、固件/目标哈希；模型或代理自证、缺产物、越界路径均拒绝 |
-| `scripts/report_lint.py` | R-04：审计简报检查——五区块、固定状态词、已完成≠已验证、证据定位；`--format json` / `--strict`，退出码 0/1/2；不替代 Coverage Gate |
+| `scripts/report_lint.py` | R-04：审计简报检查——五区块、固定状态词、已完成≠已验证、证据定位；`--format json` / `--strict`，退出码 0/1/2；Phase 5 正式入口 phase5_gate 先自动 strict 调用，delivery_gate 再独立绑定 |
+| `scripts/delivery_gate.py` | M11：Phase 5 交付门禁（由 `phase5_gate.py` 编排）——冻结报告 SHA256、子进程 strict 调 `report_lint.py`、校验 `gate-config/1.1` 的 strict 绑定与 blocked、可选逐条调用 `evidence_verify.py`；输出 `delivery-record/1.0`，退出 0 PASS / 1 BLOCKED / 2 用法 |
+| `scripts/phase5_gate.py` | M11：Phase 5 唯一正式入口——冻结报告 SHA256、自动 strict Lint 并写 `report-lint-run/1.0`，通过才跑 Coverage，最后跑 Delivery；lint 失败跳过 Coverage 但仍写 BLOCKED 记录 |
+| `scripts/phase5_gate_selftest.py` | M11：41 条独立断言 / 11 个场景，覆盖自动 Lint、lint 失败/缺失/JSON 损坏、Coverage 失败/哈希漂移、报告被改、Evidence 必需与重复运行 |
+| `scripts/delivery_gate_selftest.py` | M11：70 条独立断言 / 18 个场景，覆盖 PASS、BLOCKED、报告哈希漂移、lint/coverage/evidence 失败与重复运行 |
 | `scripts/evidence_verify_selftest.py` | R-02：179 条独立断言，覆盖验证器三层、24 种 kind 材料、哈希/路径边界、状态机集成与 CLI 退出码 |
-| `scripts/selftest.py` | 安装自检：生成合成固件与 rootfs，端到端验证其余二十四个脚本的判据，并把**文档示例命令与 CLI 参数表对拍**；覆盖工具注册表、黑板事件/快照/状态机、资源准入、EMBA 适配、整机仿真计划/结果分类、Qiling 定向仿真、M7 调度闭环与租约回收、报告检查与产物验证（30 组 / 441 条断言，结尾自报总数） |
+| `scripts/selftest.py` | 安装自检：生成合成固件与 rootfs，端到端验证其余四十二个脚本的判据，并把**文档示例命令与 CLI 参数表对拍**；覆盖工具注册表、黑板事件/快照/状态机、资源准入、EMBA 适配、整机仿真计划/结果分类、Qiling 定向仿真、M7 调度闭环与租约回收、报告检查与产物验证、M11 交付门禁与 Phase 5 自动 Lint、真实基准端到端夹具（37 组 / 455 条断言，结尾自报总数） |
 
 除 `qiling_runner.py`（只在 Qiling 容器镜像内运行）外，脚本都只用 Python 标准库，无第三方依赖，Windows / Linux / macOS 均可运行。用 `uv` 管理环境（`uv run` 自动建临时环境；无 `uv` 时直接 `python scripts/xxx.py` 亦可）。安装后建议先跑一次自检：
 

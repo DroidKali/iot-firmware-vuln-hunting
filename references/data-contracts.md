@@ -1,8 +1,8 @@
-# 数据契约（FirmwareManifest / AuditTask / Candidate / Finding / Evidence / GateResult / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent / QilingImport / SchedulerRules / SchedulerResult / ToolIndex / 黑板对象 / 执行路径）
+# 数据契约（FirmwareManifest / AuditTask / Candidate / Finding / Evidence / GateResult / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent / QilingImport / SchedulerRules / SchedulerResult / ToolIndex / ReportLintRun / DeliveryRecord / 黑板对象 / 执行路径 / 真实基准中间产物）
 
 本文件定义跨阶段传递的结构化数据，以及**校验入口、版本规则、兼容模式边界**。目标是消除「同一事实在 plan、报告、gate-config 里三种写法」的漂移：任何下游脚本要消费上游产物时，先看 schema 版本，再按本文件取字段。
 
-配套校验器：`scripts/contracts.py`（纯标准库）。`--list` 当前列出 24 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
+配套校验器：`scripts/contracts.py`（纯标准库）。`--list` 当前列出 26 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
 
 ```bash
 # 列出支持的所有 schema
@@ -253,7 +253,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 ### 8.1 SandboxPolicy（`sandbox-policy/1.0`）
 
-由 `scripts/resource_manager.py` 校验，**不在 `contracts.py` 的 24 种 schema 内**。策略是运维配置，不是每次运行的产物；其规范化 JSON 的 sha256 写入 `admission.policy_sha256`，用于证明「这次执行用的是哪份策略」。
+由 `scripts/resource_manager.py` 校验，**不在 `contracts.py` 的 26 种 schema 内**。策略是运维配置，不是每次运行的产物；其规范化 JSON 的 sha256 写入 `admission.policy_sha256`，用于证明「这次执行用的是哪份策略」。
 
 | 字段 | 默认 | 约束 | 说明 |
 |---|---|---|---|
@@ -1082,3 +1082,139 @@ python scripts/tool_index.py --install binwalk --yes
 - `summary.missing` 或 `phases[].status=blocked` 不自动终止审计：先看 `fallback`，能降级就降级并记录；确实没有替代路径时再向用户说明需要安装什么、为什么。
 - `--require` 是给「已确定打法」的硬门槛用的，例如已决定用 moria 做多压缩后端解包；不要在还没侦察前就把所有推荐工具都设成 required。
 - 当前 `coverage_gate.py` 不消费 `tool-index`；它不能作为门禁通过或漏洞存在的证据。若后续接入门禁，应作为「覆盖说明」输入，而不是 PASS 条件。
+
+## 22. 真实基准流水线中间产物（M5）
+
+真实基准工具链的中间文件不在 `contracts.py` 的 26 种 schema 内，因为它们只存在于采集到组装之间，不进入 Phase 0–5 的审计产物。字段仍按固定 schema 写，跨工具消费。
+
+### 22.1 来源候选（bench-source-candidates/1.0）
+
+`adapter_iotvulbench.py` / `adapter_iot_vulhub.py` / `adapter_iotpwnbench.py` 的输出：
+
+| 字段 | 规则 |
+|---|---|
+| `schema` | 固定 `bench-source-candidates/1.0` |
+| `adapter` / `adapter_version` | 适配器标识与版本 |
+| `source` | `{repo_url, commit, root}`，可带 `git_present` / `head_ref`；`commit` 只从本地 `.git` 只读解析，读不到留空并记 warning |
+| `candidates[]` | `candidate_id`、`source_path`、`title`、`materials[]{kind,path,sha256,size}`、`firmware_present`、`reproduction_case_only`、`labels[]`、`notes[]`；合成来源另带 `candidate_type=synthetic`、`dataset_kind=synthetic`、`real_metrics_eligible=false` |
+| `warnings[]` / `errors[]` | 结构化告警与错误；坏 `detail.yml` 只降级，不崩溃 |
+
+`adapter_iotpwnbench.py` 额外写顶层 `dataset{kind=synthetic,name=IoTPwnBench,partition=synthetic-dev,real_metrics_eligible=false}` 与 `scan{layout,candidate_dirs,max_file_bytes}`；`bench_firmware_ingest.py` 遇到合成候选写入 `real-*` 分区直接拒绝。
+
+`materials[].kind` 只允许 8 类：`firmware` / `rootfs` / `binary` / `poc` / `exp` / `documentation` / `config` / `other`。`poc` / `exp` / `documentation` 不算固件；没有 `firmware` / `rootfs` / `binary` 时 `firmware_present=false`、`reproduction_case_only=true`。路径是仓库根相对 POSIX 路径，`..`、绝对路径、越界与 symlink/junction 都拒绝。
+
+### 22.2 标签（bench-labels/1.0）
+
+`bench_label_review.py` 读写：`schema`、`labels[]`、`review_log[]`。每条标签含 `id`、`category`、`file`、`line`、`symbol`、`cwe`、`severity`、`evidence`、`review`；`review` 取 `candidate` / `needs_review` / `reviewed` / `rejected` / `unknown`。`reviewed` 必须有 `basis`、`labeler`、`reviewer`（不得等于 labeler）、`reviewed_at`（ISO 日期）、`cwe_basis`、`evidence_ref`（`artifact_root` 下真实文件）。
+
+### 22.3 准入（bench-admission/1.0）
+
+`bench_admission.py` 输出：`schema`、`status`（`admitted` / `staging` / `blocked` / `not_evaluable`）、`gates[]`、`blocking_codes[]`、`warnings[]`、`reviewer`、`evaluated_at`。A–F 六门全部 pass 才是 `admitted`；组装器只接受 `admitted`，并拒绝非空 `blocking_codes`。`unpack.result` 必须为 `success`。
+
+### 22.4 Holdout 审计（split-audit/1.0）
+
+`bench_split_guard.py` 输出：`schema`、`status`（`pass` / `warn` / `fail`）、`samples[]`、`issues[]`。每个样本记录 `sample_id` / `partition` / `splits` / `kind` / `family` / `family_source`。同一 family 跨 `real-dev` 与 `real-holdout` 即 fail；`synthetic` 的未复核标签降级为 warning。退出码 `0` / `1` / `2`。
+
+### 22.5 边界
+
+- 这些文件是采集流水线的审计记录，不是漏洞证据，也不能让 `coverage_gate.py` 通过。
+- 真实样本缺授权、来源、哈希、解包记录、复核人中的任一项，准入即 blocked；不要用 `--allow-incomplete` 绕过正式评测。
+- 当前仓库没有真实样本；`bench-real-readiness` 返回 `REAL_DATASET_MISSING` 时，真实指标一律为 null。
+
+## 23. DeliveryRecord（delivery-record/1.0）
+
+Phase 5 的正式入口是 `scripts/phase5_gate.py`（见 §24）；最终交付判定由其中的 `scripts/delivery_gate.py` 产出 `delivery-record/1.0`。它把「哪一份报告、哪一个 Coverage 台账、哪些 Evidence」固定在同一份记录里，并与报告文件分离，避免报告自引用最终哈希。
+
+### 23.1 顶层字段
+
+| 字段 | 规则 |
+|---|---|
+| `schema_version` | 固定 `delivery-record/1.0` |
+| `tool` / `tool_version` | 固定 `delivery-gate` 与脚本版本 |
+| `run_at` | UTC 时间，ISO 8601 |
+| `status` | `PASS` / `BLOCKED` / `NOT_APPLICABLE` |
+| `passed` | 必须等价于 `status == PASS` |
+| `report` | `{path, sha256(64 hex), size, frozen}`；`frozen` 是 lint 前记录的报告哈希 |
+| `report_lint` | `{status, tool, tool_version, strict, passed, exit_code, result_sha256, result}`；`strict` 必须为 true |
+| `coverage` | `{status, path, sha256, schema, gate_version, profile, strict, result, blocked, checks}` |
+| `evidence` | `{required, status, results[]}`；`status` 取 `PASS` / `BLOCKED` / `NOT_APPLICABLE` |
+| `blocked_reasons[]` | 每项 `{code, message}`；PASS 时必须为空，BLOCKED 时必须非空 |
+| `environment` | Python 版本、平台与相关环境信息 |
+| `record_sha256` | 可选；对记录其余字段的规范化哈希 |
+
+### 23.2 PASS 的强制条件
+
+- `report_lint.result.schema` 必须是 `report-lint/*`，`result.report_sha256` 必须等于 `report.sha256`；lint 退出码为 0、`passed=true`。
+- `coverage.schema` 必须是 `gate-config/1.1`，`profile=strict`、`strict=true`、`result=pass`、`blocked=[]`，且 `inputs.report.sha256` 与 `report.sha256` 一致；所有 required 检查必须 PASS。
+- 若调用方给出 `--expected-report-sha256`（Phase 5 入口会传），当前报告的 SHA256 必须等于该值；否则记 `REPORT_CHANGED_DURING_PHASE5`，即使 lint 与 Coverage 都对新报告通过也判 BLOCKED。
+- `evidence.required=true` 时，`evidence.status` 必须是 `PASS`；未要求且无证据时为 `NOT_APPLICABLE`，不得伪造空 PASS。
+
+### 23.3 BLOCKED 的记录规则
+
+失败记录必须保留现场：允许 `report_lint.result=null`、允许哈希缺失或与 `report.sha256` 不匹配、允许 `coverage.schema` / `gate_version` / `blocked` / `checks` 为 null。这样事后能看出失败发生在冻结、lint、Coverage 绑定还是 Evidence 复核阶段，而不是把失败折叠成一句「不可交付」。
+
+常见原因码：`REPORT_MISSING` / `REPORT_READ_ERROR`、`REPORT_CHANGED_DURING_PHASE5`、`REPORT_CHANGED_DURING_LINT`、`LINT_UNAVAILABLE` / `LINT_ERROR` / `LINT_INVALID_JSON`、`LINT_NOT_PASSED`、`REPORT_HASH_MISMATCH`、`COVERAGE_MISSING` / `COVERAGE_INVALID` / `COVERAGE_NOT_STRICT` / `COVERAGE_BLOCKED` / `COVERAGE_HASH_MISMATCH`、`EVIDENCE_REQUIRED` / `EVIDENCE_FAILED`。
+
+### 23.4 边界
+
+- 本记录是交付判定，不是漏洞证据；`coverage_gate.py` 不消费它，也不因它改变 PASS 口径。
+- 报告哈希只证明「交付的是检查过的同一文件」，不证明报告内容真实或结论正确。
+- 当前测试全部使用临时夹具；未对真实审计报告跑完整交付链。
+
+```bash
+# 校验一份交付记录
+uv run scripts/contracts.py --kind delivery-record --file fw-audit/$TARGET/41-delivery.json
+```
+
+
+## 24. Phase 5 编排与 ReportLintRun（report-lint-run/1.0）
+
+Phase 5 的唯一正式入口是 `scripts/phase5_gate.py`。它不替代 Coverage Gate 或 Delivery Gate，只按固定顺序编排，并把「报告 → lint 结果」绑定成可审计记录。
+
+### 24.1 执行顺序
+
+1. 读取报告字节，冻结 `sha256` 与 `size`；报告缺失或不可读退出 2。
+2. 以 `--strict --format json` 运行 `report_lint.py`，把这次运行写成 `40-report-lint.json`。
+3. lint 失败：**跳过 Coverage**，但仍运行 `delivery_gate.py`，产出 `BLOCKED` 的 `41-delivery.json`，保留现场。
+4. lint 通过：运行 `coverage_gate.py --profile strict`，再运行 `delivery_gate.py`。Delivery 会收到入口冻结的 `--expected-report-sha256`；当前报告与入口哈希不一致时记 `REPORT_CHANGED_DURING_PHASE5` 并 BLOCKED。
+5. 只有 lint 通过、Coverage 退出 0、Delivery 退出 0 且交付记录 `status=PASS` 时才退出 0；否则退出 1；用法错误退出 2。
+
+`--` 之后是 Coverage 参数。`--report` / `--out` / `--gate-config` / `--profile` 不允许透传，由编排器统一注入，避免同一份报告被两个不同输出路径或两个 profile 判定。默认输出为 `40-report-lint.json`、`40-coverage.md`、`40-coverage.gate-config.json`、`41-delivery.json`。
+
+### 24.2 顶层字段
+
+| 字段 | 规则 |
+|---|---|
+| `schema_version` | 固定 `report-lint-run/1.0` |
+| `tool` / `tool_version` | 实际执行的 Lint 工具（通常 `report-lint`）及其版本；程序缺失时为 `report-lint` / `unknown` |
+| `run_at` | UTC 时间，ISO 8601 |
+| `report` | `{path, sha256(64 hex), size>=0}`；lint 前冻结的值 |
+| `strict` | 必须为 `true`；Phase 5 不接受非 strict lint |
+| `command` | 非空字符串数组；实际执行的 lint 命令 |
+| `exit_code` | lint 子进程退出码，可选但出现时 `>=0` |
+| `passed` | lint 是否通过 |
+| `result_sha256` | 可选；对 `result` 规范化 JSON 的 SHA256 |
+| `result` | lint 的 `report-lint/1.0` 结果；逻辑上未产生结果时可为 `null`，但 `passed=true` 时不得为 null |
+| `errors` / `warnings` | 数组；无法解析、程序缺失、契约错误等记录在这里 |
+| `environment` | `{python, platform, cwd}`，必填 |
+
+### 24.3 一致性规则
+
+- `report.sha256` 必须是 64 位小写十六进制；`report.size` 必须是非负整数。
+- `result.schema_version` 必须以 `report-lint/` 开头，`result.report_sha256` 必须等于 `report.sha256`。
+- `result.summary.strict` 必须为 `true`。
+- `passed` 必须等价于「`exit_code == 0` 且 `result.passed == true`」。程序缺失、异常退出、JSON 损坏、契约错误都不能记为通过。
+- `result_sha256` 出现时必须等于对 `result` 做 `json.dumps(..., ensure_ascii=False, sort_keys=True, separators=(",", ":"))` 后的 SHA256；`contracts.py` 会重算并拒绝不一致。
+
+### 24.4 与 delivery-record 的关系
+
+- `report-lint-run/1.0` 记录 Phase 5 入口这一次 lint 的命令、输入哈希和输出；它回答「入口有没有自动跑 lint、跑的是哪份报告」。入口哈希会作为 `--expected-report-sha256` 传给 Delivery，保证最终记录与入口检查的是同一份报告。
+- `delivery-record/1.0`（§23）记录最终交付判定，并会再次独立 lint 当前报告；它回答「最终交付的这份文件和 Coverage 台账是否能一起放行」。
+- 两份记录都不能替代 Coverage Gate；Coverage 的 `gate-config/1.1` 仍是覆盖率与 Strict 的判定源。
+
+**边界**：当前测试使用临时夹具，未对真实审计报告跑完整 Phase 5 链；未把当前工作区接入并重跑 CI；报告哈希只证明「检查过的是同一文件」，不证明报告内容真实。
+
+```bash
+# 校验一次 Phase 5 Lint 运行记录
+uv run scripts/contracts.py --kind report-lint-run --file fw-audit/$TARGET/40-report-lint.json
+```

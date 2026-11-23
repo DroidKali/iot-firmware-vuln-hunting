@@ -148,17 +148,25 @@ references/reporting-style.md 当前规定 10 个固定状态词（工作组 7 �
 
 ## 与 Phase 5 / Coverage Gate 的接入状态
 
-**Phase 5 未接入**：本轮没有修改 scripts/coverage_gate.py、scripts/selftest.py、README / SKILL / ROADMAP，也没有在任何流水线中调用 report-lint。接入方式（需主智能体决定，涉及改 selftest.py / coverage_gate.py，超出本任务范围）：
+**M11 起已接入 Phase 5 交付路径**：`scripts/delivery_gate.py` 在报告生成后、交付前，以子进程调用 `report_lint.py --format json --strict`，要求退出 0 且 `passed=true`；lint 前记录报告 SHA256，lint 后重算，期间变化即 `REPORT_CHANGED_DURING_LINT`。lint 结果写入独立的 `delivery-record/1.0`（`41-delivery.json`），不写回报告，避免报告自引用最终哈希。
 
-1. 在 scripts/selftest.py 新增一组 linter 行为测试（既有第 14 组只核对 --help 与文档命令一致性，不执行 lint）。
-2. 在 Phase 5 交付脚本中，报告生成后调用 report_lint.py --report <report> --format json --strict，把 JSON 作为证据挂到 Scheduler / Evidence 的既有写入路径。
-3. 若要求阻塞交付，用退出码 1 阻断；若只做提示，解析 JSON 的 summary 记录，不阻断。
+```bash
+uv run scripts/delivery_gate.py \
+    --report          fw-audit/$TARGET/report.md \
+    --coverage-config fw-audit/$TARGET/40-coverage.gate-config.json \
+    --out             fw-audit/$TARGET/41-delivery.json
+```
 
-注意：不要用 report-lint 的 passed 代替 coverage_gate 的覆盖 / CVE 门禁。
+- 退出码 `0` = PASS（可以交付），`1` = BLOCKED，`2` = 用法错误或输入不可读。
+- 同时消费 `gate-config/1.1`：必须 `profile=strict`、`result=pass`、`blocked` 为空，且 `inputs.report.sha256` 与当前报告一致。
+- Evidence 默认可选；`--require-evidence` 时缺证据直接 BLOCKED，提供则逐条调用 `evidence_verify.py`。
+- `report_lint.py` 仍可单独运行；单独运行时只检查报告，不改变 Coverage Gate 的判定口径。
+
+注意：不要用 report-lint 的 `passed` 代替 coverage_gate 的覆盖 / CVE 门禁。两者是串联关系，不是替代关系。
 
 ## 未验证项
 
 - 本次只在 Windows + 本机 Python 3.14.3 上实跑；CI 的 Python 3.10 / 3.12 未在本轮验证（本机 selftest.py 存在与本次改动无关、由并行改动 / 环境导致的失败项，详见汇报）。
 - 证据定位与模糊词规则是启发式：可能对非模板报告产生漏报 / 误报；语义层面的「推测当事实」无法完全自动识别，只给 warning / info。
-- 未做真实审计报告的端到端接入测试（Phase 5 未接入）。
+- 未对真实审计报告跑完整交付链；接入测试使用临时夹具与合成报告。
 - 未修改 references/reporting-style.md；两档状态词并存的冲突尚未裁决。

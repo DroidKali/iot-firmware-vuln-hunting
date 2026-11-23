@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态基线：2026-11-19（M1–M4 已落地；M6 证据强绑定、M7 动态调度、M8 可靠性整改、M9 复查整改、M10 审计整改已落地；Qiling 适配器、契约、黑板导入、1.4.6 静态受控目标与 1.4.11 动态 busybox 真实执行已落地；仿真能力只证到 L2，L3 仅到 shell）。当前仓库已交付 Phase 0–5 确定性流水线、覆盖率/Strict 门禁、
+> 状态基线：2026-11-23（M1–M4 已落地；M5 真实基准工具链已落地、真实样本数据未建立；M6 证据强绑定、M7 动态调度、M8 可靠性整改、M9 复查整改、M10 审计整改、M11 Phase 5 自动 Lint 与交付门禁已落地；Qiling 适配器、契约、黑板导入、1.4.6 静态受控目标与 1.4.11 动态 busybox 真实执行已落地；仿真能力只证到 L2，L3 仅到 shell）。当前仓库已交付 Phase 0–5 确定性流水线、覆盖率/Strict 门禁、
 > 结构化契约、fail-closed 沙箱入口与合成基准；本文件描述在此之上的 **V2 渐进式架构**。
 >
 > 这是实施计划，不代表下列能力已经全部实现或通过测试。每个里程碑落地前都必须
@@ -12,13 +12,13 @@
 |---|---|---|
 | 确定性流水线 | Phase 0–5 已落地；门禁可阻断 | 保持不变，作为控制平面与最终裁决者 |
 | 黑板 / 动态探索 | M1 已落地：事实/候选/意图/提示持久化，事件日志 + 快照 + 去重 + 状态机；M7 已落地单 Agent 确定性调度（规则、去重、依赖、准入、重试、回写、阶段前进/回退）；多 Agent 并发编排未实现 | Fact / Candidate / Intent / Hint 持久化，可回放、可去重、可预算 |
-| 数据契约 | 24 种 schema，含 Fact / Intent / Hint / EmulationPlan / EmulationResult / BoardState / BoardEvent、QilingPlan / QilingEvent / QilingImport、SchedulerRules / SchedulerResult、ToolIndex、`evidence/1.1` 与 `emba-import/1.0`；状态转换由 `board_transitions.py` 校验，M6 起强制候选自带 run/固件、证据同 run/同固件/同目标并检查生命周期 | 随适配器扩展 `EmulationResult` 后端字段，保持向后兼容 |
+| 数据契约 | 26 种 schema，含 Fact / Intent / Hint / EmulationPlan / EmulationResult / BoardState / BoardEvent、QilingPlan / QilingEvent / QilingImport、SchedulerRules / SchedulerResult、ToolIndex、ReportLintRun、DeliveryRecord、`evidence/1.1` 与 `emba-import/1.0`；状态转换由 `board_transitions.py` 校验，M6 起强制候选自带 run/固件、证据同 run/同固件/同目标并检查生命周期 | 随适配器扩展 `EmulationResult` 后端字段，保持向后兼容 |
 | 沙箱 | `sandbox_run.py` 已 fail-closed，但尚未证明所有执行路径都经过它 | 所有解包、执行、仿真、外部工具调用统一入口；隔离失败不回落宿主机 |
 | EMBA / Qiling / QEMU | M3 的 EMBA 适配仅用于导入既有日志；M4 的 `emu_plan.py` / `emu_run.py` 已落地并经沙箱执行 QEMU；Qiling 适配器已落地，静态受控目标已在 Qiling 1.4.6 下执行、动态 `busybox` 已在 Qiling 1.4.11 下执行并产出 Evidence | 适配器只消费既有产物；整机仿真按架构/内核/init/网络判据执行，输出统一 `EmulationResult` |
 | 检测质量评估 | 合成基准 + 回归门禁；真实基准分 `--require-real`（最小登记）与 `--require-real-ready`（四分区完整契约），真实指标未就绪时 `authoritative=false` | 增加合法来源、可追溯、人工复核的真实固件基准 |
 | EALB | 校准工具已就绪，样本不足时标 `heuristic` | 用真实工时样本校准，并在报告中限定适用范围 |
 
-**近期优先级**：M1（契约与黑板）、M2（资源与沙箱统一）、M3（EMBA 适配器）、M4（整机/定向仿真）已落地；2026-11-05 复查把 **M6 证据强绑定**与 **M7 动态调度闭环**提到 M5 之前并已落地：前者堵住「证据与候选不同 run/固件/目标也能升级」，后者把 Fact→Intent→执行→回写→阶段回退连成可审计闭环。2026-11-10 按 `writing-block.md` 完成 **M8 可靠性整改**（跨进程事务、CAS、确认策略、原子回写、遍历错误、输出权限、分析器隔离、真实基准门禁、故障注入）。2026-11-11 按 `AUDIT-2026-11-11.md` 完成 **M9 复查整改**（判据语义、CWE/真实基准、能力阶梯、哈希链/尾行恢复、CI、租约回收、Python 版本）。2026-11-19 按 `AUDIT-2026-11-19.md` 完成 **M10 审计整改**（fencing token、证据三层验证、真实基准完整契约、`report_lint`、fsync 错误分类、服务级运行记录模板、CI 证据留档）。下一步进入 M5（真实固件基准）；网络/服务、多 applet 与厂商内核仍未验证。M0 的盘点动作持续进行，不单独占一个版本。
+**近期优先级**：M1（契约与黑板）、M2（资源与沙箱统一）、M3（EMBA 适配器）、M4（整机/定向仿真）已落地；2026-11-05 复查把 **M6 证据强绑定**与 **M7 动态调度闭环**提到 M5 之前并已落地：前者堵住「证据与候选不同 run/固件/目标也能升级」，后者把 Fact→Intent→执行→回写→阶段回退连成可审计闭环。2026-11-10 按 `writing-block.md` 完成 **M8 可靠性整改**（跨进程事务、CAS、确认策略、原子回写、遍历错误、输出权限、分析器隔离、真实基准门禁、故障注入）。2026-11-11 按 `AUDIT-2026-11-11.md` 完成 **M9 复查整改**（判据语义、CWE/真实基准、能力阶梯、哈希链/尾行恢复、CI、租约回收、Python 版本）。2026-11-19 按 `AUDIT-2026-11-19.md` 完成 **M10 审计整改**（fencing token、证据三层验证、真实基准完整契约、`report_lint`、fsync 错误分类、服务级运行记录模板、CI 证据留档）。2026-11-23 落地 **M11 Phase 5 自动 Lint 与交付门禁**：`phase5_gate.py` 成为唯一正式入口，报告生成后先自动 strict `report_lint`，通过才跑 Coverage，最后由 `delivery_gate.py` 把报告哈希、Coverage `gate-config` 绑定与可选 Evidence 复核串成可机器阻断的交付判定；失败写 `BLOCKED` 并保留现场。同日落地 **M5 真实基准工具链**（来源扫描、采集、标签复核、A–F 准入、清单组装、Holdout 隔离、端到端夹具），但真实样本数据仍为空；网络/服务、多 applet 与厂商内核仍未验证。M0 的盘点动作持续进行，不单独占一个版本。
 
 ## 1. 设计原则
 
@@ -202,7 +202,7 @@ G1–G7 必须是代码校验器，而不是 Prompt、README 或报告模板。�
 记录命令、版本、退出码与结果。重点确认 Strict、Coverage、沙箱和结构化证据的真实调用路径。
 
 **现状**：2026-10 已完成一轮门禁、契约、沙箱入口与合成基准整改；M3/M4/M7 落地后
-selftest 覆盖 30 组 / 441 条断言，`exec_paths.py` 已给出 25 个脚本 / 16 条子进程调用的
+selftest 覆盖 37 组 / 455 条断言，`exec_paths.py` 已给出 43 个脚本 / 27 条子进程调用的
 分类清单（`host-static-analyzer` 2 条，结构分析器另有 sandbox-client 路径）。2026-11-06 增加 Phase 0 前置的 `scripts/tool_index.py`：工具与能力清单外置在
 `assets/tool-registry.json`（`tool-registry/1.0`，41 个工具 / 54 项能力），探测这些实现的版本与
 可用性，输出 `00-tool-index.json`；缺失工具给出官方文档、固定安装配方与 fallback，不让 Agent
@@ -225,7 +225,7 @@ fail-closed、资源准入、超时清理与容器内权限；`sink_scan.py` 的
 - `validate_transition` 与结构化失败原因；
 - Phase 0–5 的产物可以导入黑板，门禁仍只读原有结构化产物。
 
-**现状（2026-10-27，已落地；2026-11-05 补 M7；2026-11-06 补 ToolIndex）**：`contracts.py` 当时扩到 16 种 schema（含六个黑板对象与 `evidence/1.1`；M3 后为 17 种，M4 后为 21 种，M7 后为 23 种，含 QilingPlan / QilingEvent / QilingImport 与 SchedulerRules / SchedulerResult；增加 Phase 0 工具索引后为 24 种，含 `tool-index/1.0`）；
+**现状（2026-10-27，已落地；2026-11-05 补 M7；2026-11-06 补 ToolIndex）**：`contracts.py` 当时扩到 16 种 schema（含六个黑板对象与 `evidence/1.1`；M3 后为 17 种，M4 后为 21 种，M7 后为 23 种，含 QilingPlan / QilingEvent / QilingImport 与 SchedulerRules / SchedulerResult；增加 Phase 0 工具索引后为 24 种，含 `tool-index/1.0`；M11 后先为 25 种，含 `delivery-record/1.0`；Phase 5 自动 Lint 后为 26 种，增加 `report-lint-run/1.0`）；
 `board_events.py` 提供 append-only 日志、`seq` 校验与回放；`board_store.py` 提供快照、去重、
 导入与状态转换；`board_transitions.py` 提供候选状态机与类型化证据校验。selftest 第 21 组
 覆盖重复事件幂等、非法转换拒绝、跨 run 证据拒绝、快照删除后恢复、坏事件行报错和
@@ -471,14 +471,32 @@ M7 落地时 26 组 / 331 条断言；加入工具索引第 27 组后 27 组 / 3
 - **R-01 fencing**：`scheduler-result/1.1` 强制 `worker` / `attempt` / `lease_id`；`claim` 生成不可复用 token `L-<attempt>-<32 hex>` 并令 `fence=attempts`；`heartbeat` 必须带 `--lease-id`；`complete` 在写任何 Evidence/Fact 之前同时匹配 worker/attempt/lease_id/租约代际/过期时间，旧 token 报 `STALE_LEASE`；终态保留 `completed_worker` / `completed_attempt` / `completed_lease_id`，三者全等才算幂等重复。旧 `scheduler-result/1.0` 只识别、不能回写。
 - **R-02 证据三层验证**：新增 `scripts/evidence_verify.py`（Schema / Semantic / Artifact-backed）。`supports[].details.artifact` 必须给出 id 或 path、SHA256、可信工具与版本、固件/目标哈希及该 kind 的最低材料；验证器重算文件哈希并限制在 `artifact_root` 内。`board_transitions.py` 在 `confirmed` 调用它，失败码 `CONFIRM_ARTIFACT_MISSING` / `INVALID` / `UNVERIFIABLE` / `VERIFIER_UNAVAILABLE`，验证器缺失时 fail-closed。
 - **R-03 真实基准完整契约**：`bench_eval.py` 增加 `r03/1.0` 四分区（`synthetic-dev` / `real-dev` / `real-holdout` / `real-negative`）、`--require-real-ready`、`bench-real-readiness/1.0`、`bench-validation/1.0` 与 `REAL_*` / `PARTITION_*` 错误码；Holdout 泄漏、架构/厂商覆盖、标签独立复核、负样本证据都阻断。`synthetic_metrics` 与 `real_metrics` 分开，真实指标仅在就绪且 `--split all` 时 `authoritative=true`。
-- **R-04 报告检查**：新增 `scripts/report_lint.py`，检查五区块、固定状态词、已完成不等于已验证、关键发现是否有可核对定位；`--format json` 输出 `report-lint/1.0`，`--strict` 把 warning 升级为失败。它不替代 Coverage Gate，也未接入 Phase 5。
+- **R-04 报告检查**：新增 `scripts/report_lint.py`，检查五区块、固定状态词、已完成不等于已验证、关键发现是否有可核对定位；`--format json` 输出 `report-lint/1.0`，`--strict` 把 warning 升级为失败。它不替代 Coverage Gate；M11 起由 `phase5_gate.py` 在报告生成后自动以 strict 调用，`delivery_gate.py` 再独立绑定当前报告。
 - **R-05 fsync 分类**：`board_events.fsync_dir` 返回 `{status, platform, errno, error, fd_closed}`；Windows 记 `unsupported`，POSIX 只对 `ENOSYS` / `ENOTSUP` / `EOPNOTSUPP` 降级，其余 I/O 错误抛 `DIR_FSYNC_FAILED`；文件 fsync、目录 fsync、快照替换分别有结构化错误码，关键审计事件持久化失败不返回成功。
 - **R-06 服务级运行记录**：新增 `assets/emulation-run-record-template.json`（`emulation-run-record/1.0`，`status=NOT_RUN`）与 `references/emulation-capability.md` §7，规定 L3/L4 必须记录固件/rootfs/架构/后端版本/启动参数/网络/服务命令/请求响应/Trace/失败范围；端口可达不等于请求到达，请求不等于 Sink，Sink 不等于漏洞。
 - **R-07 CI 证据**：GitHub Actions run `43206175413`（head `a545a23`）completed/success，6 个 job 全部 success；`sandbox-docker` 实际执行 checkpoint/pull/execute，`sandbox-fail-closed` 验证无运行时 `--check` 非零且 `host_fallback=false`。证据写入 README，不再只引用提交说明。
 
-**验收**：`PYTHONIOENCODING=utf-8 python scripts/selftest.py` → EXIT=0，**30 组 / 441 条断言**；`evidence_verify_selftest.py` 独立 179/179 通过；CI run 43206175413 全部 job success。
+**验收**：M10 完成时 `PYTHONIOENCODING=utf-8 python scripts/selftest.py` → EXIT=0，**30 组 / 441 条断言**；M5 工具链后为 **35 组 / 451 条断言**；M11 完成后为 **36 组 / 453 条断言**，Phase 5 自动 Lint 后为 **37 组 / 455 条断言**；`evidence_verify_selftest.py` 独立 179/179 通过；CI run 43206175413 全部 job success。
 
-**边界**：真实固件数据集仍未建立，`real_metrics` 为空且不得对外宣称真实检出率；L3/L4 服务级仿真只有模板与判据，未启动真实服务；fsync 故障注入是 monkeypatch，不是真实断电或 SIGKILL；`report_lint` 未接入 Phase 5；产物验证只能拒绝已知的模型/代理工具名，不能证明工具本身没有伪造；CI 的 Docker 作业只跑沙箱冒烟，不跑真实固件。
+**边界**：真实固件数据集仍未建立，`real_metrics` 为空且不得对外宣称真实检出率；L3/L4 服务级仿真只有模板与判据，未启动真实服务；fsync 故障注入是 monkeypatch，不是真实断电或 SIGKILL；产物验证只能拒绝已知的模型/代理工具名，不能证明工具本身没有伪造；CI 的 Docker 作业只跑沙箱冒烟，不跑真实固件。
+
+### M11：Phase 5 自动 Lint 与交付门禁（2026-11-23 已落地）
+
+**为什么需要**：`report_lint.py` 能查报告，但原先不在 Phase 5 的正式执行路径上，Agent 可以跳过；报告检查后被改动、Coverage 通过的报告与实际交付的不是同一份，也没有统一入口阻断。
+
+**已落地**
+- **唯一正式入口**：新增 `scripts/phase5_gate.py`。它先冻结报告 SHA256，以 strict 调用 `report_lint.py` 并写 `report-lint-run/1.0`，通过后才运行 Coverage Gate，最后运行 Delivery Gate。lint 失败时**跳过 Coverage**，但仍生成 BLOCKED 的 `41-delivery.json` 保留现场。
+- **自动 Lint 契约**：`contracts.py` 增加 `report-lint-run/1.0`（报告 path/sha256/size、strict、命令、退出码、`result_sha256`、`environment`）；`passed` 必须等价 `exit_code==0` 且 `result.passed`，结果中的 `report_sha256` 必须等于冻结值。
+- **报告绑定**：`delivery_gate.py` 在 lint 前记录报告 SHA256 与大小，lint 后重算；期间变化报 `REPORT_CHANGED_DURING_LINT`，不沿用旧结论。`phase5_gate.py` 把同一个 lint 脚本传给 Delivery，避免预检缺失却用默认 lint 通过。
+- **strict lint**：以子进程调用 `report_lint.py --strict --format json`，要求退出 0、`passed=true`、结果中的 `report_sha256` 等于冻结值；lint 程序缺失、异常退出、JSON 损坏都记 `BLOCKED`。
+- **Coverage 绑定**：只接受 `gate-config/1.1` 且 `profile=strict`、`result=pass`、`blocked` 为空、所有 required 检查 PASS；`inputs.report.sha256` 必须与当前报告一致。
+- **Evidence 可选**：未要求且无证据时记 `NOT_APPLICABLE`；`--require-evidence` 时缺证据直接 `BLOCKED`，提供则逐条调用 `evidence_verify.py`。
+- **独立记录**：输出 `delivery-record/1.0`，与报告分离，避免报告自引用最终哈希；`contracts.py` 校验 PASS/BLOCKED 两种形态，BLOCKED 允许保留缺失或错配的哈希现场。
+- **测试**：`phase5_gate_selftest.py` 41 条断言 / 11 个场景，覆盖正常 PASS、lint FAIL、lint 程序缺失/JSON 损坏、Coverage FAIL/结果缺失/报告哈希不匹配、lint 后报告被改、Evidence 必需但缺失、用法错误与重复运行；`delivery_gate_selftest.py` 另有 70 条断言 / 18 个场景。
+
+**验收**：`PYTHONIOENCODING=utf-8 python scripts/selftest.py` → EXIT=0，**37 组 / 455 条断言**；`phase5_gate_selftest.py` 独立 41/41、`delivery_gate_selftest.py` 独立 70/70 通过；`contracts.py --kind report-lint-run` 校验通过。
+
+**边界**：不替代 Coverage Gate，只编排并消费其 `gate-config`；Evidence 默认可选，只有 `--require-evidence` 才强制；尚未对真实审计报告运行（测试全用临时夹具）；未把当前工作区接入并重跑 CI；报告哈希只证明交付的是同一文件，不证明报告内容真实；Delivery 会再次 lint，这是为了保证最终记录独立绑定当前报告，不是重复判定。
 
 ### M5：真实固件基准
 
@@ -487,12 +505,23 @@ M7 落地时 26 组 / 331 条断言；加入工具索引第 27 组后 27 组 / 3
 EALB 等启发式估算应使用真实样本校准并报告适用范围。
 
 **现状**：`assets/bench/` 为合成基准（`real_firmware: pending`），只验证流水线契约
-与指标计算，不能据此推断真实固件的检测能力。真实基准的登记、四分区、Holdout
-隔离与就绪门禁（`r03/1.0` / `--require-real-ready`）已由 M10 落地，模板在
-`assets/bench/real-manifest-template.json`；缺的是合法来源、已授权、人工复核的真实样本本身。
+与指标计算，不能据此推断真实固件的检测能力。2026-11-23 已落地完整工具链：
+`adapter_iotvulbench.py` / `adapter_iot_vulhub.py` 只读扫描真实来源，
+`adapter_iotpwnbench.py` 只登记 IoTPwnBench 合成用例（`dataset.kind=synthetic`，不得计入真实指标），`bench_firmware_ingest.py`
+采集并映射标签路径且拒绝合成候选写入 `real-*` 分区，`bench_label_review.py` 强制独立复核，`bench_admission.py` 跑 A–F
+六门，`bench_real_manifest.py` 组装并预检，`bench_split_guard.py` 审计 Holdout 隔离，
+最后由 `bench_eval.py --require-real-ready` 评测。端到端临时夹具 24 条断言全通过。
+缺的仍是合法来源、已授权、人工复核的真实样本本身；`assets/bench/real/manifest.json`
+不存在，所有真实指标为 null。
 
 **验收**：基准清单含来源与许可；标签有复核人/时间；固定命令可复现指标；报告同时给出
 Precision / Recall / F1 / FPR、成本与失败样本；真实基准与合成基准分开报告。
+
+**工具链验收（已完成）**：M11 与 Phase 5 自动 Lint 落地后主 selftest 37 组 / 455 条断言全通过；独立测试
+`bench_ingest_selftest.py` 153/153、`bench_review_selftest.py` 49/49、
+`bench_real_manifest_selftest.py` 8 个用例 26/26、`bench_source_selftest.py` 18/18；
+`bench_real_pipeline_selftest.py` 24/24 跑通 ingest → review → admission → manifest →
+split → `--require-real-ready`。这些只证明流水线与门禁行为，**不证明真实固件检出能力**。
 
 ## 9. 代码落位（复用现有目录）
 
@@ -511,6 +540,10 @@ assets/
   emu_plan.py           # 已新增：只读探测 + 启动计划（不执行）
   emu_run.py            # 已新增：经 sandbox_run 执行 QEMU 并归一化
   adapter_qiling.py     # 已新增：Qiling 计划/执行/事件归一化（qiling-plan/event/import 1.0）
+  bench_source_common.py / adapter_iotvulbench.py / adapter_iot_vulhub.py  # 已新增：真实基准来源层
+  adapter_iotpwnbench.py                                                   # 已新增：IoTPwnBench 合成来源适配（不得计入真实指标）
+  bench_firmware_ingest.py / bench_label_review.py / bench_admission.py    # 已新增：采集、复核、准入
+  bench_real_manifest.py / bench_split_guard.py                            # 已新增：清单组装与 Holdout 审计
   qiling_runner.py      # 已新增：容器内 Qiling Hook runner（无宿主模式）
   sandbox_run.py        # 现有：作为统一执行入口
   coverage_gate.py      # 现有：消费黑板导出的结构化产物

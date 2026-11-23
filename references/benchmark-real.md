@@ -10,6 +10,34 @@
 - 因此：**不得宣称任何真实厂商固件漏洞检出率**。合成集（`synthetic-dev`）的指标只验证评测契约，不能外推到真实设备。
 - 清单模板：`assets/bench/real-manifest-template.json`（`template=true`，不含任何真实或伪造样本）；真实样本目录约定见 `assets/bench/real/README.md`。
 
+## 工具链（2026-11-23 落地，真实数据仍为空）
+
+真实基准不是一份 manifest，而是一条可审计流水线。当前仓库只提供工具和临时夹具，没有真实厂商固件；下面的状态必须逐项区分。
+
+| 阶段 | 工具 | 输入 → 输出 | 当前状态 |
+| --- | --- | --- | --- |
+| 来源扫描 | `scripts/adapter_iotvulbench.py`、`scripts/adapter_iot_vulhub.py`、`scripts/adapter_iotpwnbench.py`、`scripts/bench_source_common.py` | 本地来源仓库 → `bench-source-candidates/1.0`；IoTPwnBench 强制 `dataset.kind=synthetic` | Verified（18 项独立测试，离线；真实来源仓库未纳入） |
+| 采集登记 | `scripts/bench_firmware_ingest.py` | 候选 + 本地材料 + 元数据 → staging 样本目录；合成候选写 `real-*` 分区直接拒绝 | Verified（153 项独立测试；不下载、不解包、不执行） |
+| 标签复核 | `scripts/bench_label_review.py` | `candidate` → `needs_review` → `reviewed`/`rejected` | Verified（49 项独立测试，含 reviewer 独立性） |
+| 准入 A–F | `scripts/bench_admission.py` | staging 样本 → `bench-admission/1.0` | Verified（六门与阻断码有独立测试；真实样本未跑） |
+| 清单组装 | `scripts/bench_real_manifest.py` | `samples/<id>/` → `bench-manifest/1.0` | Verified（8 项独立测试 + 24 条端到端断言；真实样本为零） |
+| Holdout 隔离 | `scripts/bench_split_guard.py` | manifest → `split-audit/1.0` | Verified（合成与泄漏夹具；真实 Holdout 未建立） |
+| 正式评测 | `scripts/bench_eval.py` | manifest + findings → 指标/回归 | Implemented, Not Verified（真实数据缺失，真实指标为 null） |
+
+端到端临时夹具的断言顺序：`ingest --copy-materials` → `label propose/review/validate` → `admission evaluate` → `bench_real_manifest build` → `split_guard audit` → `bench_eval validate --require-real-ready`。测试文件是 `scripts/bench_real_pipeline_selftest.py`，当前 24 条断言全通过；它使用临时目录和合成材料，不代表真实固件检出率。
+
+工具链的硬约束：
+
+- 来源适配器只读本地仓库，不联网、不执行仓库内 PoC/EXP；路径遍历、绝对路径、symlink/junction 逃逸都拒绝。
+- `adapter_iotpwnbench.py` 只处理合成集：输出顶层 `dataset.kind=synthetic`、`real_metrics_eligible=false`，每个候选带 `candidate_type=synthetic`；`bench_firmware_ingest.py` 拒绝把合成候选写入 `real-dev` / `real-holdout` / `real-negative`，防止合成样本污染真实指标。
+- ingest 只复制已有材料并计算 SHA256；不调用 binwalk/unsquashfs，不执行固件。`unpack.result` 必须由人工登记为 `success`，否则准入失败。
+- admission 未通过时样本停在 `staging` 或 `blocked`；组装器只接受 `admitted`，不会把 staging 混进正式 manifest。
+- manifest 输出必须与 `samples/` 同父级：`--samples-dir assets/bench/real/samples --out assets/bench/real/manifest.json`。放到 `samples/` 内部会被拒绝。
+- 组装器默认要求 readiness 为 READY；未 READY 时 `--allow-incomplete` 只写 staging 清单，不能用于正式评测。
+- 真实样本必须保留授权、许可证、使用限制、原始包 SHA256 与独立复核；缺一项即阻断。
+
+当前明确**没有**的东西：真实样本、真实 Holdout、真实负样本、真实来源 URL、真实标签、真实指标。`assets/bench/real/manifest.json` 不存在；`assets/bench/real-manifest-template.json` 只是空模板。因此本文件的所有字段与错误码只证明契约和工具行为，不证明任何厂商固件的检出能力。
+
 ## 两档真实基准门禁
 
 | 门禁 | 触发方式 | 语义 |

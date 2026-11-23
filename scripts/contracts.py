@@ -4,12 +4,12 @@
 
 为什么需要它
 ------------
-本 skill 的判定链路里有 24 种 schema：FirmwareManifest / AuditTask / Candidate /
+本 skill 的判定链路里有 26 种 schema：FirmwareManifest / AuditTask / Candidate /
 Finding / Evidence / GateResult / AuditStages / ScanWaiver / SandboxRun /
 BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent /
 QilingImport，黑板层的 Fact / Intent / Hint / EmulationResult / BoardState /
-BoardEvent，M7 调度层的 SchedulerRules / SchedulerResult，以及 Phase 0 的
-ToolIndex。它们此前散落在各自的脚本输出里，字段名、必填项、枚举值、
+BoardEvent，M7 调度层的 SchedulerRules / SchedulerResult，Phase 0 的
+ToolIndex，以及 M11 交付门禁的 DeliveryRecord / ReportLintRun。它们此前散落在各自的脚本输出里，字段名、必填项、枚举值、
 schema 版本各写各的，Markdown 文案一变就可能影响判定。
 本模块把这些契约收敛到一处：
 
@@ -29,6 +29,7 @@ schema 版本各写各的，Markdown 文案一变就可能影响判定。
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -67,6 +68,9 @@ SUPPORTED: Dict[str, List[str]] = {
     "scheduler-result": ["scheduler-result/1.1", "scheduler-result/1.0"],
     # ── Phase 0 工具索引：版本探测、能力缺口与安装/降级路径 ────────────────
     "tool-index": ["tool-index/1.0"],
+    # ── Phase 5 最终交付：Report Lint + Coverage + Evidence 综合记录 ────────
+    "delivery-record": ["delivery-record/1.0"],
+    "report-lint-run": ["report-lint-run/1.0"],
 }
 
 #: SchedulerResult 当前版本：cmd complete 只接受 1.1。1.0 仍留在 SUPPORTED 里，
@@ -2403,6 +2407,257 @@ def validate_qiling_import(obj: Any) -> List[Dict[str, str]]:
     return out
 
 
+def validate_delivery_record(obj: Any) -> List[Dict[str, str]]:
+    """delivery-record/1.0：Phase 5 最终交付记录。
+
+    记录必须把报告哈希、Lint 结果、Coverage 结果和 Evidence 结果分开保存；
+    PASS 时四者必须同时成立，BLOCKED 时必须至少有一条机器可读原因。
+    """
+    out: List[Dict[str, str]] = []
+    if not isinstance(obj, dict):
+        _err(out, "delivery", "BAD_TYPE", "交付记录必须是 JSON 对象")
+        return out
+    _req(out, obj, "delivery", "schema_version", str)
+    if obj.get("schema_version") != "delivery-record/1.0":
+        _err(out, "delivery.schema_version", "UNSUPPORTED",
+             "只支持 delivery-record/1.0")
+    _req(out, obj, "delivery", "tool", str)
+    _req(out, obj, "delivery", "tool_version", str)
+    _req(out, obj, "delivery", "run_at", str)
+    _enum(out, obj, "delivery", "status",
+          ("PASS", "BLOCKED", "NOT_APPLICABLE"))
+    _req(out, obj, "delivery", "passed", bool)
+    if isinstance(obj.get("passed"), bool) and isinstance(obj.get("status"), str):
+        if obj["passed"] != (obj["status"] == "PASS"):
+            _err(out, "delivery.passed", "MISMATCH",
+                 "passed 必须等价于 status == PASS")
+
+    report = obj.get("report")
+    if not isinstance(report, dict):
+        _err(out, "delivery.report", "BAD_TYPE", "report 必须是对象")
+    else:
+        _req(out, report, "delivery.report", "path", str)
+        _req(out, report, "delivery.report", "sha256", str)
+        _hex(out, report, "delivery.report", "sha256")
+        _req(out, report, "delivery.report", "size", int)
+        if isinstance(report.get("size"), int) and report["size"] < 0:
+            _err(out, "delivery.report.size", "BAD_VALUE", "size 不得为负")
+
+    lint = obj.get("report_lint")
+    if not isinstance(lint, dict):
+        _err(out, "delivery.report_lint", "BAD_TYPE", "report_lint 必须是对象")
+    else:
+        _enum(out, lint, "delivery.report_lint", "status",
+              ("PASS", "BLOCKED"), required=True)
+        lint_status = lint.get("status")
+        _opt_str(out, lint, "delivery.report_lint", "tool")
+        _opt_str(out, lint, "delivery.report_lint", "tool_version")
+        _req(out, lint, "delivery.report_lint", "strict", bool)
+        _req(out, lint, "delivery.report_lint", "passed", bool)
+        _opt_int(out, lint, "delivery.report_lint", "exit_code", minimum=0)
+        if lint.get("strict") is not True:
+            _err(out, "delivery.report_lint.strict", "BAD_VALUE",
+                 "最终交付的 Lint 必须是 strict 模式")
+        if lint_status == "PASS":
+            for key in ("tool", "tool_version"):
+                if not isinstance(lint.get(key), str) or not lint.get(key):
+                    _err(out, "delivery.report_lint." + key, "MISSING",
+                         "Lint PASS 时必须记录工具名与版本")
+        _opt_hex(out, lint, "delivery.report_lint", "result_sha256")
+        result = lint.get("result")
+        if result is None:
+            if lint_status == "PASS":
+                _err(out, "delivery.report_lint.result", "MISSING",
+                     "Lint PASS 时必须保存原始结果")
+        elif not isinstance(result, dict):
+            _err(out, "delivery.report_lint.result", "BAD_TYPE",
+                 "Lint 原始结果必须是对象")
+        else:
+            schema = result.get("schema_version")
+            if not isinstance(schema, str) or not schema.startswith("report-lint/"):
+                _err(out, "delivery.report_lint.result.schema_version",
+                     "UNSUPPORTED", "Lint 结果 schema 必须是 report-lint/x")
+            if (lint_status == "PASS" and isinstance(report, dict)
+                    and result.get("report_sha256") != report.get("sha256")):
+                _err(out, "delivery.report_lint.result.report_sha256",
+                     "MISMATCH", "Lint PASS 时结果必须绑定交付记录中的报告哈希")
+        if isinstance(lint.get("passed"), bool) and lint.get("passed") != (lint_status == "PASS"):
+            _err(out, "delivery.report_lint.passed", "MISMATCH",
+                 "Lint passed 必须等价于 status == PASS")
+
+    coverage = obj.get("coverage")
+    if not isinstance(coverage, dict):
+        _err(out, "delivery.coverage", "BAD_TYPE", "coverage 必须是对象")
+    else:
+        _enum(out, coverage, "delivery.coverage", "status",
+              ("PASS", "BLOCKED"), required=True)
+        cov_status = coverage.get("status")
+        _req(out, coverage, "delivery.coverage", "path", str)
+        _opt_hex(out, coverage, "delivery.coverage", "sha256")
+        _opt_str(out, coverage, "delivery.coverage", "schema_version")
+        _opt_str(out, coverage, "delivery.coverage", "gate_version")
+        _opt_str(out, coverage, "delivery.coverage", "profile")
+        _opt_bool(out, coverage, "delivery.coverage", "strict")
+        _opt_str(out, coverage, "delivery.coverage", "result")
+        blocked = coverage.get("blocked")
+        if blocked is not None and not isinstance(blocked, list):
+            _err(out, "delivery.coverage.blocked", "BAD_TYPE",
+                 "blocked 必须是数组")
+        checks = coverage.get("checks")
+        if checks is not None and not isinstance(checks, list):
+            _err(out, "delivery.coverage.checks", "BAD_TYPE",
+                 "checks 必须是数组")
+        if cov_status == "PASS":
+            if coverage.get("schema_version") != "gate-config/1.1":
+                _err(out, "delivery.coverage.schema_version", "UNSUPPORTED",
+                     "Coverage PASS 要求 gate-config/1.1")
+            if not isinstance(coverage.get("gate_version"), str):
+                _err(out, "delivery.coverage.gate_version", "MISSING",
+                     "Coverage PASS 要求 gate_version")
+            if not isinstance(blocked, list):
+                _err(out, "delivery.coverage.blocked", "MISSING",
+                     "Coverage PASS 要求 blocked 数组")
+            if not isinstance(checks, list):
+                _err(out, "delivery.coverage.checks", "MISSING",
+                     "Coverage PASS 要求 checks 数组")
+            if coverage.get("result") != "pass" or coverage.get("profile") != "strict":
+                _err(out, "delivery.coverage.result", "MISMATCH",
+                     "Coverage PASS 要求 result=pass 且 profile=strict")
+            if coverage.get("strict") is not True:
+                _err(out, "delivery.coverage.strict", "MISMATCH",
+                     "Coverage PASS 要求 strict=true")
+            if isinstance(blocked, list) and blocked:
+                _err(out, "delivery.coverage.blocked", "MISMATCH",
+                     "Coverage PASS 时 blocked 必须为空")
+
+    evidence = obj.get("evidence")
+    if not isinstance(evidence, dict):
+        _err(out, "delivery.evidence", "BAD_TYPE", "evidence 必须是对象")
+    else:
+        _req(out, evidence, "delivery.evidence", "required", bool)
+        _enum(out, evidence, "delivery.evidence", "status",
+              ("PASS", "BLOCKED", "NOT_APPLICABLE"))
+        results = evidence.get("results")
+        if not isinstance(results, list):
+            _err(out, "delivery.evidence.results", "BAD_TYPE",
+                 "results 必须是数组")
+
+    reasons = obj.get("blocked_reasons")
+    if not isinstance(reasons, list):
+        _err(out, "delivery.blocked_reasons", "BAD_TYPE",
+             "blocked_reasons 必须是数组")
+    else:
+        for index, item in enumerate(reasons):
+            base = "delivery.blocked_reasons[" + str(index) + "]"
+            if not isinstance(item, dict):
+                _err(out, base, "BAD_TYPE", "阻断原因必须是对象")
+                continue
+            _req(out, item, base, "code", str)
+            _req(out, item, base, "message", str)
+        if obj.get("status") == "PASS" and reasons:
+            _err(out, "delivery.blocked_reasons", "MISMATCH",
+                 "status=PASS 时不得有阻断原因")
+        if obj.get("status") == "BLOCKED" and not reasons:
+            _err(out, "delivery.blocked_reasons", "MISSING",
+                 "status=BLOCKED 时必须给出至少一条阻断原因")
+
+    _opt_hex(out, obj, "delivery", "record_sha256")
+    return out
+
+
+def validate_report_lint_run(obj: Any) -> List[Dict[str, str]]:
+    """report-lint-run/1.0：Phase 5 预检 Lint 的运行记录。
+
+    这份记录与 delivery-record 分开保存：它证明“报告生成后、Coverage 之前”
+    确实执行过 strict Lint，并固定当时的报告哈希与 Lint 原始结果。
+    """
+    out: List[Dict[str, str]] = []
+    if not isinstance(obj, dict):
+        _err(out, "lint_run", "BAD_TYPE", "Lint 运行记录必须是 JSON 对象")
+        return out
+    _req(out, obj, "lint_run", "schema_version", str)
+    if obj.get("schema_version") != "report-lint-run/1.0":
+        _err(out, "lint_run.schema_version", "UNSUPPORTED",
+             "只支持 report-lint-run/1.0")
+    _req(out, obj, "lint_run", "tool", str)
+    _req(out, obj, "lint_run", "tool_version", str)
+    _req(out, obj, "lint_run", "run_at", str)
+    _req(out, obj, "lint_run", "strict", bool)
+    if obj.get("strict") is not True:
+        _err(out, "lint_run.strict", "BAD_VALUE", "Phase 5 预检必须使用 strict 模式")
+    _req(out, obj, "lint_run", "passed", bool)
+
+    report = obj.get("report")
+    if not isinstance(report, dict):
+        _err(out, "lint_run.report", "BAD_TYPE", "report 必须是对象")
+    else:
+        _req(out, report, "lint_run.report", "path", str)
+        _hex(out, report, "lint_run.report", "sha256")
+        _req(out, report, "lint_run.report", "size", int)
+        if isinstance(report.get("size"), int) and report["size"] < 0:
+            _err(out, "lint_run.report.size", "BAD_VALUE", "size 不得为负")
+
+    command = obj.get("command")
+    if not isinstance(command, list) or not command:
+        _err(out, "lint_run.command", "MISSING", "command 必须是非空字符串数组")
+    else:
+        for index, item in enumerate(command):
+            if not isinstance(item, str):
+                _err(out, f"lint_run.command[{index}]", "BAD_TYPE",
+                     "command 的每一项都必须是字符串")
+
+    _opt_int(out, obj, "lint_run", "exit_code", minimum=0)
+    result_sha = obj.get("result_sha256")
+    if result_sha is not None:
+        _hex(out, obj, "lint_run", "result_sha256")
+    result = obj.get("result")
+    if result is None:
+        if obj.get("passed") is True:
+            _err(out, "lint_run.result", "MISSING", "Lint 通过时必须保存原始结果")
+    elif not isinstance(result, dict):
+        _err(out, "lint_run.result", "BAD_TYPE", "Lint 原始结果必须是对象")
+    else:
+        schema = result.get("schema_version")
+        if not isinstance(schema, str) or not schema.startswith("report-lint/"):
+            _err(out, "lint_run.result.schema_version", "UNSUPPORTED",
+                 "Lint 结果 schema 必须是 report-lint/x")
+        summary = result.get("summary")
+        if not isinstance(summary, dict):
+            _err(out, "lint_run.result.summary", "BAD_TYPE",
+                 "Lint 结果的 summary 必须是对象")
+        elif summary.get("strict") is not True:
+            _err(out, "lint_run.result.summary.strict", "MISMATCH",
+                 "Lint 结果必须记录 strict=true")
+        if isinstance(report, dict) and result.get("report_sha256") != report.get("sha256"):
+            _err(out, "lint_run.result.report_sha256", "MISMATCH",
+                 "Lint 结果必须绑定运行记录中的报告哈希")
+        if isinstance(result.get("passed"), bool) and isinstance(obj.get("passed"), bool):
+            expected = bool(result.get("passed")) and obj.get("exit_code") == 0
+            if obj["passed"] != expected:
+                _err(out, "lint_run.passed", "MISMATCH",
+                     "passed 必须等价于 exit_code==0 且 result.passed==true")
+        if isinstance(result_sha, str) and len(result_sha) == 64:
+            canonical = json.dumps(result, ensure_ascii=False, sort_keys=True,
+                                   separators=(",", ":"))
+            actual = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            if actual != result_sha.lower():
+                _err(out, "lint_run.result_sha256", "MISMATCH",
+                     "result_sha256 与 result 的规范化 JSON 哈希不一致")
+
+    for key in ("errors", "warnings"):
+        items = obj.get(key)
+        if not isinstance(items, list):
+            _err(out, f"lint_run.{key}", "BAD_TYPE", f"{key} 必须是数组")
+
+    env = obj.get("environment")
+    if not isinstance(env, dict):
+        _err(out, "lint_run.environment", "BAD_TYPE", "environment 必须是对象")
+    else:
+        for key in ("python", "platform", "cwd"):
+            _req(out, env, "lint_run.environment", key, str)
+    return out
+
+
 VALIDATORS = {
     "firmware-manifest": validate_firmware_manifest,
     "audit-task": validate_audit_task,
@@ -2429,6 +2684,8 @@ VALIDATORS = {
     "scheduler-rules": validate_scheduler_rules,
     "scheduler-result": validate_scheduler_result,
     "tool-index": validate_tool_index,
+    "delivery-record": validate_delivery_record,
+    "report-lint-run": validate_report_lint_run,
 }
 
 

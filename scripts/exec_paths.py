@@ -74,6 +74,52 @@ KNOWN = {
         "input_trust": "test-only",
         "note": "证据验证器的负向测试；只调用本仓 CLI，不用于生产审计",
     },
+    "delivery_gate_selftest.py": {
+        "classification": "test-harness",
+        "input_trust": "test-only",
+        "note": "交付门禁的临时夹具测试；只调用本仓 CLI，不执行固件",
+    },
+    "delivery_gate.py": {
+        "classification": "trusted-metadata",
+        "input_trust": "trusted-local",
+        "note": "只调用本仓 report_lint.py 与 evidence_verify.py；不执行固件、不联网",
+    },
+    "phase5_gate.py": {
+        "classification": "trusted-metadata",
+        "input_trust": "trusted-local",
+        "note": "Phase 5 正式入口：只编排本仓 report_lint.py / coverage_gate.py / "
+                "delivery_gate.py，不执行固件、不联网",
+    },
+    "phase5_gate_selftest.py": {
+        "classification": "test-harness",
+        "input_trust": "test-only",
+        "note": "Phase 5 编排的临时夹具测试；只调用本仓 CLI 与临时假 Coverage 脚本",
+    },
+    "bench_ingest_selftest.py": {
+        "classification": "test-harness",
+        "input_trust": "test-only",
+        "note": "采集与准入门禁的临时夹具测试；只调用本仓 CLI 与 Windows mklink",
+    },
+    "bench_real_manifest_selftest.py": {
+        "classification": "test-harness",
+        "input_trust": "test-only",
+        "note": "真实基准 manifest 组装器的临时夹具测试；只调用本仓 CLI",
+    },
+    "bench_real_pipeline_selftest.py": {
+        "classification": "test-harness",
+        "input_trust": "test-only",
+        "note": "ingest→复核→准入→manifest 的端到端临时夹具测试；只调用本仓 CLI",
+    },
+    "bench_review_selftest.py": {
+        "classification": "test-harness",
+        "input_trust": "test-only",
+        "note": "标签复核与 split 审计的临时夹具测试；只调用本仓 CLI",
+    },
+    "bench_source_selftest.py": {
+        "classification": "test-harness",
+        "input_trust": "test-only",
+        "note": "来源适配器的临时夹具测试；只调用本仓 CLI 与 Windows mklink",
+    },
     "exec_paths.py": {
         "classification": "inventory",
         "input_trust": "none",

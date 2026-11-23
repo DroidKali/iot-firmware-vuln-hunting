@@ -22,7 +22,8 @@
 ----
   - 不修改、不调用 coverage_gate.py，也不重复它的 9 字段 / CVE 纪律检查；
     Coverage Gate 查覆盖与漏洞字段，本工具查汇报结构与表达，分别记录。
-  - 本工具尚未接入 Phase 5 交付流程，详见 references/report-lint.md。
+  - Phase 5 最终交付由 scripts/delivery_gate.py 强制以 --strict 调用本工具；
+    本工具自身不判定交付，详见 references/report-lint.md。
 
 用法
 ----
@@ -43,6 +44,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -50,6 +52,7 @@ import sys
 
 SCHEMA_VERSION = "report-lint/1.0"
 TOOL_NAME = "report-lint"
+TOOL_VERSION = "1.0.0"
 
 EXIT_OK = 0
 EXIT_FAIL = 1
@@ -936,8 +939,10 @@ def _check_language(lint):
 
 
 class _Lint:
-    def __init__(self, report_path, text, profile="formal", strict=False):
+    def __init__(self, report_path, text, profile="formal", strict=False,
+                 report_sha256=None):
         self.report_path = report_path
+        self.report_sha256 = report_sha256
         self.profile = profile
         self.strict = strict
         self.text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
@@ -1005,7 +1010,10 @@ class _Lint:
         }
         return {
             "schema_version": SCHEMA_VERSION,
+            "tool": TOOL_NAME,
+            "tool_version": TOOL_VERSION,
             "report": self.report_path,
+            "report_sha256": self.report_sha256,
             "passed": bool(passed),
             "summary": summary,
             "issues": deduped,
@@ -1081,8 +1089,9 @@ def _section_contents(lint, sections, block_end):
     return contents
 
 
-def lint_report(report_path, text, profile="formal", strict=False):
-    lint = _Lint(report_path, text, profile, strict)
+def lint_report(report_path, text, profile="formal", strict=False,
+                report_sha256=None):
+    lint = _Lint(report_path, text, profile, strict, report_sha256)
     if not lint.text.strip():
         lint.add(
             "REPORT_EMPTY", SEVERITY_ERROR,
@@ -1169,7 +1178,10 @@ def lint_report(report_path, text, profile="formal", strict=False):
 def _input_error_result(report_path, code, message, profile, strict):
     return {
         "schema_version": SCHEMA_VERSION,
+        "tool": TOOL_NAME,
+        "tool_version": TOOL_VERSION,
         "report": report_path,
+        "report_sha256": None,
         "passed": False,
         "summary": {
             "errors": 1,
@@ -1193,14 +1205,17 @@ def _input_error_result(report_path, code, message, profile, strict):
 
 def _read_report(report_path):
     if not os.path.isfile(report_path):
-        return None, ("REPORT_NOT_FOUND", "报告文件不存在: " + report_path)
+        return None, None, ("REPORT_NOT_FOUND", "报告文件不存在: " + report_path)
     try:
-        with open(report_path, "r", encoding="utf-8") as fh:
-            return fh.read(), None
-    except UnicodeDecodeError as exc:
-        return None, ("REPORT_READ_ERROR", "报告不是有效的 UTF-8 文本: " + str(exc))
+        with open(report_path, "rb") as fh:
+            raw = fh.read()
     except OSError as exc:
-        return None, ("REPORT_READ_ERROR", "读取报告失败: " + str(exc))
+        return None, None, ("REPORT_READ_ERROR", "读取报告失败: " + str(exc))
+    digest = hashlib.sha256(raw).hexdigest()
+    try:
+        return raw.decode("utf-8"), digest, None
+    except UnicodeDecodeError as exc:
+        return None, digest, ("REPORT_READ_ERROR", "报告不是有效的 UTF-8 文本: " + str(exc))
 
 
 def render_text(result):
@@ -1239,7 +1254,7 @@ def build_parser():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "边界：只查汇报结构与表述，不替代 scripts/coverage_gate.py；"
-            "尚未接入 Phase 5 交付流程（详见 references/report-lint.md）。\n"
+            "Phase 5 最终交付由 scripts/delivery_gate.py 强制以 --strict 调用。\n"
             "退出码：0 通过 / 1 未通过 / 2 输入错误。"
         ),
     )
@@ -1266,17 +1281,19 @@ def build_parser():
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
-    text, error = _read_report(args.report)
+    text, report_sha256, error = _read_report(args.report)
     if error:
         code, message = error
         if args.format == "json":
             result = _input_error_result(
                 args.report, code, message, args.status_profile, args.strict)
+            result["report_sha256"] = report_sha256
             print(json.dumps(result, ensure_ascii=False, indent=2))
         else:
             print("[error] " + message, file=sys.stderr)
         return EXIT_INPUT
-    result = lint_report(args.report, text, args.status_profile, args.strict)
+    result = lint_report(args.report, text, args.status_profile, args.strict,
+                         report_sha256=report_sha256)
     if args.format == "json":
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:

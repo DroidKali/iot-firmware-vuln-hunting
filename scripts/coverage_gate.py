@@ -28,6 +28,7 @@ coverage_gate.py — 覆盖率门禁（Phase 5）
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -2662,6 +2663,9 @@ def main() -> int:
             "profile": PROFILE,
             "gate_version": GATE_VERSION,
             "strict": STRICT,
+            "generated_at": datetime.datetime.now(datetime.timezone.utc)
+                            .replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+            "report_sha256": _sha256_file(args.report) if args.report else None,
             "thresholds": {"t1": args.t1_threshold, "t2": args.t2_threshold,
                            "entrypoint_audit_min": args.entrypoint_audit_min,
                            "text_kb_threshold": args.text_kb_threshold},
