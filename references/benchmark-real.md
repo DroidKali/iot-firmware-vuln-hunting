@@ -17,7 +17,7 @@
 | 阶段 | 工具 | 输入 → 输出 | 当前状态 |
 | --- | --- | --- | --- |
 | 来源扫描 | `scripts/adapter_iotvulbench.py`、`scripts/adapter_iot_vulhub.py`、`scripts/adapter_iotpwnbench.py`、`scripts/bench_source_common.py` | 本地来源仓库 → `bench-source-candidates/1.0`；IoTPwnBench 强制 `dataset.kind=synthetic` | Verified（18 项独立测试，离线；真实来源仓库未纳入） |
-| 采集登记 | `scripts/bench_firmware_ingest.py` | 候选 + 本地材料 + 元数据 → staging 样本目录；合成候选写 `real-*` 分区直接拒绝 | Verified（153 项独立测试；不下载、不解包、不执行） |
+| 采集登记 | `scripts/bench_firmware_ingest.py` | 候选 + 本地材料 + 元数据 → staging 样本目录；合成候选写 `real-*` 分区直接拒绝 | Verified（153 项独立测试；POSIX 跳过 junction 用例时 151 项；不下载、不解包、不执行） |
 | 标签复核 | `scripts/bench_label_review.py` | `candidate` → `needs_review` → `reviewed`/`rejected` | Verified（49 项独立测试，含 reviewer 独立性） |
 | 准入 A–F | `scripts/bench_admission.py` | staging 样本 → `bench-admission/1.0` | Verified（六门与阻断码有独立测试；真实样本未跑） |
 | 清单组装 | `scripts/bench_real_manifest.py` | `samples/<id>/` → `bench-manifest/1.0` | Verified（8 项独立测试 + 24 条端到端断言；真实样本为零） |

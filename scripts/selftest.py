@@ -4701,13 +4701,23 @@ sys.exit(0)
     print("\n[32/37] bench_firmware_ingest.py / bench_admission.py — 采集、哈希与 A–F 门禁")
     ingest_test = os.path.join(HERE, "bench_ingest_selftest.py")
     rr_m32 = run([ingest_test])
+    m32 = re.search(r"通过:\s*(\d+)\s+失败:\s*(\d+)\s+总断言:\s*(\d+)\s+跳过:\s*(\d+)",
+                    rr_m32.stdout)
+    m32_pass = int(m32.group(1)) if m32 else -1
+    m32_fail = int(m32.group(2)) if m32 else -1
+    m32_total = int(m32.group(3)) if m32 else -1
+    m32_skip = int(m32.group(4)) if m32 else -1
+    m32_ok = bool(m32) and m32_fail == 0 and m32_total == m32_pass + m32_fail and (
+        (m32_skip == 0 and m32_pass == 153)
+        or (m32_skip == 1 and m32_pass == 151
+            and "SKIP junction 逃逸拒绝" in rr_m32.stdout))
     check("bench_ingest：ingest/admission 独立测试全通过",
-          rr_m32.returncode == 0 and "通过: 153   失败: 0" in rr_m32.stdout,
-          f"rc={rr_m32.returncode} tail={rr_m32.stdout.strip()[-120:]}")
+          rr_m32.returncode == 0 and m32_ok,
+          f"rc={rr_m32.returncode} pass={m32_pass} fail={m32_fail} skip={m32_skip} "
+          f"tail={rr_m32.stdout.strip()[-120:]}")
     check("bench_ingest：测试只读本地夹具、无 Traceback",
-          "Traceback" not in (rr_m32.stdout + rr_m32.stderr)
-          and "总断言: 153" in rr_m32.stdout,
-          f"stdout={len(rr_m32.stdout)} bytes")
+          "Traceback" not in (rr_m32.stdout + rr_m32.stderr) and m32_ok,
+          f"stdout={len(rr_m32.stdout)} bytes skip={m32_skip}")
 
     print("\n[33/37] bench_label_review.py / bench_split_guard.py — 复核独立性与 Holdout 隔离")
     review_test = os.path.join(HERE, "bench_review_selftest.py")

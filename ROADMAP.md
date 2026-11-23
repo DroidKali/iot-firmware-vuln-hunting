@@ -518,7 +518,7 @@ EALB 等启发式估算应使用真实样本校准并报告适用范围。
 Precision / Recall / F1 / FPR、成本与失败样本；真实基准与合成基准分开报告。
 
 **工具链验收（已完成）**：M11 与 Phase 5 自动 Lint 落地后主 selftest 37 组 / 455 条断言全通过；独立测试
-`bench_ingest_selftest.py` 153/153、`bench_review_selftest.py` 49/49、
+`bench_ingest_selftest.py` 153/153（POSIX 151/151 + 跳过 junction 1 项）、`bench_review_selftest.py` 49/49、
 `bench_real_manifest_selftest.py` 8 个用例 26/26、`bench_source_selftest.py` 18/18；
 `bench_real_pipeline_selftest.py` 24/24 跑通 ingest → review → admission → manifest →
 split → `--require-real-ready`。这些只证明流水线与门禁行为，**不证明真实固件检出能力**。

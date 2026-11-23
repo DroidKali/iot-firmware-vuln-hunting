@@ -4,7 +4,7 @@
   <img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg">  
   <img alt="python" src="https://img.shields.io/badge/python-3.10%2B%20stdlib%20only-3776AB.svg?logo=python\&logoColor=white">
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg">  
-  <img alt="files" src="https://img.shields.io/badge/package-149%20files%20%C2%B7%2064144%20lines-informational.svg">
+  <img alt="files" src="https://img.shields.io/badge/package-149%20files%20%C2%B7%2064154%20lines-informational.svg">
   <img alt="selftest" src="https://img.shields.io/badge/selftest-455%20assertions%20passing-brightgreen.svg">
   <img alt="agent" src="https://img.shields.io/badge/type-Agent%20Skill-7B42BC.svg">  
 </p>
@@ -227,7 +227,7 @@ uv run scripts/selftest.py
 
 `[31/37]` 覆盖真实基准组装器：三个临时样本（vuln / safe / hard-negative）从准入目录组装成 `bench-manifest/1.0` 并通过 `--require-real-ready`；`staging` 样本被跳过；没有已准入样本时退出 3 报 `NO_ADMITTED_SAMPLES`；同长度篡改文件以退出 1 报 `FILE_HASH_MISMATCH`；输出已存在时退出 3、`--force` 才覆盖；输出目录位于 `samples/` 内部时退出 2；样本不齐时默认退出 3、`--allow-incomplete` 仍标 `NOT_READY`。该组只用临时夹具，不证明任何真实固件。
 
-`[32/37]` 覆盖采集与准入：`bench_firmware_ingest.py` 复制本地材料、写 SHA256、把 label 的源路径映射到 `extracted/rootfs/...` 并同步 `labels/labels.json`；`bench_admission.py` 的 A–F 六门拒绝 `unpack.result != success`、缺依据的 reviewed 标签、reviewer 与 labeler 相同、指向不存在文件的 `evidence_ref`。153 条断言全通过。
+`[32/37]` 覆盖采集与准入：`bench_firmware_ingest.py` 复制本地材料、写 SHA256、把 label 的源路径映射到 `extracted/rootfs/...` 并同步 `labels/labels.json`；`bench_admission.py` 的 A–F 六门拒绝 `unpack.result != success`、缺依据的 reviewed 标签、reviewer 与 labeler 相同、指向不存在文件的 `evidence_ref`。153 项断言；POSIX 无法创建 NTFS junction 时跳过 1 项并显示 `SKIP`，其余 151 项必须通过。
 
 `[33/37]` 覆盖标签复核与 Holdout 隔离：`propose` 把新标签置为 `needs_review`，独立 reviewer 才能 `approve` 成 `reviewed`；reviewer 与 labeler 相同退出 1；`reviewed_at` 只接受 ISO 日期；`validate` 报 `LABEL_ID_DUP` / `LABEL_REVIEW_STATE` / `LABEL_EVIDENCE_MISSING` 等码；`split_guard audit` 输出 `split-audit/1.0`，合成 Holdout 未复核只是 warning，真实样本跨分区泄漏则 fail。49 条断言全通过。
 
@@ -803,12 +803,12 @@ python -X utf8 scripts/bench_eval.py evaluate --manifest assets/bench/real/manif
 | `scripts/phase5_gate.py` | 467 | M11：Phase 5 唯一正式入口——冻结报告 SHA256、strict 自动 Lint 并写 `report-lint-run/1.0`，lint 通过才跑 Coverage，最后跑 Delivery；lint 失败跳过 Coverage 但仍生成 BLOCKED 记录 |
 | `scripts/phase5_gate_selftest.py` | 362 | M11：41 条独立断言 / 11 个场景，覆盖自动 Lint、lint 失败/缺失/JSON 损坏、Coverage 失败/哈希漂移、报告被改、Evidence 必需与重复运行 |
 | `scripts/evidence_verify_selftest.py` | 589 | R-02：179 条独立断言，覆盖验证器三层、24 种 kind 材料、哈希/路径边界、状态机集成与 CLI 退出码 |
-| `scripts/bench_ingest_selftest.py` | 948 | 采集与准入测试：153 条断言（含合成候选写真实分区的拒绝用例） |
+| `scripts/bench_ingest_selftest.py` | 948 | 采集与准入测试：153 项（POSIX 跳过 junction 用例时 151 项；含合成候选写真实分区的拒绝用例） |
 | `scripts/bench_real_manifest_selftest.py` | 304 | 组装器测试：8 个用例 / 26 条断言 |
 | `scripts/bench_real_pipeline_selftest.py` | 204 | 端到端夹具测试：ingest → review → admission → manifest → split → eval，24 条断言 |
 | `scripts/bench_review_selftest.py` | 810 | 标签复核与 Holdout 审计测试：49 条断言 |
 | `scripts/bench_source_selftest.py` | 1144 | 来源适配器测试：18 项，含 IoTPwnBench synthetic 标记、容器布局、路径逃逸、YAML 限制与无网络断言 |
-| `scripts/selftest.py` | 4783 | 安装自检：合成固件与 rootfs，端到端验证其余四十二个脚本的判据 + **文档与 CLI 一致性** + 基准回归 + 黑板事件/快照/状态机 + 资源准入 + EMBA 适配 + 整机仿真计划/结果分类 + Qiling 定向仿真 + M7 调度闭环 + 工具注册表 + 报告检查 + 产物验证 + M11 交付门禁（37 组 / 455 条断言，结尾自报总数） |
+| `scripts/selftest.py` | 4793 | 安装自检：合成固件与 rootfs，端到端验证其余四十二个脚本的判据 + **文档与 CLI 一致性** + 基准回归 + 黑板事件/快照/状态机 + 资源准入 + EMBA 适配 + 整机仿真计划/结果分类 + Qiling 定向仿真 + M7 调度闭环 + 工具注册表 + 报告检查 + 产物验证 + M11 交付门禁（37 组 / 455 条断言，结尾自报总数） |
 
 ### 覆盖率门禁判据
 
