@@ -4,7 +4,7 @@
   <img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg">  
   <img alt="python" src="https://img.shields.io/badge/python-3.10%2B%20stdlib%20only-3776AB.svg?logo=python\&logoColor=white">
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg">  
-  <img alt="files" src="https://img.shields.io/badge/package-149%20files%20%C2%B7%2064154%20lines-informational.svg">
+  <img alt="files" src="https://img.shields.io/badge/package-149%20files%20%C2%B7%2064155%20lines-informational.svg">
   <img alt="selftest" src="https://img.shields.io/badge/selftest-455%20assertions%20passing-brightgreen.svg">
   <img alt="agent" src="https://img.shields.io/badge/type-Agent%20Skill-7B42BC.svg">  
 </p>
@@ -322,6 +322,7 @@ uv run scripts/coverage_gate.py \
     --require-structural \
     --report      fw-audit/$TARGET/report.md \
     --out         fw-audit/$TARGET/40-coverage.md
+```
 
 phase5_gate.py 是 Phase 5 的正式执行路径：报告生成后先以 `--strict` 调用 `report_lint.py`，冻结报告 SHA256 并写 `40-report-lint.json`；入口哈希会传给 Delivery，报告在流程中被替换即 `REPORT_CHANGED_DURING_PHASE5`；lint 通过才继续 Coverage Gate，最后跑 Delivery Gate 生成 `41-delivery.json`。lint 失败时**跳过 Coverage**，但仍生成 BLOCKED 的交付记录保留现场。退出码 `0` 仅当 Lint、Coverage、Delivery 全部通过；`1` = 阻断；`2` = 用法错误或输入不可读。
 
