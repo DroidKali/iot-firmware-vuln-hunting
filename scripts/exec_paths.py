@@ -90,6 +90,11 @@ KNOWN = {
         "note": "Phase 5 正式入口：只编排本仓 report_lint.py / coverage_gate.py / "
                 "delivery_gate.py，不执行固件、不联网",
     },
+    "check_docs.py": {
+        "classification": "trusted-metadata",
+        "input_trust": "trusted-local",
+        "note": "只读检查 README/SKILL/references 的链接、路由引用与代码围栏；不执行固件、不联网",
+    },
     "phase5_gate_selftest.py": {
         "classification": "test-harness",
         "input_trust": "test-only",

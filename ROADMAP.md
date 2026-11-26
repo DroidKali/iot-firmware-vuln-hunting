@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态基线：2026-11-23（M1–M4 已落地；M5 真实基准工具链已落地、真实样本数据未建立；M6 证据强绑定、M7 动态调度、M8 可靠性整改、M9 复查整改、M10 审计整改、M11 Phase 5 自动 Lint 与交付门禁已落地；Qiling 适配器、契约、黑板导入、1.4.6 静态受控目标与 1.4.11 动态 busybox 真实执行已落地；仿真能力只证到 L2，L3 仅到 shell）。当前仓库已交付 Phase 0–5 确定性流水线、覆盖率/Strict 门禁、
+> 状态基线：2026-11-26（M1–M4 已落地；M5 真实基准工具链已落地、真实样本数据未建立；M6 证据强绑定、M7 动态调度、M8 可靠性整改、M9 复查整改、M10 审计整改、M11 Phase 5 自动 Lint 与交付门禁、M12 文档模块化与渐进加载已落地；Qiling 适配器、契约、黑板导入、1.4.6 静态受控目标与 1.4.11 动态 busybox 真实执行已落地；仿真能力只证到 L2，L3 仅到 shell）。当前仓库已交付 Phase 0–5 确定性流水线、覆盖率/Strict 门禁、
 > 结构化契约、fail-closed 沙箱入口与合成基准；本文件描述在此之上的 **V2 渐进式架构**。
 >
 > 这是实施计划，不代表下列能力已经全部实现或通过测试。每个里程碑落地前都必须
@@ -202,7 +202,7 @@ G1–G7 必须是代码校验器，而不是 Prompt、README 或报告模板。�
 记录命令、版本、退出码与结果。重点确认 Strict、Coverage、沙箱和结构化证据的真实调用路径。
 
 **现状**：2026-10 已完成一轮门禁、契约、沙箱入口与合成基准整改；M3/M4/M7 落地后
-selftest 覆盖 37 组 / 455 条断言，`exec_paths.py` 已给出 43 个脚本 / 27 条子进程调用的
+selftest 覆盖 38 组 / 455 条断言，`exec_paths.py` 已给出 44 个脚本 / 27 条子进程调用的
 分类清单（`host-static-analyzer` 2 条，结构分析器另有 sandbox-client 路径）。2026-11-06 增加 Phase 0 前置的 `scripts/tool_index.py`：工具与能力清单外置在
 `assets/tool-registry.json`（`tool-registry/1.0`，41 个工具 / 54 项能力），探测这些实现的版本与
 可用性，输出 `00-tool-index.json`；缺失工具给出官方文档、固定安装配方与 fallback，不让 Agent
@@ -497,6 +497,21 @@ M7 落地时 26 组 / 331 条断言；加入工具索引第 27 组后 27 组 / 3
 **验收**：`PYTHONIOENCODING=utf-8 python scripts/selftest.py` → EXIT=0，**37 组 / 455 条断言**；`phase5_gate_selftest.py` 独立 41/41、`delivery_gate_selftest.py` 独立 70/70 通过；`contracts.py --kind report-lint-run` 校验通过。
 
 **边界**：不替代 Coverage Gate，只编排并消费其 `gate-config`；Evidence 默认可选，只有 `--require-evidence` 才强制；尚未对真实审计报告运行（测试全用临时夹具）；未把当前工作区接入并重跑 CI；报告哈希只证明交付的是同一文件，不证明报告内容真实；Delivery 会再次 lint，这是为了保证最终记录独立绑定当前报告，不是重复判定。
+
+### M12：文档模块化与渐进加载（2026-11-26 已落地）
+
+**为什么需要**：README 与 SKILL 各自复制了阶段命令、门禁判据、脚本表和黑板书细节，分别膨胀到 1045 行与 1258 行。Agent 每次都要整篇读取，改一处还要同步多处；细节越多，越容易把未实现能力写成已实现。
+
+**已落地**
+- **入口分层**：README 收敛为人类入口（定位、安装、快速开始、能力导航、仓库布局），SKILL 收敛为 Agent 执行入口（强制规则、Phase 骨架、四道门禁、黑板/调度不变量、证据原则、任务路由、停止条件）。两者不再复制深水区判据。
+- **按任务加载**：新增 12 篇 Reference：architecture、phase-workflow、coverage-gate、blackboard、scheduler、firmware-ingestion、static-analysis、dynamic-analysis、evidence-contracts、benchmark、development-guide、troubleshooting。SKILL 的路由表把任务映射到具体文件，并明确禁止默认读取全部 Reference。
+- **权威关系**：契约与脚本实现是字段与判据的权威；Reference 只解释和导航，不另造一套 schema；README 不承担 Agent 执行规则。
+- **自动检查**：新增 scripts/check_docs.py（doc-check/1.0），检查必需 Reference、本地链接、references 引用、代码围栏与 SKILL 关键不变量；主 selftest 新增第 38 组，既跑仓库自检，也用坏链接夹具验证必须失败。
+- **计数同步**：程序脚本数、selftest 组数/断言数、Reference 篇数和仓库行数均由实测值回填，文档不再沿用旧数字。
+
+**验收**：`PYTHONIOENCODING=utf-8 python scripts/selftest.py` → EXIT=0，**38 组 / 455 条断言**；`python scripts/check_docs.py` → PASS，29 个文档、0 个问题。
+
+**边界**：只改文档、文档检查与 selftest，不改审计代码与门禁语义；链接检查不联网，外部 URL 是否可达不在检查范围；第 14 组只抽检文档中的命令与 --flag，不能证明每条示例都可直接执行；行数不是验收指标，安全约束不得为了缩短文档而删除。
 
 ### M5：真实固件基准
 

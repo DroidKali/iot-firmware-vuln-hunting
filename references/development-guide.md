@@ -1,0 +1,97 @@
+# 维护与开发
+
+本文件面向修改本仓库的人。审计执行者只需读 SKILL.md 与对应任务 Reference。
+
+## 1. 仓库布局
+
+| 路径 | 内容 |
+|---|---|
+| SKILL.md | Agent 入口与全局规则 |
+| README.md | 人类入口 |
+| ROADMAP.md | 里程碑与能力边界 |
+| references/ | 按任务加载的专业文档 |
+| scripts/ | 全部可执行工具（Python 标准库为主） |
+| assets/ | 规则库、模板、基准清单、真实运行记录 |
+| .github/workflows/ | CI |
+
+## 2. 脚本分类
+
+| 类别 | 代表 | 说明 |
+|---|---|---|
+| 采集/解包 | fw_triage.py、tool_index.py | Phase 0–2 |
+| 静态扫描 | sink_scan.py、taint_graph.py、entrypoints_init.py | Phase 3 |
+| 黑板/调度 | board_events.py、board_store.py、board_transitions.py、board_scheduler.py | 状态与调度 |
+| 沙箱/仿真 | sandbox_run.py、resource_manager.py、emu_plan.py、emu_run.py、adapter_qiling.py、adapter_emba.py | Phase 4 |
+| 证据 | evidence_verify.py | confirmed 前验证 |
+| 门禁 | coverage_gate.py、report_lint.py、delivery_gate.py、phase5_gate.py | Phase 5 |
+| 基准 | bench_eval.py 与 bench_* 工具链 | 评测 |
+| 自检 | selftest.py、exec_paths.py | 开发验证 |
+
+## 3. 契约
+
+contracts.py 是 schema 权威，当前 26 种。新增字段或对象时：
+
+1. 先改 contracts.py 的 VALIDATORS 与 validate_*；
+2. 更新 data-contracts.md；
+3. 在 selftest 加正例与负例；
+4. 检查所有消费方（board_*、coverage_gate、evidence_verify、bench_eval）。
+
+文档与代码冲突时以代码为准，并修文档。
+
+## 4. 测试
+
+```bash
+python scripts/selftest.py
+
+python scripts/exec_paths.py --root scripts --json /tmp/exec-paths.json
+```
+
+selftest 当前 38 组、455 条断言。每组独立目录，失败会保留现场。新增脚本若调用子进程，必须在 exec_paths.py 的 KNOWN 登记分类，否则 unclassified 会失败。
+
+独立测试：evidence_verify_selftest.py（179）、bench_ingest_selftest.py（153）、bench_review_selftest.py（49）、bench_real_pipeline_selftest.py（24）、bench_source_selftest.py（18）、delivery_gate_selftest.py（70）、phase5_gate_selftest.py（41）。它们由主 selftest 调用。
+
+## 5. 文档检查
+
+`python scripts/check_docs.py` 检查 README/SKILL 与 references 的本地链接、references 引用、12 篇必需 Reference、代码围栏和 SKILL 关键不变量；输出 doc-check/1.0，退出 0/1/2。主 selftest 第 38 组同时验证通过路径与坏链接负例。
+
+selftest 第 14 组解析文档中带 bash 标记的命令块，核对脚本与 --flag 是否存在。写文档时：
+
+- 只写真实 CLI；
+- 续行用反斜杠；
+- 不把子命令参数写到父命令；
+- 改了 flag 同步改文档。
+
+## 6. CI
+
+.github/workflows/selftest.yml 在 push/PR 跑 Linux（3.10、3.12）、Windows（3.12）、macOS（3.12）、Docker 沙箱与无运行时 fail-closed 检查。CI 只证明这些环境能跑，不证明审计结论正确。
+
+## 7. 加规则
+
+1. 规则写进 assets/sink-rules.json 或 50-rules/；
+2. 注明来源 finding 与命中条件；
+3. 跑 sink_scan 看误报/漏报；
+4. 在 selftest 加样例；
+5. 不把规则写成自然语言断言。
+
+## 8. 发布前检查
+
+- selftest 全绿；
+- 文档链接有效；
+- 脚本行数与 README 表一致；
+- 没有临时日志、build/、__pycache__；
+- git diff 不含无意改动；
+- CHANGELOG/ROADMAP 的能力状态与实际一致。
+
+## 9. 禁止事项
+
+- 不把整改台账、临时报告放进仓库；
+- 不伪造真实样本、指标或 CI 结果；
+- 不为了让测试过而放宽安全判据；
+- 不在文档里发明不存在的字段或命令；
+- 不绕过 sandbox 执行不可信固件。
+
+## 相关文档
+
+- 架构：architecture.md。
+- 契约：data-contracts.md。
+- 排错：troubleshooting.md。
