@@ -2,7 +2,7 @@
 
 本文件定义跨阶段传递的结构化数据，以及**校验入口、版本规则、兼容模式边界**。目标是消除「同一事实在 plan、报告、gate-config 里三种写法」的漂移：任何下游脚本要消费上游产物时，先看 schema 版本，再按本文件取字段。
 
-配套校验器：`scripts/contracts.py`（纯标准库）。`--list` 当前列出 26 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
+配套校验器：[`scripts/contracts.py`](../scripts/contracts.py)（纯标准库）。`--list` 当前列出 26 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
 
 ```bash
 # 列出支持的所有 schema
@@ -21,7 +21,7 @@ uv run scripts/contracts.py --kind audit-stages --file 30-stages.json --json 30-
 | 规则 | 说明 |
 |---|---|
 | schema 必填 | 每个文档顶层必须有 `schema`，形如 `<kind>/<major>.<minor>`。缺失即视为**未版本化输入** |
-| 未知版本拒绝 | 只接受 `contracts.py` 中 `SUPPORTED` 列出的版本；不在表内一律失败，不做「猜字段」降级 |
+| 未知版本拒绝 | 只接受 [`contracts.py`](../scripts/contracts.py) 中 `SUPPORTED` 列出的版本；不在表内一律失败，不做「猜字段」降级 |
 | 未知字段容忍 | 额外字段允许存在（前向兼容），但**必需字段缺失、类型错误、枚举越界**一律失败 |
 | 哈希格式 | 所有 `sha256` 为 64 位小写十六进制，不带 `0x`、不带空格 |
 | 路径 | 文档内的相对路径相对**该文档所在目录**解析，不相对 CWD |
@@ -50,7 +50,7 @@ uv run scripts/contracts.py --kind audit-stages --file 30-stages.json --json 30-
 
 ## 3. AuditTask（`audit-task/1.0`）
 
-一次审计的范围与预算。Phase 2 依据 `fw_triage.py` 的 `02-tiering.json` 生成（脚本不代写），`contracts.py` 校验，`coverage_gate.py --audit-task` 用它核对「说审了的」和「真审了的」。
+一次审计的范围与预算。Phase 2 依据 [`fw_triage.py`](../scripts/fw_triage.py) 的 `02-tiering.json` 生成（脚本不代写），[`contracts.py`](../scripts/contracts.py) 校验，`coverage_gate.py --audit-task` 用它核对「说审了的」和「真审了的」。
 
 | 字段 | 类型 | 必需 | 说明 |
 |---|---|---|---|
@@ -87,11 +87,11 @@ uv run scripts/contracts.py --kind audit-stages --file 30-stages.json --json 30-
 
 **关键约束**：`status=confirmed` 且 `evidence` 为空 → 门禁失败；`status` 不在枚举内 → 失败；同一 `id` 重复 → 失败。非法 JSON 行**不允许静默跳过**：解析错误必须逐行上报（行号 + 原因 + 片段），且该输入判为「解析不完整」，strict 下直接失败。
 
-**`validated` / `confirmed` 的语义**（与 `references/methodology.md` §4 一致）：`validated` = Source→Sink 静态/仿真链路完整闭合、参数可控性与条件已验证，但未动态复现；`confirmed` = 已在模拟或真实设备上复现，是最终态。报告层仍只输出 `CONFIRMED` / `HYPOTHESIS` 两态。黑板上这两个状态不能由报告文案直接写入：必须经 `board_transitions.validate_transition` 做证据绑定、漏洞类型、判据与触发上下文校验（见 §16）。
+**`validated` / `confirmed` 的语义**（与 [`references/methodology.md`](methodology.md) §4 一致）：`validated` = Source→Sink 静态/仿真链路完整闭合、参数可控性与条件已验证，但未动态复现；`confirmed` = 已在模拟或真实设备上复现，是最终态。报告层仍只输出 `CONFIRMED` / `HYPOTHESIS` 两态。黑板上这两个状态不能由报告文案直接写入：必须经 `board_transitions.validate_transition` 做证据绑定、漏洞类型、判据与触发上下文校验（见 §16）。
 
 ## 5. Finding（`findings/1.0`）
 
-报告 ④ 区块的机器可读形态。每条漏洞有 9 个必填字段（与 `references/reporting.md` 一致），缺一即不合格；`candidate_id` 与 `cwe` 是可选追溯/匹配字段，不计入这 9 个必填字段。
+报告 ④ 区块的机器可读形态。每条漏洞有 9 个必填字段（与 [`references/reporting.md`](reporting.md) 一致），缺一即不合格；`candidate_id` 与 `cwe` 是可选追溯/匹配字段，不计入这 9 个必填字段。
 
 | 字段 | 类型 | 必需 | 说明 |
 |---|---|---|---|
@@ -123,7 +123,7 @@ uv run scripts/contracts.py --kind audit-stages --file 30-stages.json --json 30-
 | `tool_version` | string | — | 工具与版本 |
 | `environment` | string | — | 设备/模拟环境标识 |
 
-动态证据必须注明隔离方式（见 `scripts/sandbox_run.py` 与 `references/emulation-fuzzing.md`）：**在宿主机直接跑未审计固件二进制得到的结论不予采信**。
+动态证据必须注明隔离方式（见 [`scripts/sandbox_run.py`](../scripts/sandbox_run.py) 与 [`references/emulation-fuzzing.md`](emulation-fuzzing.md)）：**在宿主机直接跑未审计固件二进制得到的结论不予采信**。
 
 ### 6.1 归一化证据（`evidence/1.1`）
 
@@ -176,7 +176,7 @@ uv run scripts/contracts.py --kind audit-stages --file 30-stages.json --json 30-
 
 `confirmed` 成功时结果新增 `criterion_sources`（判据 → 实际使用的 Evidence ID 列表）与 `shared_evidence`（被两个以上判据引用的 Evidence ID 排序列表）。`shared_evidence` 只做披露，不是拒绝理由；是否成立仍由每个判据各自的 `supports` 条目决定。各漏洞类型的判据矩阵见 §16。
 
-**升级时的额外要求（M6）**：`contracts.py` 仍接受无 schema 的 `evidence/1.0` 历史轻量形态以兼容旧产物，但 `board_transitions.validate_transition` 只接受 `evidence/1.1`；无 schema → `EVIDENCE_SCHEMA_REQUIRED`，其他 schema → `EVIDENCE_SCHEMA_UNSUPPORTED`。因此「能导入黑板」不等于「能用于升级候选」。
+**升级时的额外要求（M6）**：[`contracts.py`](../scripts/contracts.py) 仍接受无 schema 的 `evidence/1.0` 历史轻量形态以兼容旧产物，但 `board_transitions.validate_transition` 只接受 `evidence/1.1`；无 schema → `EVIDENCE_SCHEMA_REQUIRED`，其他 schema → `EVIDENCE_SCHEMA_UNSUPPORTED`。因此「能导入黑板」不等于「能用于升级候选」。
 
 ### 6.2 产物绑定与三层验证（R-02）
 
@@ -199,7 +199,7 @@ uv run scripts/contracts.py --kind audit-stages --file 30-stages.json --json 30-
 | Semantic | 判据必需 `details`、`path` 最小长度、`sink` 白名单、`argv` 类型、`any_of` | `ARTIFACT_INVALID` |
 | Artifact-backed | 产物元数据、SHA256 重算、固件/目标哈希、该 kind 的精确定位材料 | `ARTIFACT_MISSING` / `ARTIFACT_INVALID` / `ARTIFACT_UNVERIFIABLE` |
 
-最低材料按 `kind` 固定，不能用别的字段替代：`call-path` 要 `cfg_nodes`/`cfg_edges`/`function`/`offset`；`input-origin` 要 `request_id` 或 `config_record`，加 `field`/`propagation`；`sink-execution` 要 `trace_event`/`function`/`argv`；`network-reachability` 要 `listen`/`request`/`response`/`service`；`command-execution` 要 `trace_event`/`command`/`process`；`static-match` 要 `rule_id`/`match_location`/`tool`。其余 kind 的材料表见 `scripts/evidence_verify.py` 的 `KIND_MATERIALS`。
+最低材料按 `kind` 固定，不能用别的字段替代：`call-path` 要 `cfg_nodes`/`cfg_edges`/`function`/`offset`；`input-origin` 要 `request_id` 或 `config_record`，加 `field`/`propagation`；`sink-execution` 要 `trace_event`/`function`/`argv`；`network-reachability` 要 `listen`/`request`/`response`/`service`；`command-execution` 要 `trace_event`/`command`/`process`；`static-match` 要 `rule_id`/`match_location`/`tool`。其余 kind 的材料表见 [`scripts/evidence_verify.py`](../scripts/evidence_verify.py) 的 `KIND_MATERIALS`。
 
 `board_transitions.validate_transition` 只在 `to_state=confirmed` 时调用独立验证器；`validated` 仍可用语义检查先行。验证器不可导入时 `CONFIRM_ARTIFACT_VERIFIER_UNAVAILABLE`，不得降级为「跳过产物检查」。`--artifact-root` 之外的路径、符号链接逃逸、产物被移动或篡改都按失败处理。确认后改动或移走原始产物会使事件回放失败，这是预期行为：原始产物属于审计证据，不是可再生成的缓存。
 
@@ -232,7 +232,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 ## 8. SandboxRun（`sandbox-run/1.1`，兼容 1.0）
 
-不可信固件每次执行的留痕。由 `scripts/sandbox_run.py` 产出，动态证据用它证明「命令确实在隔离环境里跑过」。1.1 增加资源准入（`admission`）；1.0 仍可校验，但缺少准入记录，不得用于证明并发/预算受控。
+不可信固件每次执行的留痕。由 [`scripts/sandbox_run.py`](../scripts/sandbox_run.py) 产出，动态证据用它证明「命令确实在隔离环境里跑过」。1.1 增加资源准入（`admission`）；1.0 仍可校验，但缺少准入记录，不得用于证明并发/预算受控。
 
 | 字段 | 类型 | 必需 | 说明 |
 |---|---|---|---|
@@ -253,7 +253,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 ### 8.1 SandboxPolicy（`sandbox-policy/1.0`）
 
-由 `scripts/resource_manager.py` 校验，**不在 `contracts.py` 的 26 种 schema 内**。策略是运维配置，不是每次运行的产物；其规范化 JSON 的 sha256 写入 `admission.policy_sha256`，用于证明「这次执行用的是哪份策略」。
+由 [`scripts/resource_manager.py`](../scripts/resource_manager.py) 校验，**不在 [`contracts.py`](../scripts/contracts.py) 的 26 种 schema 内**。策略是运维配置，不是每次运行的产物；其规范化 JSON 的 sha256 写入 `admission.policy_sha256`，用于证明「这次执行用的是哪份策略」。
 
 | 字段 | 默认 | 约束 | 说明 |
 |---|---|---|---|
@@ -285,13 +285,13 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 ### 8.3 ExecPaths（`exec-paths/1.0`）
 
-`scripts/exec_paths.py` 用 AST 扫描 `scripts/*.py` 的子进程调用，防止新增执行路径绕过统一入口。字段：`schema` / `tool` / `version` / `generated_at` / `root` / `files_scanned` / `total_paths` / `counts` / `ok` / `paths` / `unclassified`。每条 path 记录 `file` / `line` / `api` / `scope` / `call` / `classification` / `input_trust` / `note`。
+[`scripts/exec_paths.py`](../scripts/exec_paths.py) 用 AST 扫描 `scripts/*.py` 的子进程调用，防止新增执行路径绕过统一入口。字段：`schema` / `tool` / `version` / `generated_at` / `root` / `files_scanned` / `total_paths` / `counts` / `ok` / `paths` / `unclassified`。每条 path 记录 `file` / `line` / `api` / `scope` / `call` / `classification` / `input_trust` / `note`。
 
-分类：`sandbox-boundary`（固件执行边界，必须经 `sandbox_run.py`）、`sandbox-client`（只调用 `sandbox_run.py` 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 22 个脚本共 12 条调用；`sink_scan.py:131` / `sink_scan.py:148` 的 ast-grep / semgrep 仍是 `host-static-analyzer`，是已知残留风险（只解析、不执行）。
+分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 22 个脚本共 12 条调用；`sink_scan.py:131` / `sink_scan.py:148` 的 ast-grep / semgrep 仍是 `host-static-analyzer`，是已知残留风险（只解析、不执行）。
 
 ## 9. BenchManifest / BenchResult（`bench-manifest/1.0` / `bench-result/1.0`）
 
-检测质量评估的输入与输出，由 `scripts/bench_eval.py` 消费与产出。
+检测质量评估的输入与输出，由 [`scripts/bench_eval.py`](../scripts/bench_eval.py) 消费与产出。
 
 **BenchManifest**：`dataset`（名称、版本、kind、license、`real_firmware`、`curation`）、`splits`（`dev` / `holdout`）、`samples[]`（`id` / `path` / `sha256` / `size` / `files[]` 每个文件的哈希 / `arch` / `kind` / `vendor` / `model` / `hardware` / `firmware_version` / `filesystem` / `source` / `acquired_at` / `authorization` / `distribution` / `unpack` / `negative_evidence` / `labels[]`）。每条 label 带 `id`、`category`、`file`、`line`、`cwe`、`symbol`、`review`（`reviewed` / `pending` 等）、`basis`、`labeler`、`reviewer`、`reviewed_at`；`pending` 标签不参与计分。
 
@@ -329,7 +329,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 `validate --json` 输出 `bench-validation/1.0`；`evaluate` 结果顶层 `real_dataset` 是 `bench-real-readiness/1.0`：`status` ∈ `READY` / `NOT_READY` / `REAL_DATASET_MISSING`，`ready`、`partitions`、`checks[]`（含 `code`/`level`/`ok`/`message`）、`blocking_codes`。`synthetic_metrics` 与 `real_metrics` 分开报告，不混算；`real_dataset.authoritative` 只在就绪且 `--split all` 时为 `true`。未就绪时真实指标只能作内部排查，报告不得宣称真实厂商检出率。
 
-真实样本全部是自报元数据；契约只保证登记完整与可复核，不等同第三方鉴证。模板见 `assets/bench/real-manifest-template.json`，流程与验收见 `references/benchmark-real.md`。
+真实样本全部是自报元数据；契约只保证登记完整与可复核，不等同第三方鉴证。模板见 [`assets/bench/real-manifest-template.json`](../assets/bench/real-manifest-template.json)，流程与验收见 [`references/benchmark-real.md`](benchmark-real.md)。
 
 ### 9.2 CWE 归一化与三阶段匹配
 
@@ -397,8 +397,8 @@ Finding 与 Label 的 `cwe` 都接受 `CWE-78`、`cwe_78`、`78` 等写法，比
 从旧产物过渡到上述契约：
 
 1. Phase 0 产出 `00-manifest.json`（`firmware-manifest/1.0`），并给镜像算 sha256。
-2. Phase 2 依据 `fw_triage.py` 的 `02-tiering.json` 生成 `20-tasks.json`（`audit-task/1.0`），报告里的覆盖率数字改为引用它。
-3. `sink_scan.py` 输出已是 `layer1-sinks/1.3`（含 `scan_integrity.verdict` 与 `engine_status.verdict`），门禁用 `--layer1` 消费。
+2. Phase 2 依据 [`fw_triage.py`](../scripts/fw_triage.py) 的 `02-tiering.json` 生成 `20-tasks.json`（`audit-task/1.0`），报告里的覆盖率数字改为引用它。
+3. [`sink_scan.py`](../scripts/sink_scan.py) 输出已是 `layer1-sinks/1.3`（含 `scan_integrity.verdict` 与 `engine_status.verdict`），门禁用 `--layer1` 消费。
 4. 候选清单在 strict 下必须改为 envelope；带 `status` 的 JSONL 只在 standard 下可用（strict 判 `unversioned-input`）。纯文本输入加 `--legacy-text-candidates` 仅作过渡，且必须在报告里标注。
 5. 阶段状态写 `30-stages.json`（`audit-stages/1.0`），必需阶段非 `success` 即阻断。
 6. 报告 ④ 区块与 `findings/1.0` 对齐；证据统一引用 `E-###`。
@@ -447,7 +447,7 @@ Finding 与 Label 的 `cwe` 都接受 `CWE-78`、`cwe_78`、`78` 等写法，比
 
 - 只追加：每条事件一行，写入后 `flush` + `fsync` 文件，并对父目录 `fsync`。重复 `dedupe_key` 返回 `duplicate=true` 且不再落盘；回放时同样跳过并计数。
 - 持久化结果必须显式报告，不得用空 `except` 吞掉：`append_event` 返回 `{file:"synced", dir:{status, platform, errno, error, fd_closed}, durable, explicit_dir_fsync}`。目录 fsync 在 Windows 上返回 `status="unsupported"`（平台限制）；POSIX 只有 `ENOSYS` / `ENOTSUP` / `EOPNOTSUPP` 降级为 `unsupported`，其它 `OSError` 抛 `DIR_FSYNC_FAILED`；关闭 fd 失败抛 `DIR_FSYNC_CLOSE_FAILED`。文件 fsync 失败抛 `FILE_FSYNC_FAILED`，目录 fsync 失败抛 `EVENT_NOT_DURABLE`，两者都不得返回成功。快照原子回写对应 `SNAPSHOT_FSYNC_FAILED` / `SNAPSHOT_REPLACE_FAILED` / `SNAPSHOT_NOT_DURABLE`。
-- **跨进程事务**（`board_store.py` 1.1）：所有写操作先抢 `audit.lock`（Windows `msvcrt.locking` / POSIX `fcntl.flock`，默认 10 秒超时，超时报 `LOCK_TIMEOUT`）。锁内重新加载事件日志，再执行去重、`seq` 分配、`apply_event`、追加事件与原子快照；`append(prepare=)` 的 `prepare(state)` 在锁内用最新状态构造载荷，因此 `set_intent_status(expected_status=...)` 是 CAS，`transition` / `backtrack` / `advance_phase` 也都在同一事务里重新取当前状态。进程崩溃时由 OS 释放锁；锁只保护同一工作区，不提供跨机器互斥。
+- **跨进程事务**（[`board_store.py`](../scripts/board_store.py) 1.1）：所有写操作先抢 `audit.lock`（Windows `msvcrt.locking` / POSIX `fcntl.flock`，默认 10 秒超时，超时报 `LOCK_TIMEOUT`）。锁内重新加载事件日志，再执行去重、`seq` 分配、`apply_event`、追加事件与原子快照；`append(prepare=)` 的 `prepare(state)` 在锁内用最新状态构造载荷，因此 `set_intent_status(expected_status=...)` 是 CAS，`transition` / `backtrack` / `advance_phase` 也都在同一事务里重新取当前状态。进程崩溃时由 OS 释放锁；锁只保护同一工作区，不提供跨机器互斥。
 - `seq` 必须从 1 连续；`event_id` 唯一；同一日志出现多个 `run_id` 即 `RUN_MISMATCH`。
 - 空行可以容忍（计入 `blank`）。**中间非法 JSON 行**必须报 `PARSE_ERROR` 并非零退出，不得静默跳过；只有最后一行「没有换行且 JSON 不完整」才记为 `truncated_tail`，读取时跳过。`append_event` 遇中间损坏抛 `LOG_CORRUPT` 且不追加；遇 torn tail 先把该尾段隔离到 `<events>.torn-<UTC>`（重名加 `-N`），截断后再追加，不把半行留在真相源里。
 - 快照的 `revision` / `event_count` / `last_event_id` 与日志不一致时，`load` 会重建并标记 `recovered=true`；快照缺失也能从日志恢复。
@@ -710,7 +710,7 @@ EMBA 日志的**离线**解析结果，由 `scripts/adapter_emba.py parse` 产�
 
 ## 18. EmulationPlan（`emulation-plan/1.0`）与执行边界
 
-`emu_plan.py` 只读探测 rootfs / 内核 / init 并输出启动计划；它**不启动 QEMU、不执行固件字节、不自动构建镜像**。`emu_run.py` 消费该计划，只有 `status=ready`、契约通过且内核/镜像哈希复核通过时才经 `sandbox_run.py` 执行。
+[`emu_plan.py`](../scripts/emu_plan.py) 只读探测 rootfs / 内核 / init 并输出启动计划；它**不启动 QEMU、不执行固件字节、不自动构建镜像**。[`emu_run.py`](../scripts/emu_run.py) 消费该计划，只有 `status=ready`、契约通过且内核/镜像哈希复核通过时才经 [`sandbox_run.py`](../scripts/sandbox_run.py) 执行。
 
 | 字段 | 类型 | 必需 | 说明 |
 |---|---|---|---|
@@ -732,8 +732,8 @@ EMBA 日志的**离线**解析结果，由 `scripts/adapter_emba.py parse` 产�
 
 ### 18.1 执行边界
 
-- **先复核再启动**：`emu_run.py` 校验计划 schema 与契约、`run_id` / `intent_id` / 固件哈希、镜像是否为 ext2 且 sha256 匹配、内核 sha256 匹配、`firmware_root` 存在；任一失败写 `BLOCKED` 结果并以 **退出 3** 结束，绝不启动沙箱。
-- **固定沙箱**：执行命令固定包含 `--mode sandbox`，没有宿主机回退；容器内 QEMU 的固件挂载只读、串口写 `/out/serial.log`，网络默认 `none`。资源策略、槽位与预算由 `sandbox_run.py` / `resource_manager.py` 决定，`emu_run.py` 不能放宽。
+- **先复核再启动**：[`emu_run.py`](../scripts/emu_run.py) 校验计划 schema 与契约、`run_id` / `intent_id` / 固件哈希、镜像是否为 ext2 且 sha256 匹配、内核 sha256 匹配、`firmware_root` 存在；任一失败写 `BLOCKED` 结果并以 **退出 3** 结束，绝不启动沙箱。
+- **固定沙箱**：执行命令固定包含 `--mode sandbox`，没有宿主机回退；容器内 QEMU 的固件挂载只读、串口写 `/out/serial.log`，网络默认 `none`。资源策略、槽位与预算由 [`sandbox_run.py`](../scripts/sandbox_run.py) / [`resource_manager.py`](../scripts/resource_manager.py) 决定，[`emu_run.py`](../scripts/emu_run.py) 不能放宽。
 - **`--check` 不执行**：只做计划复核；不需要 `--out`，不写 EmulationResult，不启动 QEMU。
 - **退出码**：`0` SUCCESS、`1` FAILED/PARTIAL、`2` 用法、`3` 计划阻断或 BLOCKED、`4` 策略拒绝、`5` 资源准入拒绝、`124` 超时。
 - **观察不升级**：`observations[].type` 只能是 `emulation`；`evidence_refs` 初始为空，不生成 finding。`SUCCESS` 只表示「启动到 console 标记」，既不是漏洞，也不能直接让候选进入 `validated` / `confirmed`。
@@ -746,13 +746,13 @@ EMBA 日志的**离线**解析结果，由 `scripts/adapter_emba.py parse` 产�
 - 输入：Hak5 WiFi Pineapple Nano 的 OpenWrt 19.07.2 rootfs（1,965 个普通文件），ext2 镜像 168 MiB，sha256 `694b7fb8...`；
 - 成功路径：`PLAN-e23e2aa53de7` → `EMU-7b2e141b296c`，`status=SUCCESS`，30 秒窗口，串口第 177 行 `/ #`，观察 `shell-prompt`；使用 OpenWrt Malta 通用内核（非厂商 ath79 内核）；
 - 失败路径：厂商 raw 内核 → `EMU-01c2df7e12c6`，`status=FAILED`，`failure.category=kernel-format`，`retryable=false`；QEMU 报 `The image is not ELF`；
-- 产物与哈希：`assets/qemu/real-run-malta/`，含计划、结果、沙箱报告、串口与 `README.md`。
+- 产物与哈希：`assets/qemu/real-run-malta/`，含计划、结果、沙箱报告、串口与 [`README.md`](../README.md)。
 
 该记录只支持「真实 rootfs 用户态启动到 shell」；不证明完整固件、厂商原机行为、网络/服务或漏洞成立。
 
 ## 19. QilingPlan / QilingEvent / QilingImport（`qiling-*/1.0`）与定向仿真边界
 
-Qiling 分支用于「目标二进制明确、依赖可构建、可用受控输入定向验证」的用户态执行。三个 schema 分别约束计划、归一化事件和交付包；适配器 `scripts/adapter_qiling.py` 只做计划与离线解析，容器内 runner `scripts/qiling_runner.py` 只由 `scripts/sandbox_run.py` 启动。**计划 ready 只表示参数齐全，不代表能跑，更不代表漏洞成立。**
+Qiling 分支用于「目标二进制明确、依赖可构建、可用受控输入定向验证」的用户态执行。三个 schema 分别约束计划、归一化事件和交付包；适配器 [`scripts/adapter_qiling.py`](../scripts/adapter_qiling.py) 只做计划与离线解析，容器内 runner [`scripts/qiling_runner.py`](../scripts/qiling_runner.py) 只由 [`scripts/sandbox_run.py`](../scripts/sandbox_run.py) 启动。**计划 ready 只表示参数齐全，不代表能跑，更不代表漏洞成立。**
 
 ### 19.1 QilingPlan（`qiling-plan/1.0`）
 
@@ -807,18 +807,18 @@ Qiling 分支用于「目标二进制明确、依赖可构建、可用受控输�
 
 ### 19.4 执行与证据边界
 
-- **唯一执行入口**：`adapter_qiling.py run` 只调用 `sandbox_run.py`；容器参数、资源策略、槽位与预算都由沙箱决定，适配器不能放宽。计划被阻断时直接写 BLOCKED，不启动沙箱。
+- **唯一执行入口**：`adapter_qiling.py run` 只调用 [`sandbox_run.py`](../scripts/sandbox_run.py)；容器参数、资源策略、槽位与预算都由沙箱决定，适配器不能放宽。计划被阻断时直接写 BLOCKED，不启动沙箱。
 - **状态不混淆**：沙箱报告 `mode` 不是 `sandbox`（例如 host）或 `host_fallback=true` → `BLOCKED` 且 `failure.category=policy-blocked`；计划自身阻断 → `BLOCKED` 且 `plan-blocked`；沙箱不可用或准入拒绝 → `BLOCKED` 且 `sandbox-unavailable`；超时 → `TIMED_OUT`；runner 崩溃或退出非 0 → `FAILED`。这些状态不能互相顶替。
 - **证据只来自命中**：目标文件生成 static 证据，运行本身生成 emulation 证据，只有 `sink-hit` 事件生成漏洞证据；`observed` 事件不生成证据，不产生 finding。`SUCCESS` 只表示 runner 正常结束，不等于漏洞成立，也不能让候选直接进入 `validated` / `confirmed`。
 - **原始日志可追溯**：`events[].source.path` 指向 runner 的原始 JSONL；`filter.version/rule_id` 固定过滤规则版本。事件被截断时导入状态必须是 `partial`。
 - **退出码**：`0` 正常、`1` 解析失败/FAILED、`2` 用法、`3` 计划阻断或 BLOCKED、`4` 策略拒绝、`5` 资源准入拒绝、`124` 超时。
 
 
-**当前验证边界（不得省略）**：2026-11-02 / 2026-11-03 已在 Ubuntu 24.04.5 + Docker 29.9.2 上真实执行 `qiling_runner.py`。Qiling 1.4.6 的静态 MIPS 受控目标 `qltest-static` 产出 1 条 sink-hit、`SUCCESS` 结果、3 条 evidence / 3 条 fact，并导入黑板（evidence 4 / facts 4 / intents 1 / emulation_results 1，`verify` 通过），记录见 `assets/qiling/real-run-static/README.md`。Qiling 1.4.11 的固件动态 MIPS/musl `busybox cat /etc/QLTEST` 成功，guest 退出码 0，4 条事件中 `open("/etc/QLTEST")` 命中 sink，产出 1 条 sink-hit、`SUCCESS`、3 条 evidence / 3 条 fact，黑板计数相同，记录见 `assets/qiling/real-run-busybox-sink/README.md`；`qiling_runner.py` 已兼容 1.4.11 把 `INTEGER` 改名为 `INT`。Qiling 1.4.6 对动态 musl `busybox` 的 `FAILED / memory-error / UC_ERR_WRITE_UNMAPPED` 只能说明该版本/该镜像的加载问题，不能概括为 Qiling 不支持 musl；旧动态失败产物已删除。动态记录只覆盖 `cat /etc/QLTEST` 一个 applet，不覆盖网络、服务、多 applet 或厂商内核，`SUCCESS` / `sink-hit` 都不是漏洞结论。对应自检仍使用合成 MIPS ELF 与假 sandbox，只证明计划、过滤、归一化、状态分类、Hook 安装边界与黑板导入，不替代真实执行。另有一个已知边界：blocked 计划若缺 `firmware_sha256`，`qiling-import` 仍要求 64 位哈希，会把该计划判为契约失败。
+**当前验证边界（不得省略）**：2026-11-02 / 2026-11-03 已在 Ubuntu 24.04.5 + Docker 29.9.2 上真实执行 [`qiling_runner.py`](../scripts/qiling_runner.py)。Qiling 1.4.6 的静态 MIPS 受控目标 `qltest-static` 产出 1 条 sink-hit、`SUCCESS` 结果、3 条 evidence / 3 条 fact，并导入黑板（evidence 4 / facts 4 / intents 1 / emulation_results 1，`verify` 通过），记录见 [`assets/qiling/real-run-static/README.md`](../assets/qiling/real-run-static/README.md)。Qiling 1.4.11 的固件动态 MIPS/musl `busybox cat /etc/QLTEST` 成功，guest 退出码 0，4 条事件中 `open("/etc/QLTEST")` 命中 sink，产出 1 条 sink-hit、`SUCCESS`、3 条 evidence / 3 条 fact，黑板计数相同，记录见 [`assets/qiling/real-run-busybox-sink/README.md`](../assets/qiling/real-run-busybox-sink/README.md)；[`qiling_runner.py`](../scripts/qiling_runner.py) 已兼容 1.4.11 把 `INTEGER` 改名为 `INT`。Qiling 1.4.6 对动态 musl `busybox` 的 `FAILED / memory-error / UC_ERR_WRITE_UNMAPPED` 只能说明该版本/该镜像的加载问题，不能概括为 Qiling 不支持 musl；旧动态失败产物已删除。动态记录只覆盖 `cat /etc/QLTEST` 一个 applet，不覆盖网络、服务、多 applet 或厂商内核，`SUCCESS` / `sink-hit` 都不是漏洞结论。对应自检仍使用合成 MIPS ELF 与假 sandbox，只证明计划、过滤、归一化、状态分类、Hook 安装边界与黑板导入，不替代真实执行。另有一个已知边界：blocked 计划若缺 `firmware_sha256`，`qiling-import` 仍要求 64 位哈希，会把该计划判为契约失败。
 
 ## 20. SchedulerRules / SchedulerResult（`scheduler-rules/1.0` / `scheduler-result/1.1`，兼容 1.0）
 
-调度层只做确定性编排：规则把已存在的 Fact 映射成 Intent，`claim` 做统一资源准入，`complete` 把执行结果写回黑板。规则不执行命令，不调用 Qiling/QEMU，也不产生漏洞结论；真正的执行仍由 `sandbox_run.py` 与适配器完成，且必须再次经过资源准入。
+调度层只做确定性编排：规则把已存在的 Fact 映射成 Intent，`claim` 做统一资源准入，`complete` 把执行结果写回黑板。规则不执行命令，不调用 Qiling/QEMU，也不产生漏洞结论；真正的执行仍由 [`sandbox_run.py`](../scripts/sandbox_run.py) 与适配器完成，且必须再次经过资源准入。
 
 ### 20.1 SchedulerRules
 
@@ -938,7 +938,7 @@ Qiling 分支用于「目标二进制明确、依赖可构建、可用受控输�
 | `complete` | 先校验 result 版本与 Intent/worker/attempt/lease_id/租约过期，再写 Evidence/Fact，最后改状态；旧 token 拒绝且零副作用 | `RESULT_INVALID` / `RESULT_VERSION_UNSUPPORTED` / `INTENT_NOT_CLAIMED` / `WORKER_MISMATCH` / `ATTEMPT_MISMATCH` / `STALE_LEASE` / `LEASE_EXPIRED` |
 | `backtrack` | 从当前阶段显式回退，证据必须存在 | `PHASE_MISMATCH` / `NOT_A_BACKTRACK` / `REASON_REQUIRED` |
 
-`claim` 只做准入检查，不长期占用并发槽位；真正的槽位、预算与超时由 `sandbox_run.py` 在启动时获取。这样不会出现「调度器领了任务但不执行，槽位被空占」的情况。`complete` 把 Evidence/Fact 插入、`result_refs` 累积和 Intent 状态迁移放在同一条 `INTENT_COMPLETED_WITH_RESULTS` 事件里，崩溃不会留下半成品；所有 token 校验都在写任何对象之前完成。
+`claim` 只做准入检查，不长期占用并发槽位；真正的槽位、预算与超时由 [`sandbox_run.py`](../scripts/sandbox_run.py) 在启动时获取。这样不会出现「调度器领了任务但不执行，槽位被空占」的情况。`complete` 把 Evidence/Fact 插入、`result_refs` 累积和 Intent 状态迁移放在同一条 `INTENT_COMPLETED_WITH_RESULTS` 事件里，崩溃不会留下半成品；所有 token 校验都在写任何对象之前完成。
 
 `stop_conditions` 由规则写入 Intent，执行器在满足时必须返回 `NOT_APPLICABLE` 或 `FAILED` 并说明原因，不能继续重试。调度器负责重试上限（`attempts <= max_retries` 时才回 `open`），不负责解释业务停止条件。
 
@@ -967,9 +967,9 @@ python scripts/board_scheduler.py backtrack --workspace runs/audit --from-phase 
 
 ## 21. ToolIndex（tool-index/1.0）
 
-Phase 0 之前由 `scripts/tool_index.py` 生成，记录本次审计实际能用的工具、版本与能力覆盖。它不是漏洞证据，也不替代 Phase 1 的格式侦察：索引只回答「这台机器上有什么、缺什么、缺了走哪条替代路径」，不回答「固件里有什么」。产物固定写入 `00-tool-index.json`，随审计交付物保存。
+Phase 0 之前由 [`scripts/tool_index.py`](../scripts/tool_index.py) 生成，记录本次审计实际能用的工具、版本与能力覆盖。它不是漏洞证据，也不替代 Phase 1 的格式侦察：索引只回答「这台机器上有什么、缺什么、缺了走哪条替代路径」，不回答「固件里有什么」。产物固定写入 `00-tool-index.json`，随审计交付物保存。
 
-工具与能力清单不在 Python 里，而在 `assets/tool-registry.json`（`tool-registry/1.0`，当前 41 个 tools / 54 个 capabilities）。新增或调整工具只改该 JSON；`tool_index.py` 只负责加载、校验、探测与渲染。注册表缺失、JSON 损坏、未知字段、重复 ID、悬空的能力/工具引用都会以退出 2 fail-closed，不会带着半份清单继续探测。`--registry <file>` 可以切换到另一份注册表，索引会把实际来源与 sha256 写进 `registry` 字段，便于复算。
+工具与能力清单不在 Python 里，而在 [`assets/tool-registry.json`](../assets/tool-registry.json)（`tool-registry/1.0`，当前 41 个 tools / 54 个 capabilities）。新增或调整工具只改该 JSON；[`tool_index.py`](../scripts/tool_index.py) 只负责加载、校验、探测与渲染。注册表缺失、JSON 损坏、未知字段、重复 ID、悬空的能力/工具引用都会以退出 2 fail-closed，不会带着半份清单继续探测。`--registry <file>` 可以切换到另一份注册表，索引会把实际来源与 sha256 写进 `registry` 字段，便于复算。
 
 ```bash
 python scripts/tool_index.py --profile all --out fw-audit/<target>/00-tool-index.json
@@ -986,11 +986,11 @@ python scripts/tool_index.py --install binwalk --yes
 | `tool_version` | string | 生成器版本，当前 `1.0` |
 | `generated_at` | string | UTC ISO 8601，探测完成时间 |
 | `host` | object | `os` / `release` / `machine` / `python` / `is_windows`；用于解释平台相关缺口 |
-| `registry` | object | `schema`（`tool-registry/1.0`）、`version`（注册表日期）、`tools`（注册表总数，当前 41）、`source`（`assets/tool-registry.json` 或 `--registry` 指定的路径）、`sha256`（注册表原始字节的哈希） |
+| `registry` | object | `schema`（`tool-registry/1.0`）、`version`（注册表日期）、`tools`（注册表总数，当前 41）、`source`（[`assets/tool-registry.json`](../assets/tool-registry.json) 或 `--registry` 指定的路径）、`sha256`（注册表原始字节的哈希） |
 | `profile` | string | 请求的 `all` / `phase0` / `extract` / `static` / `dynamic` |
 | `summary` | object | 本次**实际探测**的工具计数：`total` / `available` / `degraded` / `missing`，四者满足 `total = available + degraded + missing` |
 | `tools` | array | 探测结果，按注册表顺序；`--only` 时只含所选工具 |
-| `capabilities` | array | `atomic-capabilities.md` 的 54 项能力映射；`--profile` / `--only` 时只保留相关项 |
+| `capabilities` | array | [`atomic-capabilities.md`](atomic-capabilities.md) 的 54 项能力映射；`--profile` / `--only` 时只保留相关项 |
 | `phases` | array | 阶段就绪度；`all` 时为 P0/P1/P3/P4，按 profile 时只含对应阶段 |
 | `notes` | string | 固定说明：只做版本探测、不读固件、安装必须显式确认 |
 
@@ -1025,7 +1025,7 @@ python scripts/tool_index.py --install binwalk --yes
 
 | 字段 | 说明 |
 |---|---|
-| `id` / `name` | 能力编号与名称，编号与 `references/atomic-capabilities.md` 一致 |
+| `id` / `name` | 能力编号与名称，编号与 [`references/atomic-capabilities.md`](atomic-capabilities.md) 一致 |
 | `phases` | 能力所属阶段 |
 | `status` | 见下 |
 | `primary` | 首选实现；为空表示没有单一首选 |
@@ -1078,18 +1078,18 @@ python scripts/tool_index.py --install binwalk --yes
 
 ### 21.6 与 Phase 0 的边界
 
-- 索引在 `fw_triage.py` 之前跑；`00-tool-index.json` 与 `00-metrics.json`、`00-scope.md` 一起保存。
+- 索引在 [`fw_triage.py`](../scripts/fw_triage.py) 之前跑；`00-tool-index.json` 与 `00-metrics.json`、`00-scope.md` 一起保存。
 - `summary.missing` 或 `phases[].status=blocked` 不自动终止审计：先看 `fallback`，能降级就降级并记录；确实没有替代路径时再向用户说明需要安装什么、为什么。
 - `--require` 是给「已确定打法」的硬门槛用的，例如已决定用 moria 做多压缩后端解包；不要在还没侦察前就把所有推荐工具都设成 required。
-- 当前 `coverage_gate.py` 不消费 `tool-index`；它不能作为门禁通过或漏洞存在的证据。若后续接入门禁，应作为「覆盖说明」输入，而不是 PASS 条件。
+- 当前 [`coverage_gate.py`](../scripts/coverage_gate.py) 不消费 `tool-index`；它不能作为门禁通过或漏洞存在的证据。若后续接入门禁，应作为「覆盖说明」输入，而不是 PASS 条件。
 
 ## 22. 真实基准流水线中间产物（M5）
 
-真实基准工具链的中间文件不在 `contracts.py` 的 26 种 schema 内，因为它们只存在于采集到组装之间，不进入 Phase 0–5 的审计产物。字段仍按固定 schema 写，跨工具消费。
+真实基准工具链的中间文件不在 [`contracts.py`](../scripts/contracts.py) 的 26 种 schema 内，因为它们只存在于采集到组装之间，不进入 Phase 0–5 的审计产物。字段仍按固定 schema 写，跨工具消费。
 
 ### 22.1 来源候选（bench-source-candidates/1.0）
 
-`adapter_iotvulbench.py` / `adapter_iot_vulhub.py` / `adapter_iotpwnbench.py` 的输出：
+[`adapter_iotvulbench.py`](../scripts/adapter_iotvulbench.py) / [`adapter_iot_vulhub.py`](../scripts/adapter_iot_vulhub.py) / [`adapter_iotpwnbench.py`](../scripts/adapter_iotpwnbench.py) 的输出：
 
 | 字段 | 规则 |
 |---|---|
@@ -1099,31 +1099,31 @@ python scripts/tool_index.py --install binwalk --yes
 | `candidates[]` | `candidate_id`、`source_path`、`title`、`materials[]{kind,path,sha256,size}`、`firmware_present`、`reproduction_case_only`、`labels[]`、`notes[]`；合成来源另带 `candidate_type=synthetic`、`dataset_kind=synthetic`、`real_metrics_eligible=false` |
 | `warnings[]` / `errors[]` | 结构化告警与错误；坏 `detail.yml` 只降级，不崩溃 |
 
-`adapter_iotpwnbench.py` 额外写顶层 `dataset{kind=synthetic,name=IoTPwnBench,partition=synthetic-dev,real_metrics_eligible=false}` 与 `scan{layout,candidate_dirs,max_file_bytes}`；`bench_firmware_ingest.py` 遇到合成候选写入 `real-*` 分区直接拒绝。
+[`adapter_iotpwnbench.py`](../scripts/adapter_iotpwnbench.py) 额外写顶层 `dataset{kind=synthetic,name=IoTPwnBench,partition=synthetic-dev,real_metrics_eligible=false}` 与 `scan{layout,candidate_dirs,max_file_bytes}`；[`bench_firmware_ingest.py`](../scripts/bench_firmware_ingest.py) 遇到合成候选写入 `real-*` 分区直接拒绝。
 
 `materials[].kind` 只允许 8 类：`firmware` / `rootfs` / `binary` / `poc` / `exp` / `documentation` / `config` / `other`。`poc` / `exp` / `documentation` 不算固件；没有 `firmware` / `rootfs` / `binary` 时 `firmware_present=false`、`reproduction_case_only=true`。路径是仓库根相对 POSIX 路径，`..`、绝对路径、越界与 symlink/junction 都拒绝。
 
 ### 22.2 标签（bench-labels/1.0）
 
-`bench_label_review.py` 读写：`schema`、`labels[]`、`review_log[]`。每条标签含 `id`、`category`、`file`、`line`、`symbol`、`cwe`、`severity`、`evidence`、`review`；`review` 取 `candidate` / `needs_review` / `reviewed` / `rejected` / `unknown`。`reviewed` 必须有 `basis`、`labeler`、`reviewer`（不得等于 labeler）、`reviewed_at`（ISO 日期）、`cwe_basis`、`evidence_ref`（`artifact_root` 下真实文件）。
+[`bench_label_review.py`](../scripts/bench_label_review.py) 读写：`schema`、`labels[]`、`review_log[]`。每条标签含 `id`、`category`、`file`、`line`、`symbol`、`cwe`、`severity`、`evidence`、`review`；`review` 取 `candidate` / `needs_review` / `reviewed` / `rejected` / `unknown`。`reviewed` 必须有 `basis`、`labeler`、`reviewer`（不得等于 labeler）、`reviewed_at`（ISO 日期）、`cwe_basis`、`evidence_ref`（`artifact_root` 下真实文件）。
 
 ### 22.3 准入（bench-admission/1.0）
 
-`bench_admission.py` 输出：`schema`、`status`（`admitted` / `staging` / `blocked` / `not_evaluable`）、`gates[]`、`blocking_codes[]`、`warnings[]`、`reviewer`、`evaluated_at`。A–F 六门全部 pass 才是 `admitted`；组装器只接受 `admitted`，并拒绝非空 `blocking_codes`。`unpack.result` 必须为 `success`。
+[`bench_admission.py`](../scripts/bench_admission.py) 输出：`schema`、`status`（`admitted` / `staging` / `blocked` / `not_evaluable`）、`gates[]`、`blocking_codes[]`、`warnings[]`、`reviewer`、`evaluated_at`。A–F 六门全部 pass 才是 `admitted`；组装器只接受 `admitted`，并拒绝非空 `blocking_codes`。`unpack.result` 必须为 `success`。
 
 ### 22.4 Holdout 审计（split-audit/1.0）
 
-`bench_split_guard.py` 输出：`schema`、`status`（`pass` / `warn` / `fail`）、`samples[]`、`issues[]`。每个样本记录 `sample_id` / `partition` / `splits` / `kind` / `family` / `family_source`。同一 family 跨 `real-dev` 与 `real-holdout` 即 fail；`synthetic` 的未复核标签降级为 warning。退出码 `0` / `1` / `2`。
+[`bench_split_guard.py`](../scripts/bench_split_guard.py) 输出：`schema`、`status`（`pass` / `warn` / `fail`）、`samples[]`、`issues[]`。每个样本记录 `sample_id` / `partition` / `splits` / `kind` / `family` / `family_source`。同一 family 跨 `real-dev` 与 `real-holdout` 即 fail；`synthetic` 的未复核标签降级为 warning。退出码 `0` / `1` / `2`。
 
 ### 22.5 边界
 
-- 这些文件是采集流水线的审计记录，不是漏洞证据，也不能让 `coverage_gate.py` 通过。
+- 这些文件是采集流水线的审计记录，不是漏洞证据，也不能让 [`coverage_gate.py`](../scripts/coverage_gate.py) 通过。
 - 真实样本缺授权、来源、哈希、解包记录、复核人中的任一项，准入即 blocked；不要用 `--allow-incomplete` 绕过正式评测。
 - 当前仓库没有真实样本；`bench-real-readiness` 返回 `REAL_DATASET_MISSING` 时，真实指标一律为 null。
 
 ## 23. DeliveryRecord（delivery-record/1.0）
 
-Phase 5 的正式入口是 `scripts/phase5_gate.py`（见 §24）；最终交付判定由其中的 `scripts/delivery_gate.py` 产出 `delivery-record/1.0`。它把「哪一份报告、哪一个 Coverage 台账、哪些 Evidence」固定在同一份记录里，并与报告文件分离，避免报告自引用最终哈希。
+Phase 5 的正式入口是 [`scripts/phase5_gate.py`](../scripts/phase5_gate.py)（见 §24）；最终交付判定由其中的 [`scripts/delivery_gate.py`](../scripts/delivery_gate.py) 产出 `delivery-record/1.0`。它把「哪一份报告、哪一个 Coverage 台账、哪些 Evidence」固定在同一份记录里，并与报告文件分离，避免报告自引用最终哈希。
 
 ### 23.1 顶层字段
 
@@ -1157,7 +1157,7 @@ Phase 5 的正式入口是 `scripts/phase5_gate.py`（见 §24）；最终交付
 
 ### 23.4 边界
 
-- 本记录是交付判定，不是漏洞证据；`coverage_gate.py` 不消费它，也不因它改变 PASS 口径。
+- 本记录是交付判定，不是漏洞证据；[`coverage_gate.py`](../scripts/coverage_gate.py) 不消费它，也不因它改变 PASS 口径。
 - 报告哈希只证明「交付的是检查过的同一文件」，不证明报告内容真实或结论正确。
 - 当前测试全部使用临时夹具；未对真实审计报告跑完整交付链。
 
@@ -1169,14 +1169,14 @@ uv run scripts/contracts.py --kind delivery-record --file fw-audit/$TARGET/41-de
 
 ## 24. Phase 5 编排与 ReportLintRun（report-lint-run/1.0）
 
-Phase 5 的唯一正式入口是 `scripts/phase5_gate.py`。它不替代 Coverage Gate 或 Delivery Gate，只按固定顺序编排，并把「报告 → lint 结果」绑定成可审计记录。
+Phase 5 的唯一正式入口是 [`scripts/phase5_gate.py`](../scripts/phase5_gate.py)。它不替代 Coverage Gate 或 Delivery Gate，只按固定顺序编排，并把「报告 → lint 结果」绑定成可审计记录。
 
 ### 24.1 执行顺序
 
 1. 读取报告字节，冻结 `sha256` 与 `size`；报告缺失或不可读退出 2。
-2. 以 `--strict --format json` 运行 `report_lint.py`，把这次运行写成 `40-report-lint.json`。
-3. lint 失败：**跳过 Coverage**，但仍运行 `delivery_gate.py`，产出 `BLOCKED` 的 `41-delivery.json`，保留现场。
-4. lint 通过：运行 `coverage_gate.py --profile strict`，再运行 `delivery_gate.py`。Delivery 会收到入口冻结的 `--expected-report-sha256`；当前报告与入口哈希不一致时记 `REPORT_CHANGED_DURING_PHASE5` 并 BLOCKED。
+2. 以 `--strict --format json` 运行 [`report_lint.py`](../scripts/report_lint.py)，把这次运行写成 `40-report-lint.json`。
+3. lint 失败：**跳过 Coverage**，但仍运行 [`delivery_gate.py`](../scripts/delivery_gate.py)，产出 `BLOCKED` 的 `41-delivery.json`，保留现场。
+4. lint 通过：运行 `coverage_gate.py --profile strict`，再运行 [`delivery_gate.py`](../scripts/delivery_gate.py)。Delivery 会收到入口冻结的 `--expected-report-sha256`；当前报告与入口哈希不一致时记 `REPORT_CHANGED_DURING_PHASE5` 并 BLOCKED。
 5. 只有 lint 通过、Coverage 退出 0、Delivery 退出 0 且交付记录 `status=PASS` 时才退出 0；否则退出 1；用法错误退出 2。
 
 `--` 之后是 Coverage 参数。`--report` / `--out` / `--gate-config` / `--profile` 不允许透传，由编排器统一注入，避免同一份报告被两个不同输出路径或两个 profile 判定。默认输出为 `40-report-lint.json`、`40-coverage.md`、`40-coverage.gate-config.json`、`41-delivery.json`。
@@ -1204,7 +1204,7 @@ Phase 5 的唯一正式入口是 `scripts/phase5_gate.py`。它不替代 Coverag
 - `result.schema_version` 必须以 `report-lint/` 开头，`result.report_sha256` 必须等于 `report.sha256`。
 - `result.summary.strict` 必须为 `true`。
 - `passed` 必须等价于「`exit_code == 0` 且 `result.passed == true`」。程序缺失、异常退出、JSON 损坏、契约错误都不能记为通过。
-- `result_sha256` 出现时必须等于对 `result` 做 `json.dumps(..., ensure_ascii=False, sort_keys=True, separators=(",", ":"))` 后的 SHA256；`contracts.py` 会重算并拒绝不一致。
+- `result_sha256` 出现时必须等于对 `result` 做 `json.dumps(..., ensure_ascii=False, sort_keys=True, separators=(",", ":"))` 后的 SHA256；[`contracts.py`](../scripts/contracts.py) 会重算并拒绝不一致。
 
 ### 24.4 与 delivery-record 的关系
 

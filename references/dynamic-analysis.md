@@ -1,6 +1,6 @@
 # 动态分析与仿真（Phase 4）
 
-动态验证的目标是回答「候选能否被触发、触发后发生什么」，不是「跑起来就算验证」。所有不可信执行必须经过 sandbox_run.py；没有隔离环境就停止，不回退到宿主机。
+动态验证的目标是回答「候选能否被触发、触发后发生什么」，不是「跑起来就算验证」。所有不可信执行必须经过 [sandbox_run.py](../scripts/sandbox_run.py)；没有隔离环境就停止，不回退到宿主机。
 
 ## 1. 执行边界
 
@@ -90,7 +90,7 @@ FAT 只作对照：fat emulate 可能自行监听网络，必须放进隔离网�
 
 ### 4.2 EMBA 离线导入
 
-adapter_emba.py 只读解析已有 EMBA 产物，不启动 EMBA/Qiling/QEMU。三类观察严格分型，不能互相升级：
+[adapter_emba.py](../scripts/adapter_emba.py) 只读解析已有 EMBA 产物，不启动 EMBA/Qiling/QEMU。三类观察严格分型，不能互相升级：
 
 | 观察 | type | source |
 |---|---|---|
@@ -128,7 +128,7 @@ python scripts/emu_run.py --plan fw-audit/$TARGET/45-emu/plan.json \
 
 计划记录架构、machine、kernel、init、console、网络、内存、超时；build.required=true 时按 plan.build.commands 在 Linux 上生成 ext2 镜像，工具不自动构建。退出码 0/1/2/3/4/5/124 分别对应 SUCCESS、FAILED/PARTIAL、用法、BLOCKED、策略拒绝、准入拒绝、超时。观察只写 type=emulation，不生成 finding。
 
-真实记录：Hak5 Pineapple Nano / OpenWrt 19.07.2 rootfs 在 Ubuntu 24.04.5 + Docker 29.9.2 + QEMU 7.2.22 Malta 下启动到 BusyBox /bin/sh。使用通用 Malta 内核，不是厂商 ath79；厂商 raw 内核尝试 FAILED / kernel-format。不能据此判 rootfs 不可用。完整记录见 assets/qemu/real-run-malta/README.md。
+真实记录：Hak5 Pineapple Nano / OpenWrt 19.07.2 rootfs 在 Ubuntu 24.04.5 + Docker 29.9.2 + QEMU 7.2.22 Malta 下启动到 BusyBox /bin/sh。使用通用 Malta 内核，不是厂商 ath79；厂商 raw 内核尝试 FAILED / kernel-format。不能据此判 rootfs 不可用。完整记录见 [assets/qemu/real-run-malta/README.md](../assets/qemu/real-run-malta/README.md)。
 
 边界：能到 shell 不等于服务可用；端口监听不等于请求可达；HTTP 响应不等于输入进入 sink。达到 L3 才能说「服务启动」，达到 L4 才能说「请求触达」。
 
@@ -197,7 +197,7 @@ SUCCESS 只表示 Qiling 跑完，不是漏洞结论；FAILED/BLOCKED/TIMED_OUT 
 | L6 | 多进程/IPC/权限/启动脚本 | Designed Only |
 | L7 | 端到端 PoC | Designed Only |
 
-晋级规则：上一级未验证，不得声称下一级；每级要有运行记录、请求/响应、Trace 与失败分类。运行记录字段见 emulation-capability.md。
+晋级规则：上一级未验证，不得声称下一级；每级要有运行记录、请求/响应、Trace 与失败分类。运行记录字段见 [emulation-capability.md](emulation-capability.md)。
 
 ## 6. 失败分类
 
@@ -218,7 +218,7 @@ SUCCESS 只表示 Qiling 跑完，不是漏洞结论；FAILED/BLOCKED/TIMED_OUT 
 
 ## 相关文档
 
-- 能力矩阵：emulation-capability.md。
-- 方法与工具：emulation-methodology.md、emulation-fuzzing.md。
-- 证据：evidence-contracts.md。
-- 沙箱与资源：phase-workflow.md、data-contracts.md。
+- 能力矩阵：[emulation-capability.md](emulation-capability.md)。
+- 方法与工具：[emulation-methodology.md](emulation-methodology.md)、[emulation-fuzzing.md](emulation-fuzzing.md)。
+- 证据：[evidence-contracts.md](evidence-contracts.md)。
+- 沙箱与资源：[phase-workflow.md](phase-workflow.md)、[data-contracts.md](data-contracts.md)。

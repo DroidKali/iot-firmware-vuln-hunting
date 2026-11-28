@@ -1,6 +1,6 @@
 # 静态扫描模式库（sink patterns）
 
-本文件说明 Layer 1 的规则体系，并给出**手写 grep / YARA / radare2 规则**的模板。实际规则库在 `assets/sink-rules.json`，由 `scripts/sink_scan.py` 消费。
+本文件说明 Layer 1 的规则体系，并给出**手写 grep / YARA / radare2 规则**的模板。实际规则库在 [`assets/sink-rules.json`](../assets/sink-rules.json)，由 [`scripts/sink_scan.py`](../scripts/sink_scan.py) 消费。
 
 ## 1. 规则文件 schema
 
@@ -26,7 +26,7 @@
 }
 ```
 
-**`structural` 语义**：仅在**正则已命中**的脚本 / web 文件上，用 `ast-grep`（或 `semgrep`）按语法树确认调用真实存在——结构否定判为注释 / 字符串误报丢弃；引擎缺失或语言不可判则自动回退 `patterns` 正则，并记录到输出的 `engine_status.fallbacks`。**对剥离符号的 ELF 不适用。** 判据见 `atomic-capabilities.md` §3.3 / §5.2。
+**`structural` 语义**：仅在**正则已命中**的脚本 / web 文件上，用 `ast-grep`（或 `semgrep`）按语法树确认调用真实存在——结构否定判为注释 / 字符串误报丢弃；引擎缺失或语言不可判则自动回退 `patterns` 正则，并记录到输出的 `engine_status.fallbacks`。**对剥离符号的 ELF 不适用。** 判据见 [`atomic-capabilities.md`](atomic-capabilities.md) §3.3 / §5.2。
 
 **文件类型判定**（scanner 内部）：
 
@@ -115,7 +115,7 @@
 
 ## 6. 降噪策略（必须生效）
 
-1. **跳过 R0 目录**（见 `references/methodology.md`）
+1. **跳过 R0 目录**（见 [`references/methodology.md`](methodology.md)）
 2. **anti 模式排除静态调用**：`system("ls")` 这类常量实参不报 P0-C-001（改报 P3 信息项）
 3. **二进制只报字符串层命中**，`kind=binary-string`，并把优先级下调一档（P0→仍 P0，因为字符串出现在二进制里本身就是强线索；但结论措辞必须是「字符串存在」）
 4. **同文件同规则只报首个命中 + 计数**（`count`），避免十万行日志把结果淹没
@@ -126,7 +126,7 @@
 
 ## 7. 手写一行式（工具缺失时的兜底）
 
-**优先用 `rg` / `fd`**（见 `references/atomic-capabilities.md` §1）；下面同时给 `rg` 与 `grep` 两版，`grep` 版仅在 `rg` 缺失时使用。
+**优先用 `rg` / `fd`**（见 [`references/atomic-capabilities.md`](atomic-capabilities.md) §1）；下面同时给 `rg` 与 `grep` 两版，`grep` 版仅在 `rg` 缺失时使用。
 
 ```bash
 # 命令执行面
@@ -240,7 +240,7 @@ ql.mem.string(ptr)                        # 读字符串实参
 
 ## 10. finding → 规则 的沉淀模板
 
-Phase 5 把确认的漏洞转成规则时，按此格式追加到 `assets/sink-rules.json`：
+Phase 5 把确认的漏洞转成规则时，按此格式追加到 [`assets/sink-rules.json`](../assets/sink-rules.json)：
 
 ```json
 {

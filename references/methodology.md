@@ -1,10 +1,10 @@
 # 方法论完整定义
 
-本文件定义 Phase 0-5 的判据与算法细节，以及**方法论来源映射**。SKILL.md 给的是骨架，这里给的是可执行的规则。
+本文件定义 Phase 0-5 的判据与算法细节，以及**方法论来源映射**。[SKILL.md](../SKILL.md) 给的是骨架，这里给的是可执行的规则。
 
 > **本文件属于 skill 三层架构里的「方法论层」**（决策逻辑、优先级、证据标准、降级策略）。它**不依赖任何具体工具**——换掉解包器、换掉反编译器、换掉仿真器，本文件的判据与算法全部成立。
 >
-> 与之配套的两层是：**决策判据层**（识别到什么特征走哪条路）与**原子能力层**（单个可调用的操作），都在 `references/atomic-capabilities.md`（§3 判据 / §1–§9 能力清单）。EALB、覆盖率门禁、CVE 纪律、DKTSS 属于本层资产，与工具无关。
+> 与之配套的两层是：**决策判据层**（识别到什么特征走哪条路）与**原子能力层**（单个可调用的操作），都在 [`references/atomic-capabilities.md`](atomic-capabilities.md)（§3 判据 / §1–§9 能力清单）。EALB、覆盖率门禁、CVE 纪律、DKTSS 属于本层资产，与工具无关。
 
 ## 0. 方法论来源映射
 
@@ -15,7 +15,7 @@
 | Phase 0 代码库度量（LOC、Controller 数） | 固件度量：熵扫描、架构、二进制数、`.text` 总量、SUID 面 | 固件没有「文件行数」这个直觉指标，`.text` 才是真实工作量 |
 | Tier 分层：Controller / Service / Entity | T1 外部输入入口 / T2 业务与库 / T3 静态数据 | 分层依据从「架构角色」换成「是否可达外部输入」 |
 | EALOC = T1×1.0 + T2×0.5 + T3×0.1 | EALB = Σ tier_weight × text_KB | 单位从「行」换成「代码段 KB」，因为固件里二进制占主体 |
-| Layer 1：ripgrep + Semgrep 全量预扫描 | `fw_triage.py` + `sink_scan.py` 多语言规则扫描 + mithril 内容扫描 | 固件没有源码语义分析，只能靠字符串/符号/配置模式 |
+| Layer 1：ripgrep + Semgrep 全量预扫描 | [`fw_triage.py`](../scripts/fw_triage.py) + [`sink_scan.py`](../scripts/sink_scan.py) 多语言规则扫描 + mithril 内容扫描 | 固件没有源码语义分析，只能靠字符串/符号/配置模式 |
 | Layer 2：双轨审计（Sink-driven / Control-driven） | 扩展为**三轨**：Track A/B 完全保留（固件场景 Track B 权重更高），**新增 Track C 跨请求污点** | 固件认证绕过、无验签 OTA 占比高；且污点常经 NVRAM/IPC/文件**跨请求**传递，单请求视角会系统性漏报高阶漏洞 |
 | （Bridge, IEEE S&P'26）高阶污点漏洞检测：BDG + ADG + 跨请求污点 | Track C + `sink-rules.json` 的 `cross-request` 规则 + G6 门禁 | 原方法面向全自动静态分析；本 skill 取其「写-读配对 + 反向溯源」思想，落为可被门禁机械校验的最小集 |
 | Layer 3：LSP 语义追踪 | **MCP 反编译（IDA `ida-mcp` / `pyghidra-mcp`）→ Ghidra 无头 → radare2 交叉引用 + 字符串锚点回溯** | 固件没有 LSP；MCP 让「字符串→引用点→调用者」三跳变成一条 xref 查询 |
@@ -23,7 +23,7 @@
 | 覆盖率门禁 100% | 保留，T1 必须 100%，并新增「审阅清单三方对齐」（计划 ↔ 声明 ↔ 结论） | 唯一能对抗「随机游走」与「声称 100% 实际 70-85%」的硬约束 |
 | 反幻觉规则 | 完全保留，且新增「脱敏」「CVE 命中≠漏洞」「漏洞成立条件四问」三条 | 固件会挖出真实凭据；SBOM/CVE 比对极易被误报成「漏洞」；危险调用遍地都是 |
 | CONFIRMED / HYPOTHESIS 两态 | 保留，作为对外唯一置信度状态 | 读者不该在四五个 confidence 词里迷路 |
-| 漏洞成立条件判断表 | 迁移并固件化（`vuln-conditions.md`）：命令注入/内存破坏/认证绕过/OTA/MQTT 等 10 类 | 工具扫出的「危险调用」不是漏洞，需逐条排除成立条件 |
+| 漏洞成立条件判断表 | 迁移并固件化（[`vuln-conditions.md`](vuln-conditions.md)）：命令注入/内存破坏/认证绕过/OTA/MQTT 等 10 类 | 工具扫出的「危险调用」不是漏洞，需逐条排除成立条件 |
 | DKTSS 评分 | 迁移并固件化：Friction 维度增加「物理接触 −4」 | 固件漏洞的真实价值差异几乎全在利用阻力（WAN vs 拆机） |
 | 6 核心块报告 | 改为固件 7 个技术区块 + 第 0 区块工作简报 + IoT 语境评分 + DKTSS，且 9 字段必填校验 | 报告读者从开发团队变成产品/安全决策方；组件 CVE 必须单列 |
 
@@ -33,7 +33,7 @@
 
 ## 1. Tier 分层规则（完整版）
 
-规则按顺序匹配，命中即停。实现见 `assets/tier-rules.json` 与 `scripts/fw_triage.py`。
+规则按顺序匹配，命中即停。实现见 [`assets/tier-rules.json`](../assets/tier-rules.json) 与 [`scripts/fw_triage.py`](../scripts/fw_triage.py)。
 
 ### R0 · SKIP
 
@@ -256,7 +256,7 @@ upgraded_findings: [F-012, F-013]
 4. **两端有没有地址与证据？** 没有就无法复核，等于没做。
 5. **读点在别的进程时，哪个控制值把请求带过去？** 缺 `via_control` → 「请求 2 能到达读点」只是假设（ADG 边缺失）。
 
-图由 `scripts/taint_graph.py` 生成（`recover` 恢复常量键 → 补读写点 → `build` 构图），方法全貌见 **`references/high-order-taint.md`**。strict 档位下，报告一旦声称存在高阶漏洞，缺图即失败。
+图由 [`scripts/taint_graph.py`](../scripts/taint_graph.py) 生成（`recover` 恢复常量键 → 补读写点 → `build` 构图），方法全貌见 **[`references/high-order-taint.md`](high-order-taint.md)**。strict 档位下，报告一旦声称存在高阶漏洞，缺图即失败。
 
 **已验证范例（RAXE500）**：`wan_ifname` 在 httpd 内全量 xrefs **只读零写** → 唯一写面锁定到「上传恢复配置 → `shared_acos_nvram_restore_configuration` 无键名白名单导入」→ 读面 `sub_11133C`/`sub_1114D4` 的 `system("ifconfig %s …")` → `F-012`（同源 `F-013`）。这条链在只审单请求时被判为「不可控」而漏掉。
 
@@ -343,7 +343,7 @@ F-001  usr/sbin/httpd  strcpy @0x2a30
 
 | 来源 | 文件 | 记什么 |
 |---|---|---|
-| **计划**（客观，机器产出） | `03-audit-plan.md` | `fw_triage.py` 按 Tier 分片后，**应该**审的全部文件 |
+| **计划**（客观，机器产出） | `03-audit-plan.md` | [`fw_triage.py`](../scripts/fw_triage.py) 按 Tier 分片后，**应该**审的全部文件 |
 | **声明**（主观，模型产出） | `25-review-list.md` | 模型**自己说**本轮要审哪些、哪些已打勾 |
 | **结论**（客观，产物约束） | `30-findings-verified.md` | 实际落盘了结论的文件（finding 或 NOT_FOUND） |
 
@@ -361,7 +361,7 @@ F-001  usr/sbin/httpd  strcpy @0x2a30
 
 ### 5.1.1 缺口检出后的修复路径（自动 / 人工）
 
-检出 G1/G2/G3 **不等于一律要人工介入**——按缺口性质分流（与 `SKILL.md` Phase 2.5 一致）：
+检出 G1/G2/G3 **不等于一律要人工介入**——按缺口性质分流（与 [`SKILL.md`](../SKILL.md) Phase 2.5 一致）：
 
 | 缺口 | 自动修复？ | 理由 | 动作 |
 |---|---|---|---|
@@ -437,7 +437,7 @@ G2 的 waiver 落在 `25-review-list.md` 的 `## WAIVER` 段，格式：
 
 要一次全开用 `--profile strict`：四条高阶门禁全部强制启用，且**未执行的必需检查项直接判失败**（`required SKIPPED → FAIL`）。Phase 5 的标准命令即带 `--profile strict`。复现性由 `gate-config.json` 承担——它记录档位、`GATE_VERSION`、各项阈值、各项 `status`，以及全部输入文件的 sha256，事后可校验「当时的判定是在什么输入上、用什么口径做出来的」。
 
-回归由 `scripts/selftest.py` 的 `[13/28] 扫描完整性与门禁严格性` 组覆盖（含 standard vs strict 的 SKIPPED 行为差异）；**文档与 CLI 的一致性**由 `[14/28]` 组对拍——它把 `README.md` / `SKILL.md` / `references/` / `assets/` 里每条 `scripts/*.py` 示例命令的 `--flag` 与脚本 `--help` 逐一对齐，并检查布尔开关没被当成带值参数（历史缺陷：`--tier` 是 `store_true`，文档却写成 `--tier <rootfs>`，照抄即报错，而单元测试全绿）。
+回归由 [`scripts/selftest.py`](../scripts/selftest.py) 的 `[13/28] 扫描完整性与门禁严格性` 组覆盖（含 standard vs strict 的 SKIPPED 行为差异）；**文档与 CLI 的一致性**由 `[14/28]` 组对拍——它把 [`README.md`](../README.md) / [`SKILL.md`](../SKILL.md) / `references/` / `assets/` 里每条 `scripts/*.py` 示例命令的 `--flag` 与脚本 `--help` 逐一对齐，并检查布尔开关没被当成带值参数（历史缺陷：`--tier` 是 `store_true`，文档却写成 `--tier <rootfs>`，照抄即报错，而单元测试全绿）。
 
 
 ### 5.2 审阅清单的写法
@@ -449,7 +449,7 @@ G2 的 waiver 落在 `25-review-list.md` 的 `## WAIVER` 段，格式：
 - [ ] `usr/lib/libcrypto.so.1.1`
 ```
 
-`coverage_gate.py` 同时认两种行格式（markdown 复选框 / 表格行）：
+[`coverage_gate.py`](../scripts/coverage_gate.py) 同时认两种行格式（markdown 复选框 / 表格行）：
 
 ```markdown
 - [x] `usr/sbin/httpd`
@@ -476,9 +476,9 @@ G2 的 waiver 落在 `25-review-list.md` 的 `## WAIVER` 段，格式：
  "shards":[{"id":"S01","ealoc":790,"files":["usr/sbin/httpd","usr/lib/libnvram.so"]}]}
 ```
 
-`20-findings-candidates.jsonl` 每行一个对象（见 SKILL.md 示例）。
+`20-findings-candidates.jsonl` 每行一个对象（见 [SKILL.md](../SKILL.md) 示例）。
 
-`30-findings-verified.md` 用固定标题层级，便于 `coverage_gate.py` 解析：
+`30-findings-verified.md` 用固定标题层级，便于 [`coverage_gate.py`](../scripts/coverage_gate.py) 解析：
 ```
 ## F-001 · httpd Referer 头栈溢出
 - 文件: usr/sbin/httpd:0x2a30

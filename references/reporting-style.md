@@ -13,7 +13,7 @@
 
 不适用：
 
-- 漏洞详情、复现步骤等已有固定字段的技术正文。这些正文按 `references/reporting.md` 写。
+- 漏洞详情、复现步骤等已有固定字段的技术正文。这些正文按 [`references/reporting.md`](reporting.md) 写。
 - 代码、注释、commit message、日志原文。
 
 ## 2. 固定状态词

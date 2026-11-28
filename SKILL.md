@@ -33,7 +33,7 @@ agent_created: true
 
 ### 2.2 执行边界
 
-- 不可信固件只能在 sandbox_run.py 的隔离环境执行；没有运行时即失败关闭，退出 3。
+- 不可信固件只能在 [sandbox_run.py](scripts/sandbox_run.py) 的隔离环境执行；没有运行时即失败关闭，退出 3。
 - 禁止在宿主机直接运行固件脚本、CGI、守护进程或 QEMU/Qiling。
 - host 执行只能显式 --mode host --i-understand-host-risk，并记录理由。
 - 解包只解析格式，不执行固件内容。
@@ -95,9 +95,9 @@ agent_created: true
 
 ### Phase 5 · 门禁、沉淀与报告
 
-输入：报告初稿与全部产物。动作：只从 phase5_gate.py 进入，依次 Report Lint、Coverage、Delivery；沉淀规则。输出：report.md、40-report-lint.json、40-coverage.md、41-delivery.json。退出：退出码 0。
+输入：报告初稿与全部产物。动作：只从 [phase5_gate.py](scripts/phase5_gate.py) 进入，依次 Report Lint、Coverage、Delivery；沉淀规则。输出：report.md、40-report-lint.json、40-coverage.md、41-delivery.json。退出：退出码 0。
 
-阶段细节按需加载 references/phase-workflow.md。
+阶段细节按需加载 [references/phase-workflow.md](references/phase-workflow.md)。
 
 ## 4. 四道门禁
 
@@ -105,10 +105,10 @@ agent_created: true
 
 | 门禁 | 回答 | 实现 |
 |---|---|---|
-| Coverage Gate | 范围是否覆盖、结论是否越界 | scripts/coverage_gate.py |
-| Evidence | 证据是否真实、可复核 | scripts/evidence_verify.py + 状态机 |
-| Report Lint | 报告结构、状态词、证据定位是否合规 | scripts/report_lint.py |
-| Delivery | 上述结果是否绑定同一份报告 | scripts/phase5_gate.py、delivery_gate.py |
+| Coverage Gate | 范围是否覆盖、结论是否越界 | [scripts/coverage_gate.py](scripts/coverage_gate.py) |
+| Evidence | 证据是否真实、可复核 | [scripts/evidence_verify.py](scripts/evidence_verify.py) + 状态机 |
+| Report Lint | 报告结构、状态词、证据定位是否合规 | [scripts/report_lint.py](scripts/report_lint.py) |
+| Delivery | 上述结果是否绑定同一份报告 | [scripts/phase5_gate.py](scripts/phase5_gate.py)、[delivery_gate.py](scripts/delivery_gate.py) |
 
 Coverage Gate 是外层控制，Agent、工具和 Scheduler 都不能绕过。Coverage 通过不代表证据真实；Lint 通过不代表覆盖完整；任何一道失败都不得出最终报告。
 
@@ -136,7 +136,7 @@ python scripts/phase5_gate.py \
 - 阶段内循环受 EALB 预算与最大重试约束；不得无限重试，也不得用回退掩盖未完成的覆盖。
 - Scheduler 不判断漏洞，不绕过资源准入，不替代门禁。
 
-细节：references/blackboard.md、references/scheduler.md。
+细节：[references/blackboard.md](references/blackboard.md)、[references/scheduler.md](references/scheduler.md)。
 
 ## 6. 证据与验证原则
 
@@ -146,7 +146,7 @@ python scripts/phase5_gate.py \
 - 证据被撤销、过期、取代、冲突时不得升级。
 - 报告只引用已验证结论；复现步骤、预期/实际结果、证据 ID 缺一不可。
 
-细节：references/evidence-contracts.md。
+细节：[references/evidence-contracts.md](references/evidence-contracts.md)。
 
 ## 7. 任务路由
 
@@ -154,21 +154,21 @@ python scripts/phase5_gate.py \
 
 | 任务 | 加载 |
 |---|---|
-| 需要全局架构、权威关系与文档分工 | references/architecture.md |
-| 需要全局阶段与规则 | 本文件 + references/phase-workflow.md |
-| 解包、Tier、EALB、审阅清单 | references/firmware-ingestion.md |
-| Layer 1/2/3、污点、入口覆盖 | references/static-analysis.md |
-| 沙箱、QEMU、Qiling、fuzz、L1–L7 | references/dynamic-analysis.md |
-| 覆盖判据、G1–G7、档位 | references/coverage-gate.md |
-| 黑板事件、状态机、租约 | references/blackboard.md、references/scheduler.md |
-| 证据判据、产物验证 | references/evidence-contracts.md |
-| 报告结构、状态词、Lint | references/report-lint.md、references/reporting-style.md |
-| 评分与报告模板 | references/reporting.md |
-| 基准与指标 | references/benchmark.md、references/benchmark-real.md |
-| 工具能力与降级 | references/atomic-capabilities.md、references/resource-index.md |
-| 深水区方法论 | references/methodology.md、references/high-order-taint.md |
-| 仿真方法/模糊 | references/emulation-methodology.md、references/emulation-fuzzing.md |
-| 排错 | references/troubleshooting.md |
+| 需要全局架构、权威关系与文档分工 | [references/architecture.md](references/architecture.md) |
+| 需要全局阶段与规则 | 本文件 + [references/phase-workflow.md](references/phase-workflow.md) |
+| 解包、Tier、EALB、审阅清单 | [references/firmware-ingestion.md](references/firmware-ingestion.md) |
+| Layer 1/2/3、污点、入口覆盖 | [references/static-analysis.md](references/static-analysis.md) |
+| 沙箱、QEMU、Qiling、fuzz、L1–L7 | [references/dynamic-analysis.md](references/dynamic-analysis.md) |
+| 覆盖判据、G1–G7、档位 | [references/coverage-gate.md](references/coverage-gate.md) |
+| 黑板事件、状态机、租约 | [references/blackboard.md](references/blackboard.md)、[references/scheduler.md](references/scheduler.md) |
+| 证据判据、产物验证 | [references/evidence-contracts.md](references/evidence-contracts.md) |
+| 报告结构、状态词、Lint | [references/report-lint.md](references/report-lint.md)、[references/reporting-style.md](references/reporting-style.md) |
+| 评分与报告模板 | [references/reporting.md](references/reporting.md) |
+| 基准与指标 | [references/benchmark.md](references/benchmark.md)、[references/benchmark-real.md](references/benchmark-real.md) |
+| 工具能力与降级 | [references/atomic-capabilities.md](references/atomic-capabilities.md)、[references/resource-index.md](references/resource-index.md) |
+| 深水区方法论 | [references/methodology.md](references/methodology.md)、[references/high-order-taint.md](references/high-order-taint.md) |
+| 仿真方法/模糊 | [references/emulation-methodology.md](references/emulation-methodology.md)、[references/emulation-fuzzing.md](references/emulation-fuzzing.md) |
+| 排错 | [references/troubleshooting.md](references/troubleshooting.md) |
 
 加载规则：
 
@@ -199,7 +199,7 @@ python scripts/phase5_gate.py \
 - 未验证的组件 CVE 单独成节，不计入漏洞总数；
 - 只对已验证可达的漏洞评分；用 P0–P3 与暴露、触发、影响三个维度，未验证项不评分。
 
-报告写完后由 phase5_gate 自动 Lint；Lint 规则见 references/report-lint.md。
+报告写完后由 phase5_gate 自动 Lint；Lint 规则见 [references/report-lint.md](references/report-lint.md)。
 
 ## 10. 失败与停止条件
 
@@ -218,7 +218,7 @@ python scripts/phase5_gate.py \
 
 - 本文件只保留全局约束与路由，不复制 Reference 全文。
 - Reference 之间不互相全量复制；深水区细节只在一处定义。
-- 契约、schema、算法以代码与 data-contracts.md 为准。
+- 契约、schema、算法以代码与 [data-contracts.md](references/data-contracts.md) 为准。
 - 文档与实现冲突时，以实现为准并修文档。
 
 ## 12. 自检与脚本
@@ -233,15 +233,15 @@ python scripts/selftest.py
 
 | 目的 | 脚本 |
 |---|---|
-| 工具盘点 | scripts/tool_index.py |
-| 度量/分层 | scripts/fw_triage.py |
-| Layer 1 扫描 | scripts/sink_scan.py |
-| 黑板 | scripts/board_store.py |
-| 调度 | scripts/board_scheduler.py |
-| 沙箱 | scripts/sandbox_run.py |
-| 证据验证 | scripts/evidence_verify.py |
-| 覆盖门禁 | scripts/coverage_gate.py |
-| Phase 5 编排 | scripts/phase5_gate.py |
-| 报告 Lint | scripts/report_lint.py |
+| 工具盘点 | [scripts/tool_index.py](scripts/tool_index.py) |
+| 度量/分层 | [scripts/fw_triage.py](scripts/fw_triage.py) |
+| Layer 1 扫描 | [scripts/sink_scan.py](scripts/sink_scan.py) |
+| 黑板 | [scripts/board_store.py](scripts/board_store.py) |
+| 调度 | [scripts/board_scheduler.py](scripts/board_scheduler.py) |
+| 沙箱 | [scripts/sandbox_run.py](scripts/sandbox_run.py) |
+| 证据验证 | [scripts/evidence_verify.py](scripts/evidence_verify.py) |
+| 覆盖门禁 | [scripts/coverage_gate.py](scripts/coverage_gate.py) |
+| Phase 5 编排 | [scripts/phase5_gate.py](scripts/phase5_gate.py) |
+| 报告 Lint | [scripts/report_lint.py](scripts/report_lint.py) |
 
-脚本完整列表与维护说明见 references/development-guide.md。
+脚本完整列表与维护说明见 [references/development-guide.md](references/development-guide.md)。

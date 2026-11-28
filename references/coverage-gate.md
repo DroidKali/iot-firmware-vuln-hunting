@@ -1,10 +1,10 @@
 # Coverage Gate 与交付判定
 
-coverage_gate.py 是覆盖与纪律的机械判定。它只回答「证据是否够、范围是否漏、结论是否越界」，不判断漏洞本身是否真实；真实性由 Evidence 与状态机负责。
+[coverage_gate.py](../scripts/coverage_gate.py) 是覆盖与纪律的机械判定。它只回答「证据是否够、范围是否漏、结论是否越界」，不判断漏洞本身是否真实；真实性由 Evidence 与状态机负责。
 
 ## 1. 入口与档位
 
-正式审计用 strict；Phase 5 由 phase5_gate.py 调用，不直接调 coverage_gate。
+正式审计用 strict；Phase 5 由 [phase5_gate.py](../scripts/phase5_gate.py) 调用，不直接调 coverage_gate。
 
 ```bash
 python scripts/coverage_gate.py --profile strict \
@@ -55,23 +55,23 @@ strict 会强制 bypass_check、cross_request、type_base、type_base_strict、r
 
 ### 3.1 报告完整性与 finding 字段
 
-给了 --report 时，coverage_gate.py 的 check_report_fields 会检查报告结构：
+给了 --report 时，[coverage_gate.py](../scripts/coverage_gate.py) 的 check_report_fields 会检查报告结构：
 
 - 必须有「漏洞详情」区块；缺区块是 FAIL，不是 SKIPPED。
 - 按 ### F-xxx 切块，每条 finding 必须有 9 个字段：类型、位置、优先级、置信度、CVSS 3.1、Source、Sink、完整调用链、证据。
 - 置信度只允许两态；HYPOTHESIS 必须写清缺哪一步；标题不得带 P0–P3 或「严重」等评级。
 
-有 finding 时任一必填字段缺失即 FAIL；没有 finding 时只检查区块是否存在。实现位置：scripts/coverage_gate.py:1552。
+有 finding 时任一必填字段缺失即 FAIL；没有 finding 时只检查区块是否存在。实现位置：[scripts/coverage_gate.py](../scripts/coverage_gate.py):1552。
 
 ### 3.2 类型到 DKTSS Base
 
-check_type_base 从 reporting.md 的 Base 表解析合法类型。报告里每个「类型:」标签必须命中 Base 表，或写出「映射依据」；否则记 unmapped。
+check_type_base 从 [reporting.md](reporting.md) 的 Base 表解析合法类型。报告里每个「类型:」标签必须命中 Base 表，或写出「映射依据」；否则记 unmapped。
 
 - 不给 --type-base 时不执行该检查；
 - 给了 --type-base 但标签未命中，默认 WARN：报告可以继续，但必须补类型或映射依据；
 - --type-base-strict 时是 FAIL；strict 档位强制打开 type_base 与 type_base_strict。
 
-实现位置：scripts/coverage_gate.py:670。Base 表本身见 reporting.md §3.1。
+实现位置：[scripts/coverage_gate.py](../scripts/coverage_gate.py):670。Base 表本身见 [reporting.md](reporting.md) §3.1。
 
 ## 4. 候选输入形态
 
@@ -156,7 +156,7 @@ blocked 是机器可读的：CHECK_FAILED、CHECK_NOT_EXECUTED、CAND_PARSE_ERRO
 
 ## 相关文档
 
-- 阶段：phase-workflow.md。
-- 证据：evidence-contracts.md。
-- 报告：report-lint.md、reporting.md。
-- 字段：data-contracts.md。
+- 阶段：[phase-workflow.md](phase-workflow.md)。
+- 证据：[evidence-contracts.md](evidence-contracts.md)。
+- 报告：[report-lint.md](report-lint.md)、[reporting.md](reporting.md)。
+- 字段：[data-contracts.md](data-contracts.md)。

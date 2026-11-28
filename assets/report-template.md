@@ -20,7 +20,7 @@
 
 ## 0. 审计工作简报
 
-<!-- 一页以内。按 references/reporting-style.md 写：首句状态词，然后关键发现、验证、未做、待确认。只写结果、证据、下一步，不叙述过程。 -->
+<!-- 一页以内。按 [references/reporting-style.md](../references/reporting-style.md) 写：首句状态词，然后关键发现、验证、未做、待确认。只写结果、证据、下一步，不叙述过程。 -->
 
 **状态**：<已完成 / 部分完成 / 进行中 / 阻塞 / 未开始 / 失败 / 跳过>：<审计范围与结果>。
 
@@ -101,8 +101,8 @@
 |---|---|---|
 | 提取 | <unblob x.y / binwalk z / moria v> | <提取出 n 个文件系统，总 n GB> |
 | 内容扫描 | <mithril v> | <secrets/SBOM/CVE/boot/keys 结果摘要> |
-| 分层 | `fw_triage.py` | T1 <a> / T2 <b> / T3 <c> / SKIP <d>，EALB <e>，Agent 数 <f> |
-| 静态扫描 | `sink_scan.py` | Layer 1 命中 <n> 条（P0:<x> P1:<y> P2:<z> P3:<w>） |
+| 分层 | [`fw_triage.py`](../scripts/fw_triage.py) | T1 <a> / T2 <b> / T3 <c> / SKIP <d>，EALB <e>，Agent 数 <f> |
+| 静态扫描 | [`sink_scan.py`](../scripts/sink_scan.py) | Layer 1 命中 <n> 条（P0:<x> P1:<y> P2:<z> P3:<w>） |
 | 动态验证 | <FAT / Qiling / AFL++> | <成功模拟的服务，模糊时长与覆盖率> |
 
 ### 覆盖率（必须来自 `40-coverage.md`）
@@ -177,7 +177,7 @@
 
 > 标题**不含评级**（不写 `(Critical)`）——评级是下面「优先级」字段。
 
-<!-- 以下 9 个字段必填，缺任一 → 报告生成失败（coverage_gate.py --report 校验） -->
+<!-- 以下 9 个字段必填，缺任一 → 报告生成失败（[coverage_gate.py](../scripts/coverage_gate.py) --report 校验） -->
 - **类型**：<command-injection (CWE-78) / stack-buffer-overflow (CWE-121) ...>
 - **位置**：`<文件:0x偏移>` 或 `<文件:行号>`
 - **优先级**：<P0>（DKTSS <X> / CVSS <Y.Y>）
@@ -198,7 +198,7 @@
 
 - **IoT 修正**：Exposure ×<1.0>（<WAN 可达>）· AutoTrigger ×<1.0>（<出厂默认开启>）· Impact ×<0.9>（<设备完全接管>）→ 实战分值 <X.X>
 - **DKTSS**：Base <10> − Friction <0>（访问 <0>/权限 <0>/交互 <0>）+ Weapon <1> + Ver <0> = <9>
-- **成立条件判定**（按 `references/vuln-conditions.md` 填）：
+- **成立条件判定**（按 [`references/vuln-conditions.md`](../references/vuln-conditions.md) 填）：
   | 四问 | 结果 | 依据 |
   |---|---|---|
   | Q1 代码存在 | <是> | <反汇编定位 @0x...> |

@@ -310,7 +310,7 @@ ip netns exec fw-emu qemu-system-mipsel -M malta ... \
 | 宿主 `nc` 到 hostfwd 端口成功 | `dynamic` | 服务监听且网络路径通 | 漏洞存在、参数可控 |
 | 受控请求触发 sink | `dynamic` + 触发上下文 | 在该环境里输入到达危险操作 | 真实设备同样成立 |
 
-这与 `references/data-contracts.md` 的 `Fact.type` / `Evidence.type` 一致；`service` / `runtime-process` / `port-response` 不得互升。
+这与 [`references/data-contracts.md`](data-contracts.md) 的 `Fact.type` / `Evidence.type` 一致；`service` / `runtime-process` / `port-response` 不得互升。
 
 ### 8.2 必须落盘的字段
 
@@ -350,9 +350,9 @@ ip netns exec fw-emu qemu-system-mipsel -M malta ... \
 }
 ```
 
-字段约束见 `references/data-contracts.md` §15；`FAILED` / `BLOCKED` / `TIMED_OUT` 必须带 `failure`，`PARTIAL` 必须带非空 `limitations`。
+字段约束见 [`references/data-contracts.md`](data-contracts.md) §15；`FAILED` / `BLOCKED` / `TIMED_OUT` 必须带 `failure`，`PARTIAL` 必须带非空 `limitations`。
 
-**端口开放不是漏洞证据。** 要把候选升到 `validated` / `confirmed`，还要过 `board_transitions.py` 的类型化证据校验：漏洞类型对应的证据类型、判据、触发上下文、同一 run/固件绑定。
+**端口开放不是漏洞证据。** 要把候选升到 `validated` / `confirmed`，还要过 [`board_transitions.py`](../scripts/board_transitions.py) 的类型化证据校验：漏洞类型对应的证据类型、判据、触发上下文、同一 run/固件绑定。
 
 ---
 
@@ -395,7 +395,7 @@ ip netns exec fw-emu qemu-system-mipsel -M malta ... \
 - `-snapshot` 启动，源镜像只读；工作目录用临时目录，结束删除。
 - 不用 root 跑 QEMU；只有 TAP 需要 `CAP_NET_ADMIN`，且只在 netns 内。
 - 结束检查：QEMU 子进程、tap、netns、临时镜像、串口日志都已清理或归档。
-- 接入 `sandbox_run.py` 时，QEMU 是容器内的一个命令；镜像构建可在宿主机完成后再只读挂载，避免容器内需要 loop/privileged。
+- 接入 [`sandbox_run.py`](../scripts/sandbox_run.py) 时，QEMU 是容器内的一个命令；镜像构建可在宿主机完成后再只读挂载，避免容器内需要 loop/privileged。
 
 ---
 
@@ -464,13 +464,13 @@ python scripts/emu_run.py --plan plan.json --out ./out \
   --image iot-fw/qemu:latest --json result.json --md result.md
 ```
 
-`emu_run.py` 会先复核计划契约、`run_id` / `intent_id` / 固件哈希、镜像是否 ext2 且 sha256 匹配、内核 sha256 匹配；通过后固定以 `--mode sandbox` 调用 `sandbox_run.py`，没有宿主机回退。只想复核、不执行时加 `--check`（不需要 `--out`）。
+[`emu_run.py`](../scripts/emu_run.py) 会先复核计划契约、`run_id` / `intent_id` / 固件哈希、镜像是否 ext2 且 sha256 匹配、内核 sha256 匹配；通过后固定以 `--mode sandbox` 调用 [`sandbox_run.py`](../scripts/sandbox_run.py)，没有宿主机回退。只想复核、不执行时加 `--check`（不需要 `--out`）。
 
 退出码：`0` SUCCESS、`1` FAILED/PARTIAL、`2` 用法、`3` 计划阻断或 BLOCKED、`4` 策略拒绝、`5` 资源准入拒绝、`124` 超时。计划阻断时仍写一份 `BLOCKED` 结果说明「为什么没跑」，但不启动沙箱。
 
 ### 12.4 读结果
 
-结果结构见 `references/data-contracts.md` §15 与 §18.1。要点：
+结果结构见 [`references/data-contracts.md`](data-contracts.md) §15 与 §18.1。要点：
 
 - `observations[].type` 只能是 `emulation`；端口探测不是本工具产出。
 - `SUCCESS` 只表示串口出现 console-ready / login / shell / init 启动标记，不等于漏洞，也不等于可以进入动态验证。
@@ -486,23 +486,23 @@ python scripts/emu_run.py --plan plan.json --out ./out \
 - 使用 OpenWrt 19.07.2 Malta 通用内核（sha256 `de20f4...`），**不是固件内的 ath79 内核**；
 - 厂商 raw 内核另一轮尝试（`EMU-01c2df7e12c6`）为 `FAILED / kernel-format`，QEMU 报 `The image is not ELF`；这只说明格式/machine 不匹配，不能据此判断 rootfs 不可用。
 
-完整计划、结果、沙箱报告、串口与文件哈希见 `assets/qemu/real-run-malta/README.md`。该记录只证明「该 rootfs 在该 QEMU 配置下用户态启动到 shell」，不证明完整固件启动、厂商原机行为、网络/服务可用或任何漏洞成立。
+完整计划、结果、沙箱报告、串口与文件哈希见 [`assets/qemu/real-run-malta/README.md`](../assets/qemu/real-run-malta/README.md)。该记录只证明「该 rootfs 在该 QEMU 配置下用户态启动到 shell」，不证明完整固件启动、厂商原机行为、网络/服务可用或任何漏洞成立。
 
 ### 12.6 当前验证边界
 
 - selftest 第 24 组仍用假 sandbox，只验证计划契约、哈希阻断与串口分类，不等于真实 QEMU 启动；
 - 真实记录使用的通用内核替代了厂商内核，不能据此推断厂商固件可启动；
 - 网络为 `none`，没有服务探测或漏洞触发；`backend_version` 在结果中为 `unverified`（独立测得 QEMU 7.2.22）；
-- Qiling 定向分支已实现（`adapter_qiling.py` + `qiling_runner.py`，固定经 `sandbox_run.py`，无宿主机回退）；Qiling 1.4.6 静态受控目标与 1.4.11 动态 `busybox` 单 applet 已有真实记录，见 `assets/qiling/real-run-static/` 与 `assets/qiling/real-run-busybox-sink/`。该分支仍只覆盖用户态单目标/单 applet，未覆盖网络、服务、多 applet 与厂商内核；不得用整机 shell 结果或 Qiling `SUCCESS` 代替漏洞结论。
+- Qiling 定向分支已实现（[`adapter_qiling.py`](../scripts/adapter_qiling.py) + [`qiling_runner.py`](../scripts/qiling_runner.py)，固定经 [`sandbox_run.py`](../scripts/sandbox_run.py)，无宿主机回退）；Qiling 1.4.6 静态受控目标与 1.4.11 动态 `busybox` 单 applet 已有真实记录，见 `assets/qiling/real-run-static/` 与 `assets/qiling/real-run-busybox-sink/`。该分支仍只覆盖用户态单目标/单 applet，未覆盖网络、服务、多 applet 与厂商内核；不得用整机 shell 结果或 Qiling `SUCCESS` 代替漏洞结论。
 
 ---
 
 ## 13. 与现有 skill 的接入
 
-- **Phase 4 的 D1**：先按本文起整机；起不来再按 `references/emulation-fuzzing.md` §3 转 Qiling / qemu-user 单二进制。
-- **快速起步**：`references/emulation-fuzzing.md` §2 有最短命令和故障表；本文是完整方法与判据。
-- **EMBA 产物**：只有已经跑过 EMBA、手里有日志时，才用 `scripts/adapter_emba.py` 离线导入；**不要为了导入去跑 EMBA**。
-- **M4 工具（已落地并有一次真实启动记录）**：`emu_plan.py` 只读探测并生成 `emulation-plan/1.0`（不执行），`emu_run.py` 经 `sandbox_run.py` 执行 QEMU 并输出 `emulation-result/1.0`，二者已接入 `contracts.py`；真实记录见 `assets/qemu/real-run-malta/`。计划 `ready` 只表示参数齐全，串口 `SUCCESS` 只表示观察到 shell/init，二者都不能当成漏洞结论。
+- **Phase 4 的 D1**：先按本文起整机；起不来再按 [`references/emulation-fuzzing.md`](emulation-fuzzing.md) §3 转 Qiling / qemu-user 单二进制。
+- **快速起步**：[`references/emulation-fuzzing.md`](emulation-fuzzing.md) §2 有最短命令和故障表；本文是完整方法与判据。
+- **EMBA 产物**：只有已经跑过 EMBA、手里有日志时，才用 [`scripts/adapter_emba.py`](../scripts/adapter_emba.py) 离线导入；**不要为了导入去跑 EMBA**。
+- **M4 工具（已落地并有一次真实启动记录）**：[`emu_plan.py`](../scripts/emu_plan.py) 只读探测并生成 `emulation-plan/1.0`（不执行），[`emu_run.py`](../scripts/emu_run.py) 经 [`sandbox_run.py`](../scripts/sandbox_run.py) 执行 QEMU 并输出 `emulation-result/1.0`，二者已接入 [`contracts.py`](../scripts/contracts.py)；真实记录见 `assets/qemu/real-run-malta/`。计划 `ready` 只表示参数齐全，串口 `SUCCESS` 只表示观察到 shell/init，二者都不能当成漏洞结论。
 
 ---
 

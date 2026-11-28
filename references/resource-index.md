@@ -42,7 +42,7 @@
 ### Static Analysis Tools（Phase 1 内容级 + Phase 3 Layer 1）
 - EMBA、FACT、Binwalk v3、Firmwalker、fwanalyzer
 - **fwhunt-scan** — UEFI 固件分析
-- **unblob**、**Checksec.sh**（加固检查；`fw_triage.py` 复刻其核心判据）
+- **unblob**、**Checksec.sh**（加固检查；[`fw_triage.py`](../scripts/fw_triage.py) 复刻其核心判据）
 - Firmware Modification Kit
 
 ### Dynamic Analysis and Emulation（Phase 4）

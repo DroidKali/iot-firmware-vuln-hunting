@@ -55,7 +55,7 @@ python scripts/fw_triage.py fw-audit/$TARGET/firmware.bin \
    - (c) bin/sh、bin/busybox、etc/init.d 至少一个存在。
 5. 提取后做四件事：文件清单、SUID/SGID、启动链、action keyword。
 
-**失败处理**：成败看产出，不看退出码。退出码非 0 但 rootfs_ok 为真只记 warning；退出码 0 但只 carve 裸块或 manifest 为空才是失败，必须换路。进程级（工具崩溃/超时/权限）与产物级（空目录/无可识别文件系统/chunk unhandled）分开记录。换路保留已获得的 carve 块、内核与 DTB。加密镜像不能靠换工具硬解，回到 Phase 1 记录为阻塞。详细判据见 firmware-ingestion.md §2.3。
+**失败处理**：成败看产出，不看退出码。退出码非 0 但 rootfs_ok 为真只记 warning；退出码 0 但只 carve 裸块或 manifest 为空才是失败，必须换路。进程级（工具崩溃/超时/权限）与产物级（空目录/无可识别文件系统/chunk unhandled）分开记录。换路保留已获得的 carve 块、内核与 DTB。加密镜像不能靠换工具硬解，回到 Phase 1 记录为阻塞。详细判据见 [firmware-ingestion.md](firmware-ingestion.md) §2.3。
 
 **退出**：rootfs 可审计，01-manifest.json 登记文件路径、大小、哈希、类型；或明确记录不可解包及原因。
 
@@ -124,7 +124,7 @@ python scripts/sink_scan.py fw-audit/$TARGET/rootfs \
 **动作**：
 
 1. 选择验证方式：整机仿真、单二进制 Qiling、模糊测试、硬件接口。
-2. 所有不可信执行经 sandbox_run.py；先做资源准入，再启动。
+2. 所有不可信执行经 [sandbox_run.py](../scripts/sandbox_run.py)；先做资源准入，再启动。
 3. 记录运行参数、镜像/内核、网络模式、请求、响应、Trace、失败原因。
 4. 回写证据与 Fact；通过状态机把候选推到 validated 或 confirmed。
 
@@ -138,7 +138,7 @@ python scripts/sink_scan.py fw-audit/$TARGET/rootfs \
 
 **动作**：
 
-1. 只从 phase5_gate.py 进入：先冻结报告 SHA256，再 strict Lint，再 Coverage，最后 Delivery。
+1. 只从 [phase5_gate.py](../scripts/phase5_gate.py) 进入：先冻结报告 SHA256，再 strict Lint，再 Coverage，最后 Delivery。
 
 ```bash
 python scripts/phase5_gate.py \
@@ -181,7 +181,7 @@ python scripts/phase5_gate.py \
 
 ## 相关文档
 
-- 阶段操作细节：firmware-ingestion.md、static-analysis.md、dynamic-analysis.md。
-- 门禁：coverage-gate.md、evidence-contracts.md。
-- 黑板与调度：blackboard.md、scheduler.md。
-- 报告：reporting.md、reporting-style.md、report-lint.md。
+- 阶段操作细节：[firmware-ingestion.md](firmware-ingestion.md)、[static-analysis.md](static-analysis.md)、[dynamic-analysis.md](dynamic-analysis.md)。
+- 门禁：[coverage-gate.md](coverage-gate.md)、[evidence-contracts.md](evidence-contracts.md)。
+- 黑板与调度：[blackboard.md](blackboard.md)、[scheduler.md](scheduler.md)。
+- 报告：[reporting.md](reporting.md)、[reporting-style.md](reporting-style.md)、[report-lint.md](report-lint.md)。

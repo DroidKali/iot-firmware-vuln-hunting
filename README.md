@@ -58,7 +58,7 @@
 6. **凭据脱敏**：报告只留指纹；完整值单独写 50-secrets.local，不提交。
 7. **CVE 命中不等于漏洞**：cve-hit 只作线索，三问成立才升 cve-reachable，动态复现才升 cve-exploitable。
 
-完整规则见 SKILL.md 与 references/coverage-gate.md。
+完整规则见 [SKILL.md](SKILL.md) 与 [references/coverage-gate.md](references/coverage-gate.md)。
 
 ## 安装
 
@@ -84,7 +84,7 @@
 前置：
 
 - Python 3.10+（核心脚本只用标准库；uv 推荐但非必需）；
-- 固件工具链按需安装（binwalk、unblob、squashfs-tools、QEMU、Qiling 等），缺失按 references/atomic-capabilities.md §11 降级；
+- 固件工具链按需安装（binwalk、unblob、squashfs-tools、QEMU、Qiling 等），缺失按 [references/atomic-capabilities.md](references/atomic-capabilities.md) §11 降级；
 - Linux、Docker 或 WSL 的体验最好；Windows 原生能跑 Python 脚本，固件工具链建议放容器；
 - 对目标固件的书面授权，写进 00-scope.md；
 - 动态验证需要 Docker 或 Podman；没有运行时则 fail-closed，不在宿主机执行。
@@ -145,14 +145,14 @@ phase5_gate 先冻结报告 SHA256，再跑 strict Lint；lint 通过才跑 Cove
 
 | 能力 | 作用 | 入口 |
 |---|---|---|
-| 黑板 | Fact/Candidate/Intent 事件、快照、哈希链 | references/blackboard.md |
-| 调度 | 规则生成 Intent、租约、重试、回溯 | references/scheduler.md |
-| 沙箱 | 不可信固件唯一执行入口，fail-closed | references/dynamic-analysis.md |
-| 仿真 | QEMU 整机、Qiling 单二进制、能力 L1–L7 | references/emulation-capability.md |
-| 证据 | supports 判据、产物三层验证 | references/evidence-contracts.md |
-| 覆盖门禁 | G1–G7、四态、扫描完整性 | references/coverage-gate.md |
-| 报告 | Lint、七区块、固定状态词 | references/report-lint.md |
-| 基准 | 合成/真实分区、P/R/F1、准入 | references/benchmark.md |
+| 黑板 | Fact/Candidate/Intent 事件、快照、哈希链 | [references/blackboard.md](references/blackboard.md) |
+| 调度 | 规则生成 Intent、租约、重试、回溯 | [references/scheduler.md](references/scheduler.md) |
+| 沙箱 | 不可信固件唯一执行入口，fail-closed | [references/dynamic-analysis.md](references/dynamic-analysis.md) |
+| 仿真 | QEMU 整机、Qiling 单二进制、能力 L1–L7 | [references/emulation-capability.md](references/emulation-capability.md) |
+| 证据 | supports 判据、产物三层验证 | [references/evidence-contracts.md](references/evidence-contracts.md) |
+| 覆盖门禁 | G1–G7、四态、扫描完整性 | [references/coverage-gate.md](references/coverage-gate.md) |
+| 报告 | Lint、七区块、固定状态词 | [references/report-lint.md](references/report-lint.md) |
+| 基准 | 合成/真实分区、P/R/F1、准入 | [references/benchmark.md](references/benchmark.md) |
 
 ## 文档导航
 
@@ -161,25 +161,25 @@ phase5_gate 先冻结报告 SHA256，再跑 strict Lint；lint 通过才跑 Cove
 | 想做什么 | 读什么 |
 |---|---|
 | 了解项目与安装 | 本文件 |
-| 看里程碑与边界 | ROADMAP.md |
-| 看数据格式 | references/data-contracts.md |
-| 看方法论 | references/methodology.md |
+| 看里程碑与边界 | [ROADMAP.md](ROADMAP.md) |
+| 看数据格式 | [references/data-contracts.md](references/data-contracts.md) |
+| 看方法论 | [references/methodology.md](references/methodology.md) |
 
 Agent 执行者：
 
 | 当前任务 | 加载 |
 |---|---|
-| 全局规则与阶段骨架 | SKILL.md |
-| 架构、权威关系与文档分工 | references/architecture.md |
-| 阶段输入/输出 | references/phase-workflow.md |
-| 采集、解包、分层 | references/firmware-ingestion.md |
-| 静态审计 | references/static-analysis.md |
-| 动态验证 | references/dynamic-analysis.md |
-| 覆盖与门禁 | references/coverage-gate.md |
-| 黑板/调度 | references/blackboard.md、references/scheduler.md |
-| 证据/报告 | references/evidence-contracts.md、references/report-lint.md |
-| 基准 | references/benchmark.md |
-| 排错 | references/troubleshooting.md |
+| 全局规则与阶段骨架 | [SKILL.md](SKILL.md) |
+| 架构、权威关系与文档分工 | [references/architecture.md](references/architecture.md) |
+| 阶段输入/输出 | [references/phase-workflow.md](references/phase-workflow.md) |
+| 采集、解包、分层 | [references/firmware-ingestion.md](references/firmware-ingestion.md) |
+| 静态审计 | [references/static-analysis.md](references/static-analysis.md) |
+| 动态验证 | [references/dynamic-analysis.md](references/dynamic-analysis.md) |
+| 覆盖与门禁 | [references/coverage-gate.md](references/coverage-gate.md) |
+| 黑板/调度 | [references/blackboard.md](references/blackboard.md)、[references/scheduler.md](references/scheduler.md) |
+| 证据/报告 | [references/evidence-contracts.md](references/evidence-contracts.md)、[references/report-lint.md](references/report-lint.md) |
+| 基准 | [references/benchmark.md](references/benchmark.md) |
+| 排错 | [references/troubleshooting.md](references/troubleshooting.md) |
 
 只加载当前任务需要的文档；范围变化再补载。不默认读全部 references。
 
@@ -193,7 +193,7 @@ Agent 执行者：
     assets/               规则库、模板、基准清单、真实运行记录
     .github/workflows/    CI
 
-脚本与行数的完整列表见 references/development-guide.md。
+脚本与行数的完整列表见 [references/development-guide.md](references/development-guide.md)。
 
 ## 已知限制
 
@@ -204,7 +204,7 @@ Agent 执行者：
 - fsync 故障注入是模拟，不是真实断电测试。
 - Windows 原生只保证 Python 脚本；固件工具链建议 Docker/WSL/Linux。
 
-边界与证据见 ROADMAP.md 与 references/emulation-capability.md。
+边界与证据见 [ROADMAP.md](ROADMAP.md) 与 [references/emulation-capability.md](references/emulation-capability.md)。
 
 ## 设计来源
 

@@ -128,7 +128,7 @@
 - watchdog 恢复机制：杀掉进程自动重启（模糊时要注意）
 - 固件内嵌的「救援/调试」后门（通过魔数包、特制 URL 直接起 shell）
 
-**确认**：`fw_triage.py` 输出的权限面 + 手工读 `init.d` 与 `hotplug` 脚本。
+**确认**：[`fw_triage.py`](../scripts/fw_triage.py) 输出的权限面 + 手工读 `init.d` 与 `hotplug` 脚本。
 
 ---
 
@@ -167,7 +167,7 @@
 
 ## 10. 运行时加固缺失
 
-`fw_triage.py` 会给出每个二进制的加固画像。判读规则：
+[`fw_triage.py`](../scripts/fw_triage.py) 会给出每个二进制的加固画像。判读规则：
 
 | 缺失项 | 影响 | 判读 |
 |---|---|---|

@@ -13,7 +13,7 @@
 | real-holdout | 已准入真实留出集 | 是 |
 | real-negative | 已准入真实负样本 | 是（FPR） |
 
-合成候选不能写入真实分区。bench_firmware_ingest.py 会拒绝：合成来源（candidate_type=synthetic, dataset_kind=synthetic）不得写入 real-dev/real-holdout/real-negative。
+合成候选不能写入真实分区。[bench_firmware_ingest.py](../scripts/bench_firmware_ingest.py) 会拒绝：合成来源（candidate_type=synthetic, dataset_kind=synthetic）不得写入 real-dev/real-holdout/real-negative。
 
 ## 2. 评测指标
 
@@ -54,13 +54,13 @@ CVE、PoC、危险函数、端口响应、LLM 推断都不能单独作为 Ground
 
 | 步骤 | 工具 | 作用 |
 |---|---|---|
-| 1 来源扫描 | adapter_iotvulbench.py / adapter_iot_vulhub.py | 只读盘点候选，输出 bench-source-candidates/1.0 |
-| 2 采集 | bench_firmware_ingest.py | 复制材料、算哈希、映射路径、写 sample.json |
-| 3 标签 | bench_label_review.py | propose → needs_review → 独立 review → reviewed |
-| 4 准入 | bench_admission.py | A–F 门禁，admission.json |
-| 5 组装 | bench_real_manifest.py | 生成 bench-manifest/1.0，调用 bench_eval 校验 |
-| 6 Holdout | bench_split_guard.py | 检查泄漏，输出 split-audit/1.0 |
-| 7 评测 | bench_eval.py | 指标、报告、基线、readiness |
+| 1 来源扫描 | [adapter_iotvulbench.py](../scripts/adapter_iotvulbench.py) / [adapter_iot_vulhub.py](../scripts/adapter_iot_vulhub.py) | 只读盘点候选，输出 bench-source-candidates/1.0 |
+| 2 采集 | [bench_firmware_ingest.py](../scripts/bench_firmware_ingest.py) | 复制材料、算哈希、映射路径、写 sample.json |
+| 3 标签 | [bench_label_review.py](../scripts/bench_label_review.py) | propose → needs_review → 独立 review → reviewed |
+| 4 准入 | [bench_admission.py](../scripts/bench_admission.py) | A–F 门禁，admission.json |
+| 5 组装 | [bench_real_manifest.py](../scripts/bench_real_manifest.py) | 生成 bench-manifest/1.0，调用 bench_eval 校验 |
+| 6 Holdout | [bench_split_guard.py](../scripts/bench_split_guard.py) | 检查泄漏，输出 split-audit/1.0 |
+| 7 评测 | [bench_eval.py](../scripts/bench_eval.py) | 指标、报告、基线、readiness |
 
 约束：不下载、不解包、不执行固件；输出 manifest 必须与 samples/ 同父级；--allow-incomplete 只能调试，不能交付。
 
@@ -84,13 +84,13 @@ python scripts/bench_eval.py evaluate --manifest assets/bench/real/manifest.json
 
 ## 8. 当前边界
 
-- assets/bench/manifest.json 是合成集（11 样本，synthetic-dev）。
+- [assets/bench/manifest.json](../assets/bench/manifest.json) 是合成集（11 样本，synthetic-dev）。
 - assets/bench/real/manifest.json 尚不存在；real_metrics 为空。
 - 在真实数据准入前，不得宣称任何厂商检出率或真实 P/R/F1。
 - 合成集只能证明流水线不回归，不能证明真实效果。
 
 ## 相关文档
 
-- 真实基准契约：benchmark-real.md。
-- 中间产物：data-contracts.md §22。
-- 采集与准入：firmware-ingestion.md、phase-workflow.md。
+- 真实基准契约：[benchmark-real.md](benchmark-real.md)。
+- 中间产物：[data-contracts.md](data-contracts.md) §22。
+- 采集与准入：[firmware-ingestion.md](firmware-ingestion.md)、[phase-workflow.md](phase-workflow.md)。

@@ -1,7 +1,7 @@
 # M4 Qiling 真实执行记录（固件 busybox 动态目标）
 
 本目录保存 2026-11-03 在 Ubuntu 24.04.5 服务器上，用真实 Docker、Qiling 1.4.11 与
-`scripts/sandbox_run.py` 执行 `scripts/adapter_qiling.py` 的原始产物。文件未改写；
+[`scripts/sandbox_run.py`](../../../scripts/sandbox_run.py) 执行 [`scripts/adapter_qiling.py`](../../../scripts/adapter_qiling.py) 的原始产物。文件未改写；
 每个产物的 sha256 见文末文件表。
 
 ## 结论
@@ -32,7 +32,7 @@ adapter_qiling` 链路，在 **1.4.11** 上复验成功；因此：
   本目录是动态 busybox 的替代记录。
 - 第一次 1.4.11 运行仍出现 `strcpy` Hook 的
   `ImportError: cannot import name 'INTEGER' from 'qiling.os.const'`。原因是 1.4.11 把
-  `INTEGER` 改名为 `INT`；`scripts/qiling_runner.py` 已增加兼容分支。本目录是修复后
+  `INTEGER` 改名为 `INT`；[`scripts/qiling_runner.py`](../../../scripts/qiling_runner.py) 已增加兼容分支。本目录是修复后
   重跑的产物，第 3 条事件为可解析的 `strcpy(dest=2146683360, src="u")`，不再带
   `_resolve_error`。
 
@@ -64,7 +64,7 @@ commit `86c927cb329993b14e2586e04d1dd7a90deee5fb`；本次记录使用的镜像 
 | 固件目录清单哈希 | — | `be146f27ed9a9ac90bb1704426e08e7304c380d35063a38d8f2e68e93b39279a` |
 
 固件哈希取原始 `upgrade-2.7.0.bin`，不因测试输入改变。清单哈希由
-`sandbox_run.py` 按相对路径排序后计算，跳过 409 个符号链接与 1 个非普通文件，
+[`sandbox_run.py`](../../../scripts/sandbox_run.py) 按相对路径排序后计算，跳过 409 个符号链接与 1 个非普通文件，
 覆盖 1,973 个文件。
 
 ## 复现
@@ -175,11 +175,11 @@ evidence 4 / facts 4 / intents 1 / emulation_results 1，`verify` 为 `ok=true`�
 - `qiling-runner.json` — 463 B — `5835e7eb06acf58d8e0edbc874b5b6501c3665fcf49ec8d2099d88cd2be10290` — 容器内 runner 报告
 - `qiling-events.jsonl` — 1,001 B — `e6b408cf145fc0178d857014079735a2497b15575a7c5f4a08bb9e894e94e611` — 4 条原始事件
 - `qiling-import.json` — 14,535 B — `ca008343aea0a9270c66c089e17d0dc520249480a2c4f834f78b80d0962021e5` — 归一化导入包（parsed，SUCCESS）
-- `qiling-import.md` — 732 B — `e7c6232bb77e0411b5ce7a03160437d577041a48ac5cf71940778af0df6a3c51` — 导入摘要
+- [`qiling-import.md`](qiling-import.md) — 732 B — `e7c6232bb77e0411b5ce7a03160437d577041a48ac5cf71940778af0df6a3c51` — 导入摘要
 - `qiling-stdout.log` — 17 B — `97224af86e4986d85049c73bf2b3ecf0ce98596d87ac4e892d31eadcb255d71f` — guest stdout
 - `qiling-stderr.log` — 0 B — `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` — guest stderr
 - `sandbox-run.json` — 3,948 B — `424b54f2975e19657420bfac21ac51ee8ac9e160d622b800578cf092a3639242` — 沙箱执行报告
-- `sandbox-run.md` — 2,442 B — `eef7c601bfa88f05ac25b68766515168670a13255d67000e7453b40331d212a4` — 沙箱执行报告（Markdown）
+- [`sandbox-run.md`](sandbox-run.md) — 2,442 B — `eef7c601bfa88f05ac25b68766515168670a13255d67000e7453b40331d212a4` — 沙箱执行报告（Markdown）
 - `sandbox-stdout.log` — 160 B — `fa372d3b8653fb65959f99a146e30fb71860df14886d5696c68ccf226be71485` — 沙箱 stdout
 - `sandbox-stderr.log` — 463 B — `6fe1f1fbfa92cf9e8a036b20710c66911864011561c1b8273e71e94ca6f5960b` — 沙箱 stderr
 

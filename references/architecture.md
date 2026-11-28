@@ -1,13 +1,13 @@
 # 架构与文档地图
 
-本文件说明审计体系的层次、权威关系与文档分工。需要执行细节时，按 SKILL.md 的路由表加载对应 Reference，不要一次读完所有文档。
+本文件说明审计体系的层次、权威关系与文档分工。需要执行细节时，按 [SKILL.md](../SKILL.md) 的路由表加载对应 Reference，不要一次读完所有文档。
 
 ## 1. 三层结构
 
 | 层 | 内容 | 位置 |
 |---|---|---|
-| 方法论层 | 什么算漏洞、什么算证据、如何选路 | references/methodology.md、vuln-conditions.md、high-order-taint.md |
-| 决策判据层 | 覆盖、状态、优先级、门禁 | scripts/coverage_gate.py、board_transitions.py、evidence_verify.py |
+| 方法论层 | 什么算漏洞、什么算证据、如何选路 | [references/methodology.md](methodology.md)、[vuln-conditions.md](vuln-conditions.md)、[high-order-taint.md](high-order-taint.md) |
+| 决策判据层 | 覆盖、状态、优先级、门禁 | [scripts/coverage_gate.py](../scripts/coverage_gate.py)、[board_transitions.py](../scripts/board_transitions.py)、[evidence_verify.py](../scripts/evidence_verify.py) |
 | 原子能力层 | 扫描、提取、仿真、模糊、报告 | scripts/*.py、assets/ |
 
 工作方式是「侦察 → 选路 → 调用 → 反馈 → 调整」，不是固定工具链。整链工具（FAT、Firmadyne、EMBA、FACT、firmwalker）只能做交叉验证，不能替代逐文件审计。
@@ -44,16 +44,16 @@
 
 | 主题 | 权威 |
 |---|---|
-| schema 与字段 | scripts/contracts.py、references/data-contracts.md |
-| 候选生命周期 | scripts/board_transitions.py |
-| 事件、快照、哈希链 | scripts/board_events.py、scripts/board_store.py |
-| 调度规则与租约 | scripts/board_scheduler.py |
-| 覆盖判定 | scripts/coverage_gate.py |
-| 证据产物验证 | scripts/evidence_verify.py |
-| 基准指标 | scripts/bench_eval.py |
-| 报告规则 | scripts/report_lint.py |
-| AI 行为约束 | SKILL.md |
-| 人类入口 | README.md |
+| schema 与字段 | [scripts/contracts.py](../scripts/contracts.py)、[references/data-contracts.md](data-contracts.md) |
+| 候选生命周期 | [scripts/board_transitions.py](../scripts/board_transitions.py) |
+| 事件、快照、哈希链 | [scripts/board_events.py](../scripts/board_events.py)、[scripts/board_store.py](../scripts/board_store.py) |
+| 调度规则与租约 | [scripts/board_scheduler.py](../scripts/board_scheduler.py) |
+| 覆盖判定 | [scripts/coverage_gate.py](../scripts/coverage_gate.py) |
+| 证据产物验证 | [scripts/evidence_verify.py](../scripts/evidence_verify.py) |
+| 基准指标 | [scripts/bench_eval.py](../scripts/bench_eval.py) |
+| 报告规则 | [scripts/report_lint.py](../scripts/report_lint.py) |
+| AI 行为约束 | [SKILL.md](../SKILL.md) |
+| 人类入口 | [README.md](../README.md) |
 
 ## 5. 对象模型（摘要）
 
@@ -66,26 +66,26 @@
 | Evidence | 可复核的证据记录 | 不能只有文字断言 |
 | GateResult | 门禁判定 | 不能手改成 PASS |
 
-字段与生命周期见 references/data-contracts.md、references/blackboard.md。
+字段与生命周期见 [references/data-contracts.md](data-contracts.md)、[references/blackboard.md](blackboard.md)。
 
 ## 6. 文档分工
 
 | 文档 | 读者 | 用途 |
 |---|---|---|
-| README.md | 人类 | 项目介绍、安装、快速开始、导航 |
-| SKILL.md | Agent | 全局规则、阶段骨架、任务路由、交付要求 |
-| references/phase-workflow.md | Agent | 每阶段输入、动作、退出条件 |
-| references/firmware-ingestion.md | Agent | Phase 0–2.5 操作细节 |
-| references/static-analysis.md | Agent | Phase 3 三层审计 |
-| references/dynamic-analysis.md | Agent | Phase 4 沙箱、仿真、模糊 |
-| references/coverage-gate.md | Agent | G1–G7、档位、判据 |
-| references/blackboard.md | Agent | 事件、快照、状态机 |
-| references/scheduler.md | Agent | 规则、租约、重试、回溯 |
-| references/evidence-contracts.md | Agent | 证据与产物验证 |
-| references/benchmark.md | Agent | 合成/真实基准 |
-| references/development-guide.md | 维护者 | 脚本、测试、CI、发布 |
-| references/troubleshooting.md | Agent | 常见失败与排错 |
-| references/methodology.md 等 | Agent | 深水区方法论，按任务加载 |
+| [README.md](../README.md) | 人类 | 项目介绍、安装、快速开始、导航 |
+| [SKILL.md](../SKILL.md) | Agent | 全局规则、阶段骨架、任务路由、交付要求 |
+| [references/phase-workflow.md](phase-workflow.md) | Agent | 每阶段输入、动作、退出条件 |
+| [references/firmware-ingestion.md](firmware-ingestion.md) | Agent | Phase 0–2.5 操作细节 |
+| [references/static-analysis.md](static-analysis.md) | Agent | Phase 3 三层审计 |
+| [references/dynamic-analysis.md](dynamic-analysis.md) | Agent | Phase 4 沙箱、仿真、模糊 |
+| [references/coverage-gate.md](coverage-gate.md) | Agent | G1–G7、档位、判据 |
+| [references/blackboard.md](blackboard.md) | Agent | 事件、快照、状态机 |
+| [references/scheduler.md](scheduler.md) | Agent | 规则、租约、重试、回溯 |
+| [references/evidence-contracts.md](evidence-contracts.md) | Agent | 证据与产物验证 |
+| [references/benchmark.md](benchmark.md) | Agent | 合成/真实基准 |
+| [references/development-guide.md](development-guide.md) | 维护者 | 脚本、测试、CI、发布 |
+| [references/troubleshooting.md](troubleshooting.md) | Agent | 常见失败与排错 |
+| [references/methodology.md](methodology.md) 等 | Agent | 深水区方法论，按任务加载 |
 
 ## 7. 不变量
 
@@ -98,7 +98,7 @@
 
 ## 8. 相关文档
 
-- SKILL.md：全局规则与路由。
-- references/data-contracts.md：26 种 schema 的字段与约束。
-- ROADMAP.md：里程碑与当前能力边界。
-- references/atomic-capabilities.md：54 项原子能力与缺失替代路径。
+- [SKILL.md](../SKILL.md)：全局规则与路由。
+- [references/data-contracts.md](data-contracts.md)：26 种 schema 的字段与约束。
+- [ROADMAP.md](../ROADMAP.md)：里程碑与当前能力边界。
+- [references/atomic-capabilities.md](atomic-capabilities.md)：54 项原子能力与缺失替代路径。

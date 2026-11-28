@@ -75,7 +75,7 @@
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | phase5 退出 2 | 参数错误/报告不可读 | 检查 --report 与 -- 后参数 |
-| lint 失败 | 缺区块/状态词/证据定位 | 按 report-lint.md 修 |
+| lint 失败 | 缺区块/状态词/证据定位 | 按 [report-lint.md](report-lint.md) 修 |
 | coverage 失败 | 覆盖或证据不足 | 回对应阶段补 |
 | REPORT_CHANGED_DURING_PHASE5 | 报告在流程中被替换 | 用同一份报告重跑 |
 | delivery BLOCKED | 上游未过 | 先修 lint/coverage |

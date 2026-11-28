@@ -2,7 +2,7 @@
 
 Phase 4 的目标：把 `validated` 的静态链路变成 `confirmed` 的可利用性结论。本文件给出决策树、具体命令、harness 写法与踩坑清单。
 
-> **`references/atomic-capabilities.md` §3.2 是权威判据**（含每个失败分支的处置），本文件是它的**展开与实现细节**，能力编号（D1–D12 / E6–E8 / B1）与之一致。SKILL.md Phase 4 §4.0 给的是主干。
+> **[`references/atomic-capabilities.md`](atomic-capabilities.md) §3.2 是权威判据**（含每个失败分支的处置），本文件是它的**展开与实现细节**，能力编号（D1–D12 / E6–E8 / B1）与之一致。[SKILL.md](../SKILL.md) Phase 4 §4.0 给的是主干。
 
 ## 1. 决策树
 
@@ -62,7 +62,7 @@ Q1 要验证的结论类型？
 
 ## 2. 整机模拟（D1：手工 qemu-system 起步；FAT / Firmadyne / FirmAE 作对照）
 
-> 完整方法论（可行性判定、rootfs 归一化、镜像构建、架构/QEMU 矩阵、启动阶梯、user-mode/TAP 选择、证据与失败分类）见 **`references/emulation-methodology.md`**；本节只给最短起步与故障表。不要把 EMBA 当作仿真的前提。
+> 完整方法论（可行性判定、rootfs 归一化、镜像构建、架构/QEMU 矩阵、启动阶梯、user-mode/TAP 选择、证据与失败分类）见 **[`references/emulation-methodology.md`](emulation-methodology.md)**；本节只给最短起步与故障表。不要把 EMBA 当作仿真的前提。
 
 ### 手工 qemu-system 起步（D1 的首选实现）
 

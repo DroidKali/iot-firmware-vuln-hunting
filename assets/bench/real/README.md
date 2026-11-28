@@ -4,8 +4,8 @@
 
 当前状态：**pending（未建立）**。目录为空是预期状态，不代表采集已完成。
 
-- 清单模板：`assets/bench/real-manifest-template.json`（`template=true`，不含任何真实/伪造样本）
-- 采集/授权/解包/复核/分区流程与错误码：`references/benchmark-real.md`
+- 清单模板：[`assets/bench/real-manifest-template.json`](../real-manifest-template.json)（`template=true`，不含任何真实/伪造样本）
+- 采集/授权/解包/复核/分区流程与错误码：[`references/benchmark-real.md`](../../../references/benchmark-real.md)
 - 真实基准就绪性由 `scripts/bench_eval.py validate --require-real-ready` 的 `readiness` 段与 `REAL_DATASET_MISSING` 等机器码判定。
 
 ## 目录约定
@@ -18,7 +18,7 @@ assets/bench/real/
 
 在真实样本完成采集、授权、解包、标注与独立复核之前：
 
-1. `assets/bench/manifest.json` 的 `dataset.real_firmware` 保持 `pending`；
+1. [`assets/bench/manifest.json`](../manifest.json) 的 `dataset.real_firmware` 保持 `pending`；
 2. 报告必须输出 `REAL_DATASET_MISSING`；
 3. 合成集（`synthetic-dev`）指标不得被表述为真实固件检出率。
 

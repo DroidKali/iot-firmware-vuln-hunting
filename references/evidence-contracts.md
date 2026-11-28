@@ -47,7 +47,7 @@ supports 的每一项：
 | parser_input | parser-input | 输入格式与字段 | dynamic/fuzzing |
 | gadget | gadget | 地址与寄存器 | static |
 
-具体类型要求的判据组合见 board_transitions.py 的 CRITERION_SUPPORT。缺一项即 CONFIRM_CRITERION_SEMANTICS；类型不匹配即 CONFIRM_CRITERION_TYPE。
+具体类型要求的判据组合见 [board_transitions.py](../scripts/board_transitions.py) 的 CRITERION_SUPPORT。缺一项即 CONFIRM_CRITERION_SEMANTICS；类型不匹配即 CONFIRM_CRITERION_TYPE。
 
 不能拿同一条 execve 记录同时充当可达性、输入来源和 sink 执行。三个判据必须分别有 supports。
 
@@ -74,7 +74,7 @@ supports[].details.artifact 记录可复核产物：
 | Semantic | 判据组合、类型、路径长度、sink 白名单 | CONFIRM_CRITERION_* |
 | Artifact | 文件存在、哈希、大小、工具、材料 | CONFIRM_ARTIFACT_* |
 
-evidence_verify.py 独立执行三层的后两层：
+[evidence_verify.py](../scripts/evidence_verify.py) 独立执行三层的后两层：
 
 ```bash
 python scripts/evidence_verify.py --evidence fw-audit/$TARGET/evidence/E-001.json \
@@ -134,4 +134,4 @@ confirmed 必须同时满足：
 - Report Lint 只查报告结构与措辞，不验证证据。
 - Delivery 只接受已通过 Lint 与 Coverage 的记录。
 
-字段细节见 data-contracts.md；判据实现见 board_transitions.py 与 evidence_verify.py。
+字段细节见 [data-contracts.md](data-contracts.md)；判据实现见 [board_transitions.py](../scripts/board_transitions.py) 与 [evidence_verify.py](../scripts/evidence_verify.py)。

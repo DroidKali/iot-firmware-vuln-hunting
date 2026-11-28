@@ -16,7 +16,7 @@
 
 | 检查 | 方法 | 结果 | 范围与证据 |
 |---|---|---|---|
-| 示例：命令注入可达性 | 执行 python scripts/report_lint.py --report assets/report-lint-sample.md，退出码 0 | Verified | usr/sbin/httpd:0x2A30；证据 E-001 |
+| 示例：命令注入可达性 | 执行 python [scripts/report_lint.py](../scripts/report_lint.py) --report assets/report-lint-sample.md，退出码 0 | Verified | usr/sbin/httpd:0x2A30；证据 E-001 |
 | 示例：真实设备复现 | 未执行 not_run（示例占位，无设备） | Implemented, Not Verified | 未执行原因见「未做」；下一步：接入真实设备日志 |
 
 **未做**

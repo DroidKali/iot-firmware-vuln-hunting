@@ -108,7 +108,7 @@ python scripts/board_scheduler.py backtrack --workspace fw-audit/$TARGET/board \
     --evidence E-004
 ```
 
-前进用 board_store.py advance，只能逐阶段。回退不是删除结论：已有 Evidence/Fact 保留，Candidate 状态按状态机重新处置。
+前进用 [board_store.py](../scripts/board_store.py) advance，只能逐阶段。回退不是删除结论：已有 Evidence/Fact 保留，Candidate 状态按状态机重新处置。
 
 ## 8. 边界
 
@@ -117,4 +117,4 @@ python scripts/board_scheduler.py backtrack --workspace fw-audit/$TARGET/board \
 - 不替代 Coverage、Evidence、Report Lint、Delivery 任一 Gate。
 - 规则是确定性 JSON，不允许自然语言隐式规则。
 
-字段与错误码见 data-contracts.md §20；事件见 blackboard.md。
+字段与错误码见 [data-contracts.md](data-contracts.md) §20；事件见 [blackboard.md](blackboard.md)。

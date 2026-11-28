@@ -98,7 +98,7 @@ python scripts/board_store.py show --workspace fw-audit/$TARGET/board \
 
 ## 7. 导入与重放
 
-board_store.py import 支持 Phase 0–5 结构化产物、EMBA 导入、Qiling 导入。导入顺序：先 Evidence，再 Fact，最后 EmulationResult；缺 Intent 的 Qiling 结果报 QILING_INTENT_MISSING。
+[board_store.py](../scripts/board_store.py) import 支持 Phase 0–5 结构化产物、EMBA 导入、Qiling 导入。导入顺序：先 Evidence，再 Fact，最后 EmulationResult；缺 Intent 的 Qiling 结果报 QILING_INTENT_MISSING。
 
 replay 从事件日志重建状态；verify 校验 seq、dedupe_key、哈希链和对象引用。发现中间行损坏时整份日志判为 EVENTS_CORRUPT，不得跳过继续。
 
@@ -113,4 +113,4 @@ replay 从事件日志重建状态；verify 校验 seq、dedupe_key、哈希链�
 - Evidence 验证独立于黑板；黑板只保存引用。
 - 报告只能引用已验证、可追溯的结论。
 
-字段与完整事件表见 data-contracts.md §12–§16。
+字段与完整事件表见 [data-contracts.md](data-contracts.md) §12–§16。

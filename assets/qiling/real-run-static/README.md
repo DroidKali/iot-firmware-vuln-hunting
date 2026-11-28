@@ -1,10 +1,10 @@
 # M4 Qiling 真实执行记录（静态 MIPS 目标）
 
-本目录保存 2026-11-02 在 Ubuntu 24.04 服务器上，用真实 Docker、Qiling 1.4.6 与 `scripts/sandbox_run.py` 执行 `scripts/adapter_qiling.py` 的原始产物。文件未改写；每个文件的 sha256 见文末文件表。
+本目录保存 2026-11-02 在 Ubuntu 24.04 服务器上，用真实 Docker、Qiling 1.4.6 与 [`scripts/sandbox_run.py`](../../../scripts/sandbox_run.py) 执行 [`scripts/adapter_qiling.py`](../../../scripts/adapter_qiling.py) 的原始产物。文件未改写；每个文件的 sha256 见文末文件表。
 
 ## 结论
 
-- **受控静态目标成功**：真实 Qiling 用户态执行了一个静态链接的 MIPS 大端测试二进制；`openat("/etc/QLTEST")` 命中 trigger marker，产生 1 条 `sink-hit` 事件、1 条 `EmulationResult`（`SUCCESS`）和 3 条 evidence / 3 条 fact；执行经 `sandbox_run.py` 的真实 Docker 隔离，`host_fallback=false`。
+- **受控静态目标成功**：真实 Qiling 用户态执行了一个静态链接的 MIPS 大端测试二进制；`openat("/etc/QLTEST")` 命中 trigger marker，产生 1 条 `sink-hit` 事件、1 条 `EmulationResult`（`SUCCESS`）和 3 条 evidence / 3 条 fact；执行经 [`sandbox_run.py`](../../../scripts/sandbox_run.py) 的真实 Docker 隔离，`host_fallback=false`。
 - **动态 busybox 已在 1.4.11 复验成功**：本目录不保留 Qiling 1.4.6 对动态 musl `busybox` 的失败产物；同一个固件 busybox 已由 `assets/qiling/real-run-busybox-sink/` 在 Qiling 1.4.11 上执行成功。1.4.6 的失败只能说明该版本/该镜像的动态加载问题，不能概括为“固件动态目标不可执行”。
 - **测试目标不是固件漏洞**：静态目标由本目录的 `qltest-static.c` 编译并放入 rootfs 的 `tmp/`，用于验证「沙箱 → Qiling → Hook → 事件过滤 → Evidence → 黑板」链路；它不能证明固件存在漏洞，也不能替代对真实固件二进制的验证。
 - **黑板端到端可用**：把 `qiling-import.json` 导入黑板后，evidence 4 / facts 4 / intents 1 / emulation_results 1，`revision=11`，`verify` 通过。
@@ -106,7 +106,7 @@ python3 "$REPO/scripts/board_store.py" import \
 ## 动态目标
 
 本目录只保留 1.4.6 的静态目标成功记录。1.4.6 对固件动态 musl `busybox` 的失败产物已删除；同一固件 busybox 在 Qiling 1.4.11 上已成功执行 `cat /etc/QLTEST`，记录见
-`assets/qiling/real-run-busybox-sink/README.md`。旧失败不能再作为“固件动态目标不可执行”的证据。
+[`assets/qiling/real-run-busybox-sink/README.md`](../real-run-busybox-sink/README.md)。旧失败不能再作为“固件动态目标不可执行”的证据。
 
 ## 文件表
 
@@ -119,7 +119,7 @@ python3 "$REPO/scripts/board_store.py" import \
 - `qiling-stdout.log` — 17 B — `97224af86e4986d85049c73bf2b3ecf0ce98596d87ac4e892d31eadcb255d71f` — guest stdout
 - `qiling-stderr.log` — 0 B — `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` — guest stderr
 - `sandbox-run.json` — 3,914 B — `dabe55c82e378052bc343df58daf39cda768693168b4f264a4711e30385c4a4c` — 沙箱执行报告
-- `sandbox-run.md` — 2,408 B — `5bbf614a4cc265cbabc1196b42ac5c00be8b1edb4ad23feecdc0a9f54f64fd22` — 沙箱执行报告（Markdown）
+- [`sandbox-run.md`](sandbox-run.md) — 2,408 B — `5bbf614a4cc265cbabc1196b42ac5c00be8b1edb4ad23feecdc0a9f54f64fd22` — 沙箱执行报告（Markdown）
 - `qltest-static.c` — 522 B — `401731842277f6ce7ab94d57de840a1cc42ee090b2a6430a390eccae533058c9` — 测试源码
 
 黑板快照（`board/`）：

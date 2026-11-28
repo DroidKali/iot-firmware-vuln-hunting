@@ -4,7 +4,7 @@
 >
 > **为什么不直接报**：固件里 `system()`、`strcpy()` 遍地都是——工具一扫几百条。**「危险调用的存在」和「漏洞的成立」之间隔着 N 个条件**。本表就是把「还差什么」显式化。
 >
-> 这与 `references/vuln-taxonomy.md` 互补：taxonomy 管「去哪些攻击面找」，本表管「找到之后怎么判定成立」。
+> 这与 [`references/vuln-taxonomy.md`](vuln-taxonomy.md) 互补：taxonomy 管「去哪些攻击面找」，本表管「找到之后怎么判定成立」。
 
 ## 0. 通用四问（每个候选都必须过）
 
@@ -15,9 +15,9 @@
 | Q1 | **代码存在吗？** 该功能/函数真被编译进固件了吗（不是被裁剪/未启用）？ | 整个候选作废 | 字符串/符号/反汇编里定位该函数本体；不是只看版本号 |
 | Q2 | **可达吗？** 从外部入口真能走到这条路径（不是死代码/调试残留）？ | 降 `HYPOTHESIS` | 从入口（Web handler / socket recv / ioctl / 文件解析）正向溯源，或从 sink 反向追到入口 |
 | Q3 | **输入可控吗？** 参数真由外部输入决定，且未被过滤/限长？ | 降 `HYPOTHESIS` | 追参数来源；查有无 `strncpy`/白名单/长度检查 |
-| Q4 | **防护状态如何？** 运行时缓解措施（NX / Canary / ASLR / PIE / RELRO / FORTIFY）对该利用路径是否构成实际阻断？ | 影响可利用性评级 | `checksec` 类画像；`fw_triage.py` 已产出 |
+| Q4 | **防护状态如何？** 运行时缓解措施（NX / Canary / ASLR / PIE / RELRO / FORTIFY）对该利用路径是否构成实际阻断？ | 影响可利用性评级 | `checksec` 类画像；[`fw_triage.py`](../scripts/fw_triage.py) 已产出 |
 
-**这四问对应 `methodology.md` §4 的「禁止清单」**：四问全「是」才有资格谈 `CONFIRMED`。
+**这四问对应 [`methodology.md`](methodology.md) §4 的「禁止清单」**：四问全「是」才有资格谈 `CONFIRMED`。
 
 ---
 
@@ -386,8 +386,8 @@ rg -n --pcre2 '(eval|new Function|innerHTML)' rootfs/www -g '*.js' 2>/dev/null
 
 | 工具输出 | 对应本表哪一节 | 注意 |
 |---|---|---|
-| `sink_scan.py` P0 命中（`system`/`strcpy`） | §1 / §2 | 是**候选**，不是漏洞——必须过四问 |
+| [`sink_scan.py`](../scripts/sink_scan.py) P0 命中（`system`/`strcpy`） | §1 / §2 | 是**候选**，不是漏洞——必须过四问 |
 | `mithril --cve` 组件命中 | §8 / 各节 Q1 | 先看 Q1「代码存在吗」，不存在直接作废 |
 | `fat taint` 污点结果 | §1 / §2 / §5 | 污点「可达」≠「可控且未过滤」，仍需 §中过滤检查 |
-| `checksec` / `fw_triage.py` 加固画像 | Q4 | 只影响**评级**，不影响「是不是漏洞」 |
+| `checksec` / [`fw_triage.py`](../scripts/fw_triage.py) 加固画像 | Q4 | 只影响**评级**，不影响「是不是漏洞」 |
 | Layer 1 P1（认证/OTA/SSL 线索） | §3 / §6 | 正是工具看不见的类别，必须 Track B 人工核 |

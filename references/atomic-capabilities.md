@@ -6,7 +6,7 @@
 
 | 层 | 固化什么 | 承载文件 |
 |---|---|---|
-| **方法论层** | 决策逻辑、优先级、证据标准、降级与交付规范 | `SKILL.md` 七条铁律 · `references/methodology.md`（EALB / 三轨审计 / B1–B12）· `references/reporting.md`（DKTSS / 工作简报 + 7 个技术区块） |
+| **方法论层** | 决策逻辑、优先级、证据标准、降级与交付规范 | [`SKILL.md`](../SKILL.md) 七条铁律 · [`references/methodology.md`](methodology.md)（EALB / 三轨审计 / B1–B12）· [`references/reporting.md`](reporting.md)（DKTSS / 工作简报 + 7 个技术区块） |
 | **决策判据层** | **识别到什么特征 → 走哪条路**（含失败信号与回退条件） | **本文件 §3**（Phase 1 提取选路树、Phase 4 仿真选路树） |
 | **原子能力层** | **单个可调用的操作**（能力、实现方式、输入输出） | **本文件 §1、§4–§9** |
 
@@ -22,7 +22,7 @@ FAT / Firmadyne / FirmAE / EMBA / FACT 这类工具的本质，是**把一整套
 
 它们的「成功率」是用大量启发式修补堆出来的，**依赖问题、兼容性问题、内核匹配问题都是这个设计模式的副产品**。更关键的是：**它们在替 Agent 做决策**——而设备是 ar71xx 还是 ipq40xx、文件系统是 squashfs 还是 UBIFS、内核是 4.14 还是 5.10、用户态是 BusyBox 还是完整 coreutils，这些差异恰恰决定了分析路径。
 
-> **定式**：整链工具只有一个合法位置——**跑通主路径之后，用作交叉验证基线**（§10.2）。它不是 Phase 1/4 的主路径，且它的输出必须按「线索而非结论」处理（见 SKILL.md 铁律 7 与 `references/reporting.md` 第 ⑥ 区块）。
+> **定式**：整链工具只有一个合法位置——**跑通主路径之后，用作交叉验证基线**（§10.2）。它不是 Phase 1/4 的主路径，且它的输出必须按「线索而非结论」处理（见 [SKILL.md](../SKILL.md) 铁律 7 与 [`references/reporting.md`](reporting.md) 第 ⑥ 区块）。
 
 ### 0.2 本文件怎么读
 
@@ -90,13 +90,13 @@ uv run script.py                         # 用项目环境跑
 
 ### 1.1 索引与本文件的关系
 
-`tool_index.py` 不是第二套能力清单，它只是本文件 §2 的**运行时投影**：能力编号、首选实现和 fallback 仍以本文件为准，索引负责回答「这台机器上实际能跑哪几个」。
+[`tool_index.py`](../scripts/tool_index.py) 不是第二套能力清单，它只是本文件 §2 的**运行时投影**：能力编号、首选实现和 fallback 仍以本文件为准，索引负责回答「这台机器上实际能跑哪几个」。
 
 - 一个能力可能登记多个实现。`status=available` 表示首选实现（`primary`）在；`degraded` 表示首选缺失但还有替代；`missing` 表示登记的实现在本次探测范围内全缺；`manual` 表示该能力本来就没有工具实现（如物理故障注入），不是安装失败。
 - `--only` / `--profile` 只统计本次选中的工具，所以同一个能力在不同调用里可能显示不同状态。局部索引不能当作全量环境结论。
 - 缺失时先看 `fallback.tools` 与 `fallback.impact`：能替代就替代，并在报告里写明降级；没有替代路径时再按 `docs` 安装，或向用户说明该能力不可用。
 - `--require` 用在「已经确定必须用某个实现」之后；不要在侦察前把整张推荐表都设成硬门槛。
-- 注册表（41 个工具）在 `assets/tool-registry.json`（`tool-registry/1.0`），与本文件 §2 的能力映射必须同步维护；新增/删除实现时只改该 JSON 的工具/能力条目与本节，不改 Python。`tool_index.py` 只做加载、校验、探测与渲染，注册表缺文件/坏 JSON/未知字段/悬空引用会退出 2；selftest 第 28 组（工具索引部分自第 27 组起，现整体为 28 组）校验索引产物契约与注册表 fail-closed。
+- 注册表（41 个工具）在 [`assets/tool-registry.json`](../assets/tool-registry.json)（`tool-registry/1.0`），与本文件 §2 的能力映射必须同步维护；新增/删除实现时只改该 JSON 的工具/能力条目与本节，不改 Python。[`tool_index.py`](../scripts/tool_index.py) 只做加载、校验、探测与渲染，注册表缺文件/坏 JSON/未知字段/悬空引用会退出 2；selftest 第 28 组（工具索引部分自第 27 组起，现整体为 28 组）校验索引产物契约与注册表 fail-closed。
 
 **环境矩阵**（决定用哪条执行通道）：
 
@@ -106,7 +106,7 @@ uv run script.py                         # 用项目环境跑
 | Docker | ★★★★★ | 推荐。unblob 官方镜像自带全部解包器；`docker run --rm -v "$PWD:/data" -w /data ghcr.io/onekey-sec/unblob:latest /data/firmware.bin` |
 | WSL2 | ★★★★ | 可用，注意 `/mnt/c` 上执行大文件解包会慢 |
 | AttifyOS / EmbedOS / IoT Pentesting OS | ★★★★★ | 预装 Attify 全家桶 |
-| Windows 原生 | ★★ | 本 skill 的 22 个 Python 脚本能原生跑（工具链缺口由 `tool_index.py` 报告）；其余走 Docker 或 Linux 主机 |
+| Windows 原生 | ★★ | 本 skill 的 22 个 Python 脚本能原生跑（工具链缺口由 [`tool_index.py`](../scripts/tool_index.py) 报告）；其余走 Docker 或 Linux 主机 |
 
 ---
 
@@ -146,14 +146,14 @@ uv run script.py                         # 用项目环境跑
 | C3 | **组件 CVE 比对** | `mithril --cve`（离线本地镜像，带 CISA KEV / EPSS） | rootfs → 版本区间命中（**只有 cve-hit，非漏洞**） |
 | C4 | **启动与信任姿态** | `mithril --boot`、`--keys` | rootfs / BIOS → U-Boot env、Secure Boot 姿态、公钥弱点 |
 | C5 | **许可证与文件来源** | `mithril --licenses` | rootfs → 许可证清单与文件位置 |
-| C6 | **源码 / 脚本结构级扫描（二次过滤）** | `ast-grep`（`sg`）/ `semgrep`，由 `sink_scan.py` 的 `structural` 规则驱动 | 正则命中的脚本/web 文件 → 结构确认后的真实调用点（剔除注释/字符串误报）；对剥离符号的 ELF **不适用**（见 §3.3 / §5.2） |
+| C6 | **源码 / 脚本结构级扫描（二次过滤）** | `ast-grep`（`sg`）/ `semgrep`，由 [`sink_scan.py`](../scripts/sink_scan.py) 的 `structural` 规则驱动 | 正则命中的脚本/web 文件 → 结构确认后的真实调用点（剔除注释/字符串误报）；对剥离符号的 ELF **不适用**（见 §3.3 / §5.2） |
 
 ### 2.4 文件系统侦察（FS Triage）
 
 | # | 原子能力 | 实现方式 | 输入 → 输出 |
 |---|---|---|---|
 | F1 | **文件类型清单** | `fd -t f -x file {}` | rootfs → 类型分布（定位 ELF / 脚本 / 数据库） |
-| F2 | **SUID / SGID 与权限异常** | `fd` + `test -u/-g`、`fw_triage.py`（Windows 上权限位不可靠时用它） | rootfs → 提权面清单 |
+| F2 | **SUID / SGID 与权限异常** | `fd` + `test -u/-g`、[`fw_triage.py`](../scripts/fw_triage.py)（Windows 上权限位不可靠时用它） | rootfs → 提权面清单 |
 | F3 | **启动链读取** | 读 `etc/init.d/*`、`rc.d`、`inittab`、`rcS`、`rc.local`、`hotplug`、`/etc/config/*` | rootfs → **攻击面地图**（谁真正在跑） |
 | F4 | **动作关键字枚举** | `rg -o -N '"[A-Z][A-Za-z0-9_]{3,}"' web/ \| sort -u` | Web 前端 / 脚本 → 请求动作名 → 入口文件/二进制的映射 |
 | F5 | **硬编码凭据与 URL 面** | `rg` 规则集 + `mithril` | rootfs → 云侧对接面、后门口令 |
@@ -165,11 +165,11 @@ uv run script.py                         # 用项目环境跑
 |---|---|---|---|
 | B1 | **架构与 ABI 识别** | `readelf -h`（Machine/Class/Data/e_flags）、`file` | ELF → 架构、端序、浮点 ABI（决定用哪种 qemu/仿真后端） |
 | B2 | **符号与导入表** | `readelf -s -d`、`nm -D --undefined-only`、`strings -a -t x` | ELF → 危险符号及其调用点候选 |
-| B3 | **危险符号与调用点定位** | `radare2`（`axt @ sym.imp.system`）、`fw_triage.py`、`sink_scan.py` | ELF → sink 站点清单（含实参形态：字面量/`%s`/间接） |
+| B3 | **危险符号与调用点定位** | `radare2`（`axt @ sym.imp.system`）、[`fw_triage.py`](../scripts/fw_triage.py)、[`sink_scan.py`](../scripts/sink_scan.py) | ELF → sink 站点清单（含实参形态：字面量/`%s`/间接） |
 | B4 | **反编译与 xref 追链** | IDA MCP（`execute_python` + `ida-domain`）→ Ghidra 无头 → radare2 手工 → `objdump`+`strings` | ELF + 地址 → 调用链（字符串锚点 → 引用点 → 调用者） |
 | B5 | **分发入口表枚举** | 找 `.cgi`/`.asp` 名表与函数指针数组（`fat handler-table`、自写 IDAPython/radare2 脚本） | ELF → 「URL 路径 → 处理函数」全表（**覆盖率门禁 G4 的依据**） |
 | B6 | **数据流 / 污点追踪** | 人工三跳追链 + IDA MCP、`fat taint --sink-candidates` | 二进制 + sink 地址 → source→sink 路径或「不可达」结论 |
-| B7 | **跨请求污点配对** | 写面枚举（§2.4 F6）→ 读端枚举 → 反向溯源（见 SKILL.md Phase 3 Track C） | NVRAM 键改写点 + 读入点 → 跨请求链 |
+| B7 | **跨请求污点配对** | 写面枚举（§2.4 F6）→ 读端枚举 → 反向溯源（见 [SKILL.md](../SKILL.md) Phase 3 Track C） | NVRAM 键改写点 + 读入点 → 跨请求链 |
 | B8 | **二进制比对定位补丁** | `BinDiff` / `Diaphora` / `Ghidriff`、`fat inspect update` | 旧版 + 新版固件 → 差异函数 → 疑似被修漏洞（⑥→④ 的入口之一） |
 | B9 | **FLIRT / 库函数识别** | `db.signature_files.apply(sig)`、Ghidra FID | 剥离符号的 ELF → 识别出的库函数（降低分析量） |
 
@@ -316,7 +316,7 @@ Q1 要验证的是哪一类结论？
 
 1. **反馈优先于重试。** 启动失败先去读输出（dmesg/串口/strace），定位到具体原因再针对性修补；「换个仿真器重跑」是最后手段。
 2. **不要为 fuzzing 而 fuzzing。** 只有 finding 类型是**内存破坏**、且静态链路已证可达时才开 AFL++。命令注入/认证绕过/路径穿越/逻辑缺陷用 D7 hook 看参数即可——这不是「跑崩了才算」，而是「参数到没到 sink」。对这类问题开 fuzzer 是纯浪费预算。
-3. **每条 HYPOTHESIS 都要落明确结论。** 升成 CONFIRMED，或写清「为何当前条件下不可验证」并保持 HYPOTHESIS。禁止用「未验证」当作无限期搁置的借口（见 SKILL.md 铁律 5）。
+3. **每条 HYPOTHESIS 都要落明确结论。** 升成 CONFIRMED，或写清「为何当前条件下不可验证」并保持 HYPOTHESIS。禁止用「未验证」当作无限期搁置的借口（见 [SKILL.md](../SKILL.md) 铁律 5）。
 4. **交叉验证要有，但不能替代主路径。** 想用整链工具做第二意见 → 见 §10.2，其输出按线索处理。
 
 **三种 fuzz 模式速览**（同一套命令，模式决定插桩方式）：
@@ -329,7 +329,7 @@ Q1 要验证的是哪一类结论？
 
 ### 3.3 Phase 3 · Layer 1 引擎选路（脚本 / web 目标的结构级二次过滤）
 
-Layer 1 的主引擎永远是**正则初筛**（`sink_scan.py` + `sink-rules.json` 的 `patterns`）：快、全量、不限语言。但对**脚本 / web 目标**，正则有一个结构性缺陷——**分不清「代码」与「注释 / 字符串」**：
+Layer 1 的主引擎永远是**正则初筛**（[`sink_scan.py`](../scripts/sink_scan.py) + `sink-rules.json` 的 `patterns`）：快、全量、不限语言。但对**脚本 / web 目标**，正则有一个结构性缺陷——**分不清「代码」与「注释 / 字符串」**：
 
 ```bash
 # 下面三行正则都会命中 system(
@@ -455,7 +455,7 @@ mithril --rules my.json <dir>     # 用户自定义规则
   - 所有 `--cve` 结果状态一律先标 `cve-hit`，措辞「疑似…尚未验证可达性」
   - 写入 `20-findings-candidates.jsonl` 时 `track="component"`、`confidence="candidate"`
   - **不计入漏洞总数、不打 CVSS、不映射 P0-P3**，报告里单列「组件风险（未验证）」区块
-  - 升级为漏洞必须补齐三项检查：**代码在** + **可达** + **未修复**。详见 `references/reporting.md` 第 ⑥ 区块与 SKILL.md 铁律 7
+  - 升级为漏洞必须补齐三项检查：**代码在** + **可达** + **未修复**。详见 [`references/reporting.md`](reporting.md) 第 ⑥ 区块与 [SKILL.md](../SKILL.md) 铁律 7
 - 全程离线、无网络调用（除 `--fetch-db` / `--update-db`），可气隙运行。
 
 ### 5.2 结构级脚本扫描（C6 的实现：ast-grep / semgrep）
@@ -498,7 +498,7 @@ semgrep -e 'system(...)' --lang php --json webs/x.php        # 单模式检索
 - semgrep 扫大目录时**文件定位阶段会显著变慢**（上万文件级达分钟级）。**只对 T1/T2 的脚本与 web 目录运行**，不要全量扫 rootfs；必要时用 `--max-target-bytes` 限单文件大小。
 - 两个引擎的规则语法**互不兼容**：ast-grep 是「模式即代码」，semgrep 是 YAML + 专用模式语法。**不要试图共用一套规则文件**。
 - 引擎可执行文件通过 `--ast-grep-bin` / `--semgrep-bin` 指定；`engine_status.engines` 会记录实际解析到的路径。
-- **隔离（A06）**：`sink_scan.py` 默认 `--analyzer-mode none`，不把固件字节交给外部分析器。`sandbox` 模式经 `sandbox_run.py` 在容器内运行 ast-grep / semgrep（`--network none`、固件只读、资源上限），需要 `--analyzer-image`；`host` 模式必须显式 `--i-understand-analyzer-host-risk`，且 `engine_status.isolation.host_execution=explicit-opt-in` 会被门禁记为 `analyzer-host` 硬缺口（`LAYER1_ANALYZER_HOST`）。`isolation` 同时记录 mode / image / network / firmware_mount / last_run。
+- **隔离（A06）**：[`sink_scan.py`](../scripts/sink_scan.py) 默认 `--analyzer-mode none`，不把固件字节交给外部分析器。`sandbox` 模式经 [`sandbox_run.py`](../scripts/sandbox_run.py) 在容器内运行 ast-grep / semgrep（`--network none`、固件只读、资源上限），需要 `--analyzer-image`；`host` 模式必须显式 `--i-understand-analyzer-host-risk`，且 `engine_status.isolation.host_execution=explicit-opt-in` 会被门禁记为 `analyzer-host` 硬缺口（`LAYER1_ANALYZER_HOST`）。`isolation` 同时记录 mode / image / network / firmware_mount / last_run。
 - 新增规则必须先用 `--only-rule <id>` 跑通再进流水线。
 
 ---
@@ -509,7 +509,7 @@ semgrep -e 'system(...)' --lang php --json webs/x.php        # 单模式检索
 |---|---|---|
 | B1 架构识别 | binutils / `file` | `readelf -h` 看 `Machine`/`Class`/`Data`；ARM 看 `Tag_ABI_VFP_args`；MIPS 看 `e_flags` 的 ABI（o32/n32/n64） |
 | B2 符号与导入 | binutils | `readelf -d/-s/-l`、`nm -D --undefined-only`、`strings -a -t x` |
-| B3 sink 定位 | radare2 / rizin / `fw_triage.py` | `r2 -A -q -c 'aaa; axt @ sym.imp.system' bin`；`afl` 列函数；`pdf` 反汇编；`/x` 搜字节；`izz` 列字符串 |
+| B3 sink 定位 | radare2 / rizin / [`fw_triage.py`](../scripts/fw_triage.py) | `r2 -A -q -c 'aaa; axt @ sym.imp.system' bin`；`afl` 列函数；`pdf` 反汇编；`/x` 搜字节；`izz` 列字符串 |
 | B4 反编译追链 | Ghidra 无头 | `analyzeHeadless <projdir> <name> -import bin -postScript X.java -processor ARM:LE:32:v7` |
 | B6 数据流 | angr | 符号执行找可达路径（`find=`/`avoid=`） |
 | B9 库识别 | FLIRT / Ghidra FID | 剥离符号时的救命手段 |
@@ -633,7 +633,7 @@ qltool run -f ./b --rootfs ./rootfs --coverage-format drcov --coverage-file b.co
 | PANDA / S2E / SymQEMU | 记录回放、选择性符号执行 |
 | FirmWire | 基带固件仿真 |
 
-> 整机模拟起不来的细节排查清单（按出现频率排序）见 `references/emulation-fuzzing.md` §2。
+> 整机模拟起不来的细节排查清单（按出现频率排序）见 [`references/emulation-fuzzing.md`](emulation-fuzzing.md) §2。
 
 ### 7.3 AFL++（D10 的实现）
 
@@ -669,7 +669,7 @@ afl-showmap -o map -- ./target @@           # 覆盖率确认
 | 云侧 | `CloudFox`、`S3Scanner`、`Pacu`、`ScoutSuite`、`Prowler` |
 | 情报（N4） | Shodan、Censys、ZoomEye、BinaryEdge、FCC ID Database |
 
-详细用法与仿真侧配合见 `references/resource-index.md`。
+详细用法与仿真侧配合见 [`references/resource-index.md`](resource-index.md)。
 
 ---
 
@@ -699,7 +699,7 @@ afl-showmap -o map -- ./target @@           # 覆盖率确认
 - ETSI EN 303 645（消费级 IoT 基线）
 - NISTIR 8259 / NIST SP 800-213
 - Compiler Options Hardening Guide for C and C++（加固选项对照）
-- `checksec.sh`（常规二进制加固检查；本 skill 的 `fw_triage.py` 用纯 Python 复刻其核心判据）
+- `checksec.sh`（常规二进制加固检查；本 skill 的 [`fw_triage.py`](../scripts/fw_triage.py) 用纯 Python 复刻其核心判据）
 
 ### 10.2 整链自动化工具：只做交叉验证基线
 

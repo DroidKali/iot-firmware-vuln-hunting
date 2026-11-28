@@ -56,9 +56,9 @@ Bridge 输出里的 `other_get` 只表示「**读发生在另一个二进制**�
 
 | 阶段 | Bridge 做什么 | 产物 | 本 skill 对应 |
 |---|---|---|---|
-| **① 入口点** | 识别 AEH（动作入口处理器）+ IPF（用户可控输入的解析函数） | `pre.txt`（边界二进制 / AEH / IPF） | Phase 2 动作关键字枚举 + Phase 3 Track A 的 source 识别；词表见 `assets/ipc-functions.json` |
-| **② BDG** | 以 IPF 为源、IPC 写为汇（第一段）；以 IPC 读为源、危险函数为汇（第二段）；按存储键 join | `BDG.txt` | `scripts/taint_graph.py` 的 `keys/chains` |
-| **③ ADG** | 跨二进制、跨库追踪 action handler 之间的**控制流**转移（它给出「哪个前端 action 触发了 rc 里的读」） | `action_result_maps.txt` | `taint_graph.py` 的 `adg` + facts 的 `trigger_action` / `via_control` |
+| **① 入口点** | 识别 AEH（动作入口处理器）+ IPF（用户可控输入的解析函数） | `pre.txt`（边界二进制 / AEH / IPF） | Phase 2 动作关键字枚举 + Phase 3 Track A 的 source 识别；词表见 [`assets/ipc-functions.json`](../assets/ipc-functions.json) |
+| **② BDG** | 以 IPF 为源、IPC 写为汇（第一段）；以 IPC 读为源、危险函数为汇（第二段）；按存储键 join | `BDG.txt` | [`scripts/taint_graph.py`](../scripts/taint_graph.py) 的 `keys/chains` |
+| **③ ADG** | 跨二进制、跨库追踪 action handler 之间的**控制流**转移（它给出「哪个前端 action 触发了 rc 里的读」） | `action_result_maps.txt` | [`taint_graph.py`](../scripts/taint_graph.py) 的 `adg` + facts 的 `trigger_action` / `via_control` |
 | **结论** | BDG × ADG ⇒ 高阶候选 | `vuln_result.txt` | `taint-graph.json` + 门禁 G7 |
 
 三者关系是**串行依赖**，不能跳：没有 AEH 就不知道「action A/B」是什么；没有 ADG 就不知道请求 2 是怎么被触发的（可能根本没有外部入口）。
@@ -263,7 +263,7 @@ ADG 的节点是 `(二进制, 接口类型, action_key)`，边是控制转移。
 
 ## 9. 产物 → 门禁：`taint-graph.json` 与 G7
 
-`scripts/taint_graph.py` 把上面的结论固定成图，`coverage_gate.py --taint-graph` 按 §0 的 C1–C4 否决。
+[`scripts/taint_graph.py`](../scripts/taint_graph.py) 把上面的结论固定成图，`coverage_gate.py --taint-graph` 按 §0 的 C1–C4 否决。
 
 ```bash
 # 1) 从反编译产物恢复常量键，得到 facts 骨架
@@ -321,7 +321,7 @@ facts 的最小形状：
 | handler 定界 | 符号执行 | 用比较链的可达块集近似（§2.2），置信度降为 **HYPOTHESIS** |
 | socket 角色 | SE 恢复 `IP:port` | 读初始化脚本 / `netstat` 基线 / 配置里的默认端口，标 `inferred` |
 
-**降级不是可耻的事，含糊才是。** 凡是没做到 C1–C5 的，一律写成 `HYPOTHESIS` 并说明缺哪一环——`vuln-conditions.md` 的成立条件表就是为此存在的。
+**降级不是可耻的事，含糊才是。** 凡是没做到 C1–C5 的，一律写成 `HYPOTHESIS` 并说明缺哪一环——[`vuln-conditions.md`](vuln-conditions.md) 的成立条件表就是为此存在的。
 
 ## 11. 已知边界（照抄会踩的坑）
 
@@ -374,5 +374,5 @@ facts 的最小形状：
 - 论文：IEEE S&P 2026, pp. 3320–3339（`conf/sp/PengLZCLYZ26`）
 - Artifact：<https://zenodo.org/records/17232400>（`10.5281/zenodo.17232400`，14.3 GB，含 44 个固件）
 - 本文对照的源码（镜像内路径）：`/home/action_transfer_paper.py`、`/home/action_handler_infer.py`、`/home/arg_parse.py`、`/home/bash_parse.py`、`/home/dataflow/security_check.py`、`/IPC_SE/*`
-- 词表：`assets/ipc-functions.json`（IPC 原语 / sink / IPF / 阈值，均取自上述代码）
-- 门禁：`scripts/coverage_gate.py`（G6 文字判据、G7 图判据）
+- 词表：[`assets/ipc-functions.json`](../assets/ipc-functions.json)（IPC 原语 / sink / IPF / 阈值，均取自上述代码）
+- 门禁：[`scripts/coverage_gate.py`](../scripts/coverage_gate.py)（G6 文字判据、G7 图判据）

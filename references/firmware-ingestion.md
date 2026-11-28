@@ -1,6 +1,6 @@
 # 固件采集、解包与分层（Phase 0–2.5）
 
-本文件是阶段操作细节。阶段骨架见 phase-workflow.md；方法论见 methodology.md。
+本文件是阶段操作细节。阶段骨架见 [phase-workflow.md](phase-workflow.md)；方法论见 [methodology.md](methodology.md)。
 
 ## 1. Phase 0：先确认能不能审
 
@@ -14,11 +14,11 @@
 python scripts/tool_index.py --profile all --out fw-audit/$TARGET/00-tool-index.json
 ```
 
-tool_index.py 输出 tool-index/1.0：41 个工具、54 项能力，含 PATH 之外的 ~/.local/bin 等位置。registry 损坏、未知字段、重复 ID 或悬空能力引用时 fail-closed，退出 2，不返回空清单。--require 指定能力缺失时退出 3。
+[tool_index.py](../scripts/tool_index.py) 输出 tool-index/1.0：41 个工具、54 项能力，含 PATH 之外的 ~/.local/bin 等位置。registry 损坏、未知字段、重复 ID 或悬空能力引用时 fail-closed，退出 2，不返回空清单。--require 指定能力缺失时退出 3。
 
 --install 默认只打印固定安装配方；实际安装必须加 --yes 显式确认。自动安装只覆盖固定配方；moria、Ghidra、radare2 等只给官方文档，不自动下载。IDA MCP 固定来源为 HexRaysSA/ida-mcp，安装命令是 uvx ida-hcli mcp install；ida-mcp 没有 --version，只能以 --help 探测。
 
-工具缺失不是失败，但必须写成限制，并给出降级路径（atomic-capabilities.md §11）。本机基线优先 fd、rg、sg、uv；只能用 GNU 工具时写清差异。进入目标 rootfs 后以固件自带 busybox 为准，不使用宿主 GNU 扩展。不得假设工具存在，也不要为了「工具齐全」安装 FAT、EMBA 的整条工具链；它们只能作交叉验证。
+工具缺失不是失败，但必须写成限制，并给出降级路径（[atomic-capabilities.md](atomic-capabilities.md) §11）。本机基线优先 fd、rg、sg、uv；只能用 GNU 工具时写清差异。进入目标 rootfs 后以固件自带 busybox 为准，不使用宿主 GNU 扩展。不得假设工具存在，也不要为了「工具齐全」安装 FAT、EMBA 的整条工具链；它们只能作交叉验证。
 
 ### 1.3 文件级度量
 
@@ -111,7 +111,7 @@ mithril --secrets --sbom --cve --boot --keys fw-audit/$TARGET/01-extract
 
 ### 3.1 Tier 规则
 
-规则以 assets/tier-rules.json 为准；顺序匹配只有 R0、R2–R6，每个文件命中即停，R5 兜底永远最后。R1/R1b/R1c 是匹配后的动态提升，R7 是 P2/P3 的复核标记，都不参与顺序匹配。
+规则以 [assets/tier-rules.json](../assets/tier-rules.json) 为准；顺序匹配只有 R0、R2–R6，每个文件命中即停，R5 兜底永远最后。R1/R1b/R1c 是匹配后的动态提升，R7 是 P2/P3 的复核标记，都不参与顺序匹配。
 
 | 规则 | 对象 | 结果 |
 |---|---|---|
@@ -174,7 +174,7 @@ python scripts/fw_triage.py --rootfs fw-audit/$TARGET/rootfs \
 
 ## 相关文档
 
-- 阶段骨架：phase-workflow.md。
-- 静态审计：static-analysis.md。
-- 能力与工具：atomic-capabilities.md、resource-index.md。
-- 方法论：methodology.md。
+- 阶段骨架：[phase-workflow.md](phase-workflow.md)。
+- 静态审计：[static-analysis.md](static-analysis.md)。
+- 能力与工具：[atomic-capabilities.md](atomic-capabilities.md)、[resource-index.md](resource-index.md)。
+- 方法论：[methodology.md](methodology.md)。

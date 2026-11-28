@@ -1,6 +1,6 @@
 # 仿真能力阶梯（Emulation Capability Ladder）
 
-本文件定义「仿真到底证明了什么」。它不替代 `references/emulation-methodology.md` 的
+本文件定义「仿真到底证明了什么」。它不替代 [`references/emulation-methodology.md`](emulation-methodology.md) 的
 操作步骤，也不把计划、适配器或日志解析当成执行结果。任何一级的声明都必须有对应的
 运行记录；没有记录就是未验证，不能用「应该能跑」「服务可达」推断。
 
@@ -108,7 +108,7 @@
 
 ## 7. 服务级运行记录（L3/L4）
 
-`assets/emulation-run-record-template.json` 是记录模板，不是运行结果。模板中的
+[`assets/emulation-run-record-template.json`](../assets/emulation-run-record-template.json) 是记录模板，不是运行结果。模板中的
 `status` 必须由实际执行改写；保留 `NOT_RUN` 或 `BLOCKED` 时，不得用它声明
 任何级别。
 

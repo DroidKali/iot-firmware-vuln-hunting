@@ -1,7 +1,7 @@
 # EMBA 产物格式夹具
 
 这组文件按 EMBA master 的日志布局与字段顺序构造，用于离线验证
-`scripts/adapter_emba.py` 的解析、稳定输出与失败关闭：
+[`scripts/adapter_emba.py`](../../scripts/adapter_emba.py) 的解析、稳定输出与失败关闭：
 
 * `csv_logs/f50_base_aggregator.csv` — F50 汇总（版本、架构、CVE、仿真状态）
 * `csv_logs/p99_prepare_analyzer.csv` — P99 文件类型与 ELF/PE32 信息

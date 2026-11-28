@@ -6,7 +6,7 @@
 ## 结论
 
 - 真实 rootfs 在 `malta` 机器、MIPS BE、30 秒观察窗口内启动到 BusyBox `/bin/sh`，
-  串口出现 `/ #`；`emu_run.py` 归类为 `SUCCESS`，观察信号 `shell-prompt`。
+  串口出现 `/ #`；[`emu_run.py`](../../../scripts/emu_run.py) 归类为 `SUCCESS`，观察信号 `shell-prompt`。
 - 这次启动使用的是 **OpenWrt 19.07.2 Malta 通用内核**，不是固件内的 ath79 厂商内核。
   因此它证明的是「该 rootfs 的用户态可以在这个 QEMU 机器上启动」，不是「厂商固件在
   原硬件上可启动」。
@@ -105,9 +105,9 @@ python3 scripts/emu_run.py \
 |---|---|---|
 | `plan-malta.json` | `7f309d958aae02d8ca3b24f7ca741668e80cab84a363465aac2b158c496d3419` | 成功路径的 `emulation-plan/1.0` |
 | `result.json` | `fcf1f0244e343b07390d9884968e6431da7e03ff55e902032b3f34fe238f91bf` | 成功路径 `emulation-result/1.0` |
-| `result.md` | `c49e9eba17f76e512f166df2aafee86f5316f6e1def67c7d03a3298ffabc58d7` | 中文结果摘要 |
+| [`result.md`](result.md) | `c49e9eba17f76e512f166df2aafee86f5316f6e1def67c7d03a3298ffabc58d7` | 中文结果摘要 |
 | `sandbox-run.json` | `679fcc60232ee3e3beaba50b996abe57c3bbdf43c37c935b3611abab99941ffc` | 沙箱执行报告 |
-| `sandbox-run.md` | `b803d9f6be487350dd47f293bc1b81f2c30496fa69ac17e957f9bfc0e7f15dd0` | 沙箱 Markdown |
+| [`sandbox-run.md`](sandbox-run.md) | `b803d9f6be487350dd47f293bc1b81f2c30496fa69ac17e957f9bfc0e7f15dd0` | 沙箱 Markdown |
 | `serial.log` | `023df23e953edea300463f95798fbeeefd7a6e9c95d3de452eea9acb74958cc1` | 成功串口全文 |
 | `vendor-kernel/plan-vendor.json` | `8fac88dffabfb85d88bb1302785aa47387324fd9a12d38b8ed768aea6d8bf609` | 厂商内核计划 |
 | `vendor-kernel/result.json` | `fcd7e104e8d841b815572c05bac33f1dd0e04755a5a828d90dcdb4d8ddda5c56` | 失败结果 |

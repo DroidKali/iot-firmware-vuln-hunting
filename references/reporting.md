@@ -4,11 +4,11 @@ Phase 5 的产出标准。报告面向**产品/安全决策者 + 研发团队**�
 
 ## 1. 报告结构（工作简报 + 固定 7 个技术区块，不得缺项）
 
-配合 `assets/report-template.md` 使用。7 个技术区块缺任何一项都视为不合格交付；第 0 区块「审计工作简报」不得为空。注意 ④ 与 ⑥ 的边界：**④ 只放已验证可达的漏洞，⑥ 只放未验证的组件 CVE 线索**，两者不可混。**组件风险条数不计入漏洞总数。**
+配合 [`assets/report-template.md`](../assets/report-template.md) 使用。7 个技术区块缺任何一项都视为不合格交付；第 0 区块「审计工作简报」不得为空。注意 ④ 与 ⑥ 的边界：**④ 只放已验证可达的漏洞，⑥ 只放未验证的组件 CVE 线索**，两者不可混。**组件风险条数不计入漏洞总数。**
 
 ### ⓪ 审计工作简报（必填，不计入 7 个技术区块）
 
-报告开头先用一页回答「这次审计做到哪、发现了什么、验证了什么、还缺什么、要谁决定」。写作规范见 `references/reporting-style.md`，结构固定为：
+报告开头先用一页回答「这次审计做到哪、发现了什么、验证了什么、还缺什么、要谁决定」。写作规范见 [`references/reporting-style.md`](reporting-style.md)，结构固定为：
 
 - **状态**：固定状态词 + 范围与结果。
 - **关键发现**：表列 ID / 位置 / 类型 / 优先级 / 置信度 / 验证状态。最多 5 条，只列第 4 区块已有的 finding；位置写到 `path:line` 或 `path:0xoffset`；无发现写「无」。
@@ -189,7 +189,7 @@ Phase 5 的产出标准。报告面向**产品/安全决策者 + 研发团队**�
 - **Source**：nvram `wan_ifname`（httpd 全量 xrefs 只读不写；唯一写入面为「上传恢复配置」的盲目导入，见下）
 ```
 
-**理由**：污点可跨请求经持久化存储传递（写-读配对，见 `methodology.md` §3.2）。只写「来自 nvram」不足以证明可控——必须证明它**被哪个请求写成了攻击者可控的值**。缺写入面 → `coverage_gate.py --cross-request`（G6）判 fail。
+**理由**：污点可跨请求经持久化存储传递（写-读配对，见 [`methodology.md`](methodology.md) §3.2）。只写「来自 nvram」不足以证明可控——必须证明它**被哪个请求写成了攻击者可控的值**。缺写入面 → `coverage_gate.py --cross-request`（G6）判 fail。
 
 **静态配置不适用**：镜像内固定的 `.conf`/`.cfg`（无运行时写入面）不算跨请求来源，不触发 G6。
 
@@ -275,7 +275,7 @@ DKTSS = min(10, Base − Friction + Weapon + Ver)
 | 传输安全降级 / MITM | 可拦截 / 篡改加密流量，或降级至明文传输 | 6 |
 | 不安全临时文件 / 本地提权 | 可预测或可写的临时路径影响特权流程（root / 守护进程） | 7 |
 
-**兜底规则（防评分落空）**：Base 表**不要求穷举**，但要求**可映射**——报告中出现的每一种漏洞类型（标签来自 `vuln-conditions.md` 的 10 类或 `vuln-taxonomy.md` 的分类）都**必须**能命中本表某一行；**命中不到时，按「最接近类型的实际影响」对齐，并在报告中写明映射依据**，不得留空、也不得凭感觉给分。`coverage_gate.py --report` 可扩展为对报告中出现的每个类型标签做 Base 表命中校验。
+**兜底规则（防评分落空）**：Base 表**不要求穷举**，但要求**可映射**——报告中出现的每一种漏洞类型（标签来自 [`vuln-conditions.md`](vuln-conditions.md) 的 10 类或 [`vuln-taxonomy.md`](vuln-taxonomy.md) 的分类）都**必须**能命中本表某一行；**命中不到时，按「最接近类型的实际影响」对齐，并在报告中写明映射依据**，不得留空、也不得凭感觉给分。`coverage_gate.py --report` 可扩展为对报告中出现的每个类型标签做 Base 表命中校验。
 
 ### Friction（实战阻力，三项独立累加后从 Base 扣除）
 
@@ -337,7 +337,7 @@ DKTSS = min(10, Base − Friction + Weapon + Ver)
 3. **评 Weapon**（有没有现成 EXP）
 4. **定 Ver**（当前版本是否受影响）
 5. **`Score = Base − Friction + Weapon + Ver`，上限 10**
-6. **只对 `CONFIRMED` 评分**。`HYPOTHESIS` 不评分、不进优先级分布（见 §3 末条与 `methodology.md` §4）
+6. **只对 `CONFIRMED` 评分**。`HYPOTHESIS` 不评分、不进优先级分布（见 §3 末条与 [`methodology.md`](methodology.md) §4）
 7. 无法确认的条件**标注「需进一步确认」，不可猜**
 
 **报告呈现**：在 ④ 漏洞详情的「优先级」字段里并列给出，例如 `P0（DKTSS 9 / CVSS 9.8）`；当两者冲突时（CVSS 高但 DKTSS 低），**以 DKTSS 排序为准**并在报告中说明差异原因（通常是 Friction 高）。
@@ -359,8 +359,8 @@ DKTSS = min(10, Base − Friction + Weapon + Ver)
 - [ ] 每条 finding 有没有至少两条独立证据？
 - [ ] 有没有出现无 `文件:偏移` 的描述？
 - [ ] 有没有把 `mithril --cve` 的组件命中直接写成「设备存在该漏洞」？
-- [ ] 每条 finding 有没有过 `vuln-conditions.md` 的「通用四问」（代码存在/可达/可控/防护）？
-- [ ] 覆盖率数字是否来自 `coverage_gate.py`，而不是估的？
+- [ ] 每条 finding 有没有过 [`vuln-conditions.md`](vuln-conditions.md) 的「通用四问」（代码存在/可达/可控/防护）？
+- [ ] 覆盖率数字是否来自 [`coverage_gate.py`](../scripts/coverage_gate.py)，而不是估的？
 - [ ] 审阅清单是否逐项打勾，且与结论一致（无 G1/G2/G3）？
 - [ ] 未覆盖项有没有写明理由？（写「未覆盖」但不写理由 = 不合格）
 - [ ] 凭据是否全部脱敏？

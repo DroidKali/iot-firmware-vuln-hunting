@@ -107,7 +107,7 @@ Layer 1 只用于定位候选，不等于审计完成。模型必须逐文件阅
 
 分析方法：AEH（入口枚举）、BDG（向后数据流）、OD-ICP（跨请求常量传播）、ADG（action 依赖图）、欠约束符号执行。DIR878 是已知的跨请求误报模式，必须排除「同名键但不同存储域」的配对。动态拼接键无法回溯时记 unknown，不得猜测，也不得据此升级。
 
-污点图用 taint_graph.py 生成：
+污点图用 [taint_graph.py](../scripts/taint_graph.py) 生成：
 
 ```bash
 python scripts/taint_graph.py build --facts fw-audit/$TARGET/taint-facts.json \
@@ -130,7 +130,7 @@ python scripts/taint_graph.py build --facts fw-audit/$TARGET/taint-facts.json \
 
 凡是准备写「已鉴权 / 已过滤 / 已验签 / 已限长 / 不可利用」，必须先穷举绕过假设，并在同一章节给出 B1–B12 矩阵。
 
-矩阵至少覆盖：认证绕过、路径规范化、编码差异、参数污染、长度边界、类型混淆、竞态、配置覆盖、权限边界、协议解析差异、错误处理路径、版本差异。具体条目与判据见 methodology.md §3.1。
+矩阵至少覆盖：认证绕过、路径规范化、编码差异、参数污染、长度边界、类型混淆、竞态、配置覆盖、权限边界、协议解析差异、错误处理路径、版本差异。具体条目与判据见 [methodology.md](methodology.md) §3.1。
 
 每个 B 项必须三选一收口：
 
@@ -138,7 +138,7 @@ python scripts/taint_graph.py build --facts fw-audit/$TARGET/taint-facts.json \
 2. 已测不可绕过：写测试方法与证据；
 3. 可绕过：升级为 finding，并保留输入与结果。
 
-结论写入 bypass_matrix（字段见 data-contracts.md），不能只在正文写「已鉴权」。
+结论写入 bypass_matrix（字段见 [data-contracts.md](data-contracts.md)），不能只在正文写「已鉴权」。
 
 「有防护」不等于「防护有效」；修复建议不算断言，不触发 G5。
 
@@ -207,7 +207,7 @@ status 只能取状态机枚举；没有结论的候选写 pending_static_analys
 
 ## 相关文档
 
-- 方法论：methodology.md、high-order-taint.md。
-- 规则库：sink-patterns.md、vuln-conditions.md、vuln-taxonomy.md。
-- 覆盖判据：coverage-gate.md。
-- 证据：evidence-contracts.md。
+- 方法论：[methodology.md](methodology.md)、[high-order-taint.md](high-order-taint.md)。
+- 规则库：[sink-patterns.md](sink-patterns.md)、[vuln-conditions.md](vuln-conditions.md)、[vuln-taxonomy.md](vuln-taxonomy.md)。
+- 覆盖判据：[coverage-gate.md](coverage-gate.md)。
+- 证据：[evidence-contracts.md](evidence-contracts.md)。
