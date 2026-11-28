@@ -40,7 +40,8 @@ agent_created: true
 
 ### 2.3 证据与结论
 
-- 每条结论必须有可复核证据；没有证据只能写 HYPOTHESIS。
+- 每条结论必须有可复核证据；没有证据只能写 HYPOTHESIS，并写清缺哪一步。HYPOTHESIS 不计入漏洞数。
+- 结论只有两态：CONFIRMED 或 HYPOTHESIS；没有「大概」「疑似成立」。
 - CONFIRMED 必须通过 evidence_verify 的 Schema、Semantic、Artifact 三层检查。
 - 空结果写 NOT_FOUND，并写清审了什么、为什么排除。
 - 不编造函数名、地址、CVE、命令输出或运行结果。
@@ -55,12 +56,14 @@ agent_created: true
 ### 2.5 覆盖与 CVE
 
 - T1 覆盖率 100%，T2 ≥95%；未审文件必须列理由。
-- 组件版本命中只记 cve-hit；没有代码存在、可达、未修复三问，不写成漏洞。
+- 组件版本命中只记 cve-hit；三问（代码在、入口可达、未修复）齐才升 cve-reachable，动态复现才升 cve-exploitable，任一不成立记 cve-nonreachable。
+- 不得把 cve-hit 写成「存在漏洞」「可 RCE」；没有三问不评分、不进漏洞统计。
 - 同一 CVE 只能出现在报告 ④ 或 ⑥ 之一，迁移是移动不是复制。
 
 ### 2.6 凭据
 
-- 报告不出现明文口令、密钥、token；需要展示时脱敏并给位置索引。
+- 报告不出现明文口令、密钥、token；需要展示时只留指纹并给位置索引。
+- 完整凭据值写入 50-secrets.local，不进入报告、事件日志或提交历史；交付前确认该文件未被打包。
 
 ## 3. 流水线 Phase 0–5
 
@@ -151,6 +154,7 @@ python scripts/phase5_gate.py \
 
 | 任务 | 加载 |
 |---|---|
+| 需要全局架构、权威关系与文档分工 | references/architecture.md |
 | 需要全局阶段与规则 | 本文件 + references/phase-workflow.md |
 | 解包、Tier、EALB、审阅清单 | references/firmware-ingestion.md |
 | Layer 1/2/3、污点、入口覆盖 | references/static-analysis.md |

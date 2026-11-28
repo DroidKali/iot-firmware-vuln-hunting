@@ -48,6 +48,11 @@
 
 错误码：ILLEGAL_TRANSITION、EVIDENCE_REQUIRED、EVIDENCE_SCHEMA_REQUIRED、RUN_ID_MISMATCH、FIRMWARE_MISMATCH、TARGET_HASH_REQUIRED、EVIDENCE_REVOKED、EVIDENCE_EXPIRED、EVIDENCE_CONFLICT、CONFIRM_CRITERION_TYPE、CONFIRM_CRITERION_SEMANTICS、CONFIRM_ARTIFACT_MISSING、CONFIRM_ARTIFACT_UNVERIFIABLE、CONTRACT_UNAVAILABLE。
 
+```bash
+python scripts/board_transitions.py check --candidate cand.json --to confirmed \
+    --evidence ev.json --run-id RUN-2026-01 --firmware-sha256 $FW_SHA256
+```
+
 ## 4. 三类语义分离
 
 | 对象 | 能证明什么 | 不能证明什么 |
@@ -85,6 +90,10 @@ python scripts/board_store.py init --workspace fw-audit/$TARGET/board \
 
 python scripts/board_store.py advance --workspace fw-audit/$TARGET/board \
     --to-phase P1 --reason "rootfs 已解包并通过 rootfs_ok"
+
+python scripts/board_store.py verify --workspace fw-audit/$TARGET/board
+python scripts/board_store.py show --workspace fw-audit/$TARGET/board \
+    --json fw-audit/$TARGET/board-snapshot.json
 ```
 
 ## 7. 导入与重放

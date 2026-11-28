@@ -1,6 +1,6 @@
 # IoT 固件漏洞审计 Skill
 
-![package](https://img.shields.io/badge/package-162%20files%20%C2%B7%2064051%20lines-blue)
+![package](https://img.shields.io/badge/package-162%20files%20%C2%B7%2064288%20lines-blue)
 ![selftest](https://img.shields.io/badge/selftest-455%20assertions%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 
@@ -53,25 +53,43 @@
 1. **证据优先**：没有可复核证据，不写 CONFIRMED。
 2. **空结果也要有结论**：审过且排除写 NOT_FOUND。
 3. **状态落盘**：候选状态写进文件与事件，不靠对话记忆。
-4. **两态结论**：CONFIRMED 或 HYPOTHESIS，没有「大概」。
+4. **两态结论**：CONFIRMED 或 HYPOTHESIS，没有「大概」；HYPOTHESIS 写清缺哪一步，不计入漏洞数。
 5. **覆盖率可计算**：T1 100%，T2 ≥95%。
-6. **凭据脱敏**：报告不出现明文密钥、口令、token。
-7. **CVE 命中不等于漏洞**：只有 cve-hit 时不得写成可利用。
+6. **凭据脱敏**：报告只留指纹；完整值单独写 50-secrets.local，不提交。
+7. **CVE 命中不等于漏洞**：cve-hit 只作线索，三问成立才升 cve-reachable，动态复现才升 cve-exploitable。
 
 完整规则见 SKILL.md 与 references/coverage-gate.md。
 
 ## 安装
 
+通过 skills CLI 安装：
+
     npx skills add droidkali/iot-firmware-vuln-hunting
+    npx skills add droidkali/iot-firmware-vuln-hunting -g          # 全局
+    npx skills add droidkali/iot-firmware-vuln-hunting -a claude   # 指定 agent
+    npx skills add droidkali/iot-firmware-vuln-hunting --list      # 列出可用 skill
+    npx skills add droidkali/iot-firmware-vuln-hunting --agent '*' -y  # 全部 agent
+
+管理已安装副本：
+
+    npx skills list
+    npx skills update
+    npx skills remove iot-firmware-vuln-hunting
+
+也可以直接使用仓库：
+
+    git clone <repo-url> iot-firmware-vuln-hunting
+    cd iot-firmware-vuln-hunting && python scripts/selftest.py
 
 前置：
 
-- Python 3.10+（核心脚本只用标准库）；
-- 固件工具链按需安装（binwalk、unblob、squashfs-tools、QEMU、Qiling 等）；
-- 对目标固件的书面授权；
+- Python 3.10+（核心脚本只用标准库；uv 推荐但非必需）；
+- 固件工具链按需安装（binwalk、unblob、squashfs-tools、QEMU、Qiling 等），缺失按 references/atomic-capabilities.md §11 降级；
+- Linux、Docker 或 WSL 的体验最好；Windows 原生能跑 Python 脚本，固件工具链建议放容器；
+- 对目标固件的书面授权，写进 00-scope.md；
 - 动态验证需要 Docker 或 Podman；没有运行时则 fail-closed，不在宿主机执行。
 
-工具能力缺席时按 references/atomic-capabilities.md §11 降级，不假设工具存在。
+不得为了「工具齐全」安装 FAT、EMBA 的整条工具链；它们只作交叉验证。不假设工具存在。
 
 ## 快速开始
 
@@ -152,6 +170,7 @@ Agent 执行者：
 | 当前任务 | 加载 |
 |---|---|
 | 全局规则与阶段骨架 | SKILL.md |
+| 架构、权威关系与文档分工 | references/architecture.md |
 | 阶段输入/输出 | references/phase-workflow.md |
 | 采集、解包、分层 | references/firmware-ingestion.md |
 | 静态审计 | references/static-analysis.md |

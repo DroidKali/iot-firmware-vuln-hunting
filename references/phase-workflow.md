@@ -55,7 +55,7 @@ python scripts/fw_triage.py fw-audit/$TARGET/firmware.bin \
    - (c) bin/sh、bin/busybox、etc/init.d 至少一个存在。
 5. 提取后做四件事：文件清单、SUID/SGID、启动链、action keyword。
 
-**失败处理**：进程级失败（工具崩溃/超时）与产物级失败（解出空目录/缺关键路径）分开记录。加密镜像不能靠换工具硬解，回到 Phase 1 记录为阻塞。
+**失败处理**：成败看产出，不看退出码。退出码非 0 但 rootfs_ok 为真只记 warning；退出码 0 但只 carve 裸块或 manifest 为空才是失败，必须换路。进程级（工具崩溃/超时/权限）与产物级（空目录/无可识别文件系统/chunk unhandled）分开记录。换路保留已获得的 carve 块、内核与 DTB。加密镜像不能靠换工具硬解，回到 Phase 1 记录为阻塞。详细判据见 firmware-ingestion.md §2.3。
 
 **退出**：rootfs 可审计，01-manifest.json 登记文件路径、大小、哈希、类型；或明确记录不可解包及原因。
 
@@ -65,7 +65,7 @@ python scripts/fw_triage.py fw-audit/$TARGET/firmware.bin \
 
 **动作**：
 
-1. 按 tier-rules.json 给每个文件分 Tier：动态入口 T1、外部入口 T1、启动配置 T1、库 T2、兜底 T2、纯静态 T3。兜底规则必须最后匹配。
+1. 按 tier-rules.json 给每个文件分 Tier：R0 为 SKIP、R2 外部入口 T1、R3 启动配置 T1、R4 库 T2、R5 兜底 T2、R6 纯静态 T3；Layer 1 命中 P0/P1 由 R1 提升为 T1，R1b/R1c 为审计中动态提升，R7 对 P2/P3 保持 T3/SKIP 并标 review_flag。兜底规则必须最后匹配。
 2. 计算 EALB：ELF 取 .text KB，脚本按行数除以 40；T1 权重 1.0、T2 0.5、T3 0.1。
 3. 生成审计计划：
 
