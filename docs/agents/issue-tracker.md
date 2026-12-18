@@ -8,12 +8,12 @@
 
 每次会话第一次读写 issue 前，先依次确认：
 
-1. `gh --version`：`gh` 不存在或版本过旧就停下，把情况告诉用户。
+1. `gh --version`：记录版本；`gh` 不存在或版本过旧就停下，把情况告诉用户。
 2. `gh auth status`：未登录或认证失效就停下，让用户先完成 `gh auth login`。
 3. `gh repo view --json nameWithOwner,viewerPermission`：确认目标是 `DroidKali/iot-firmware-vuln-hunting`。只向用户自己的仓库提 issue；在 fork 或 worktree 中 `gh` 可能默认指向上游父仓库，不是这个仓库就先和用户确认。
 4. 只读操作（查看、搜索、列表）先做。写操作（创建 issue、改标签、关闭 issue、加依赖、指派）前，确认用户意图，并确认当前账号有写权限（`viewerPermission` 不是 `READ`）。
 5. 当前 `gh` 版本不支持某子命令时，改用下文写明的兼容 `gh api` 写法；仍不可行就如实报告，不要假装成功。
-6. 任一步不满足就停下并说明原因。不要擅自改用其他写入渠道；只有用户同意后才能换。
+6. 任一步不满足就停下并说明原因。如果当前环境没有 `gh` CLI，明确报告该能力不可用；若执行环境提供经过用户授权的 GitHub API / Connector，可按其权限模型操作；否则停止并要求用户选择。不要擅自改用其他写入渠道。
 
 写操作完成后，用对应的读命令回读确认。
 
@@ -30,18 +30,6 @@
 - **关闭**：先用 `gh issue comment <number> --body "..."` 发说明，再 `gh issue close <number>`。对已关闭的 issue，`gh issue close --comment` 会丢掉评论但依然退出 0。
 
 `gh` 会根据 `git remote -v` 推断仓库；在 clone 里运行时它会自动这么做。
-
-## PR 作为 triage 入口
-
-**PR 作为需求入口：否。**（如果本仓库把外部 PR 当作 feature request，把这里改成 `yes`；`/triage` 会读取这个标记。）
-
-设为 `yes` 时，PR 走与 issue 相同的标签和状态，命令用对应的 `gh pr`：
-
-- **读 PR**：`gh pr view <number>`，然后 `gh pr view <number> --comments`（非 TTY 下 `--comments` 只打印评论，不含正文），diff 用 `gh pr diff <number>`。
-- **列出待 triage 的外部 PR**：`gh api --paginate 'repos/{owner}/{repo}/pulls?state=open' --jq '.[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR") | not) | {number, title, author: .user.login, author_association, labels: [.labels[].name]}'`。
-- **评论 / 打标签 / 关闭**：`gh pr comment`、`gh pr edit --add-label`/`--remove-label`、`gh pr close`。
-
-GitHub 的 issue 与 PR 共用一套编号，所以孤立的 `#42` 可能是两者之一：先用 `gh pr view 42` 解析，失败再回退 `gh issue view 42`。
 
 ## 当 skill 说「发布到 issue tracker」
 

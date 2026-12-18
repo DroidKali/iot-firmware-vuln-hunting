@@ -227,7 +227,7 @@ python scripts/phase5_gate.py \
 python scripts/selftest.py
 ```
 
-当前 38 组、459 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑全仓 Markdown 的链接、越界与围栏检查。
+当前 38 组、462 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑全仓 Markdown 的链接、越界与围栏检查。
 
 常用入口：
 

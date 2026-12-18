@@ -4818,6 +4818,9 @@ sys.exit(0)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w", encoding="utf-8", newline="\n") as f:
             f.write("# bad\n\n[missing](%s)\n" % missing)
+    fence_doc = os.path.join(bad_docs, "docs", "agents", "fence.md")
+    with open(fence_doc, "w", encoding="utf-8", newline="\n") as f:
+        f.write("# bad\n\n```text\nunclosed fence\n")
     bad_json = os.path.join(base, "bad-doc-check.json")
     rr_bad = run([os.path.join(HERE, "check_docs.py"),
                   "--root", bad_docs, "--json", bad_json, "--quiet"])
@@ -4831,10 +4834,14 @@ sys.exit(0)
           rr_bad.returncode == 1 and "LINK_MISSING" in codes and "REF_MISSING" in codes,
           f"rc={rr_bad.returncode} codes={sorted(set(codes))}")
     bad_link_paths = {i.get("path") for i in bad_issues if i.get("code") == "LINK_MISSING"}
-    check("check_docs：AGENTS.md、docs/agents、assets 的新增文档也做链接检查（跳过隐藏目录）",
+    check("check_docs：AGENTS.md、docs/agents、assets 的新增文档也做链接检查（跳过以 . 开头的目录和文件）",
           {"AGENTS.md", "docs/agents/note.md", "assets/note.md"} <= bad_link_paths
           and ".hidden/note.md" not in bad_link_paths,
           f"paths={sorted(bad_link_paths)[:8]}")
+    fence_paths = {i.get("path") for i in bad_issues if i.get("code") == "FENCE_UNBALANCED"}
+    check("check_docs：docs/agents 的未闭合代码围栏报 FENCE_UNBALANCED",
+          "docs/agents/fence.md" in fence_paths,
+          f"fence_paths={sorted(fence_paths)}")
 
     link_docs = os.path.join(base, "link-docs")
     os.makedirs(os.path.join(link_docs, "references"), exist_ok=True)
@@ -4850,6 +4857,10 @@ sys.exit(0)
     os.makedirs(outside_docs, exist_ok=True)
     with open(os.path.join(outside_docs, "secret.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("# secret\n")
+    with open(os.path.join(link_docs, "secret.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("# decoy inside link_docs for the Windows lexical .. target\n")
+    with open(os.path.join(base, "secret.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("# actual POSIX target of linked-out/../secret.md (outside link_docs)\n")
 
     link_dir = os.path.join(link_docs, "linked-out")
     dir_linked = False
@@ -4874,7 +4885,27 @@ sys.exit(0)
     except (OSError, NotImplementedError):
         pass
 
-    links = ["[file](linked-out/secret.md)", "[dir](linked-out)", "[gone](docs/gone.md)"]
+    dangling = os.path.join(link_docs, "dangling")
+    dangling_target = os.path.join(base, "dangling-target")
+    dangling_linked = False
+    try:
+        os.symlink(dangling_target, dangling, target_is_directory=True)
+        dangling_linked = True
+    except (OSError, NotImplementedError):
+        if os.name == "nt":
+            try:
+                os.makedirs(dangling_target, exist_ok=True)
+                rr_dangling = subprocess.run(
+                    ["cmd", "/c", "mklink", "/J", dangling, dangling_target],
+                    capture_output=True, text=True, timeout=60)
+                if rr_dangling.returncode == 0 and os.path.isdir(dangling):
+                    os.rmdir(dangling_target)
+                    dangling_linked = not os.path.exists(dangling)
+            except (OSError, subprocess.SubprocessError):
+                dangling_linked = False
+
+    links = ["[file](linked-out/secret.md)", "[dir](linked-out)", "[gone](docs/gone.md)",
+             "[dangling](dangling)", "[dotdot](linked-out/../secret.md)"]
     if file_linked:
         links.append("[filelink](linked-secret.md)")
     with open(os.path.join(link_docs, "README.md"), "w", encoding="utf-8", newline="\n") as f:
@@ -4893,12 +4924,36 @@ sys.exit(0)
           dir_linked and rr_link.returncode == 1
           and any("linked-out/secret.md" in m for m in escape_msgs)
           and any(m.endswith("linked-out") for m in escape_msgs)
-          and (not file_linked or any("linked-secret.md" in m for m in escape_msgs)),
+          and (os.name == "nt" or (file_linked and any("linked-secret.md" in m for m in escape_msgs))),
           f"rc={rr_link.returncode} linked={dir_linked}/{file_linked} "
           f"codes={sorted({i.get('code') for i in link_issues})}")
     check("check_docs：不存在的链接目标仍报 LINK_MISSING",
           rr_link.returncode == 1 and any("docs/gone.md" in m for m in missing_msgs),
           f"missing={len(missing_msgs)}")
+    check("check_docs：dangling symlink/junction 报 LINK_MISSING",
+          dangling_linked and os.path.lexists(dangling) and not os.path.exists(dangling)
+          and any(m.endswith("dangling") for m in missing_msgs),
+          f"dangling_linked={dangling_linked} missing={len(missing_msgs)}")
+
+    dotdot_escaped = any("linked-out/../secret.md" in m for m in escape_msgs)
+    if os.name == "nt" and not dotdot_escaped:
+        from unittest import mock
+        joined_dotdot = os.path.join(os.path.abspath(link_docs), "linked-out", "..", "secret.md")
+        orig_realpath = os.path.realpath
+
+        def _posix_realpath(path):
+            if os.path.normcase(path) == os.path.normcase(joined_dotdot):
+                return os.path.join(base, "secret.md")
+            return orig_realpath(path)
+
+        with mock.patch("os.path.realpath", _posix_realpath):
+            sim_doc = _cd.check(link_docs)
+        dotdot_escaped = any(
+            i.get("code") == "LINK_ESCAPE" and "linked-out/../secret.md" in i.get("message", "")
+            for i in sim_doc.get("issues", []))
+    check("check_docs：symlink 后接 .. 时按真实路径判边界（POSIX 语义）",
+          dotdot_escaped,
+          f"escaped={dotdot_escaped}")
 
     print()
     if FAILS:

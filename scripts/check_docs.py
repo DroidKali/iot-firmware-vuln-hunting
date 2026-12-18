@@ -2,8 +2,9 @@
 """文档结构与链接检查。
 
 检查范围：
-- 仓库内全部 Markdown 文档（跳过以 . 开头的目录）；
-- 本地 Markdown 相对链接是否存在，真实路径是否仍在仓库内（symlink/junction 逃逸）；
+- 仓库内全部 Markdown 文档（跳过以 . 开头的目录和文件）；
+- 本地 Markdown 相对链接是否存在，真实路径是否仍在仓库内（symlink/junction 逃逸；
+  dangling symlink 按目标不存在处理，报 LINK_MISSING）；
 - 文档提到的 references/*.md 是否存在；
 - 代码围栏是否成对；
 - SKILL 是否保留关键不变量关键词。
@@ -122,14 +123,13 @@ def check(root: str) -> dict:
                 issues.append(_issue("LINK_ABSOLUTE", name, "链接不得用绝对路径: " + raw))
                 continue
             base = os.path.dirname(name)
-            resolved = os.path.normpath(os.path.join(root_abs, base, target))
-            if not _within(resolved, root_abs):
-                issues.append(_issue("LINK_ESCAPE", name, "链接越出仓库: " + raw))
-                continue
-            if not os.path.exists(resolved):
+            # 不能先 normpath：POSIX 上 `symlink/..` 会先解析 symlink，再向上一级；
+            # 词法折叠 `..` 会把越界目标错当成仓库内路径（A-05）。
+            joined = os.path.join(root_abs, base, target)
+            if not os.path.exists(joined):
                 issues.append(_issue("LINK_MISSING", name, "链接目标不存在: " + raw))
                 continue
-            if not _within(os.path.realpath(resolved), root_real):
+            if not _within(os.path.realpath(joined), root_real):
                 issues.append(_issue("LINK_ESCAPE", name, "链接真实路径越出仓库: " + raw))
 
     skill = os.path.join(root_abs, "SKILL.md")
