@@ -4792,10 +4792,17 @@ sys.exit(0)
             doc = json.load(f)
     check("check_docs：仓库文档链接、路由引用与代码围栏全部通过",
           rr_m38.returncode == 0 and doc.get("ok") is True
-          and int((doc.get("counts") or {}).get("files") or 0) >= 29
+          and int((doc.get("counts") or {}).get("files") or 0) >= 48
           and not (doc.get("issues") or []),
           f"rc={rr_m38.returncode} files={(doc.get('counts') or {}).get('files')} "
           f"issues={len(doc.get('issues') or [])}")
+
+    scope_files = set(doc.get("files_checked") or [])
+    check("check_docs：扫描范围覆盖 AGENTS.md、docs/agents 与 assets",
+          {"AGENTS.md", "docs/agents/issue-tracker.md", "docs/agents/triage-labels.md",
+           "docs/agents/domain.md"} <= scope_files
+          and any(p.startswith("assets/") for p in scope_files),
+          f"files={len(scope_files)}")
 
     bad_docs = os.path.join(base, "bad-docs")
     os.makedirs(os.path.join(bad_docs, "references"), exist_ok=True)
@@ -4803,16 +4810,95 @@ sys.exit(0)
         f.write("# bad\n\n[missing](missing.md)\n")
     with open(os.path.join(bad_docs, "SKILL.md"), "w", encoding="utf-8", newline="\n") as f:
         f.write("# bad\n\nCONFIRMED HYPOTHESIS Coverage Evidence Scheduler Hint Phase 0 Phase 5\n")
+    for rel, missing in (("AGENTS.md", "missing-agents.md"),
+                         ("docs/agents/note.md", "missing-agent-doc.md"),
+                         ("assets/note.md", "missing-asset.md"),
+                         (".hidden/note.md", "missing-hidden.md")):
+        p = os.path.join(bad_docs, rel.replace("/", os.sep))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8", newline="\n") as f:
+            f.write("# bad\n\n[missing](%s)\n" % missing)
     bad_json = os.path.join(base, "bad-doc-check.json")
     rr_bad = run([os.path.join(HERE, "check_docs.py"),
                   "--root", bad_docs, "--json", bad_json, "--quiet"])
     codes = []
+    bad_issues = []
     if os.path.isfile(bad_json):
         with open(bad_json, encoding="utf-8") as f:
-            codes = [i.get("code") for i in (json.load(f).get("issues") or [])]
+            bad_issues = json.load(f).get("issues") or []
+        codes = [i.get("code") for i in bad_issues]
     check("check_docs：缺链接与缺参考文件时失败并给出 LINK_MISSING / REF_MISSING",
           rr_bad.returncode == 1 and "LINK_MISSING" in codes and "REF_MISSING" in codes,
           f"rc={rr_bad.returncode} codes={sorted(set(codes))}")
+    bad_link_paths = {i.get("path") for i in bad_issues if i.get("code") == "LINK_MISSING"}
+    check("check_docs：AGENTS.md、docs/agents、assets 的新增文档也做链接检查（跳过隐藏目录）",
+          {"AGENTS.md", "docs/agents/note.md", "assets/note.md"} <= bad_link_paths
+          and ".hidden/note.md" not in bad_link_paths,
+          f"paths={sorted(bad_link_paths)[:8]}")
+
+    link_docs = os.path.join(base, "link-docs")
+    os.makedirs(os.path.join(link_docs, "references"), exist_ok=True)
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    import check_docs as _cd
+    for ref in _cd.REQUIRED:
+        with open(os.path.join(link_docs, "references", ref), "w", encoding="utf-8", newline="\n") as f:
+            f.write("# ref\n")
+    with open(os.path.join(link_docs, "SKILL.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("# ok\n\nCONFIRMED HYPOTHESIS Coverage Evidence Scheduler Hint Phase 0 Phase 5\n")
+    outside_docs = os.path.join(base, "outside-docs")
+    os.makedirs(outside_docs, exist_ok=True)
+    with open(os.path.join(outside_docs, "secret.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("# secret\n")
+
+    link_dir = os.path.join(link_docs, "linked-out")
+    dir_linked = False
+    try:
+        os.symlink(outside_docs, link_dir, target_is_directory=True)
+        dir_linked = True
+    except (OSError, NotImplementedError):
+        if os.name == "nt":
+            try:
+                rr_link_dir = subprocess.run(
+                    ["cmd", "/c", "mklink", "/J", link_dir, outside_docs],
+                    capture_output=True, text=True, timeout=60)
+                dir_linked = rr_link_dir.returncode == 0 and os.path.isdir(link_dir)
+            except (OSError, subprocess.SubprocessError):
+                dir_linked = False
+
+    link_file = os.path.join(link_docs, "linked-secret.md")
+    file_linked = False
+    try:
+        os.symlink(os.path.join(outside_docs, "secret.md"), link_file)
+        file_linked = True
+    except (OSError, NotImplementedError):
+        pass
+
+    links = ["[file](linked-out/secret.md)", "[dir](linked-out)", "[gone](docs/gone.md)"]
+    if file_linked:
+        links.append("[filelink](linked-secret.md)")
+    with open(os.path.join(link_docs, "README.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("# ok\n\n" + "\n".join(links) + "\n")
+
+    link_json = os.path.join(base, "link-doc-check.json")
+    rr_link = run([os.path.join(HERE, "check_docs.py"),
+                   "--root", link_docs, "--json", link_json, "--quiet"])
+    link_issues = []
+    if os.path.isfile(link_json):
+        with open(link_json, encoding="utf-8") as f:
+            link_issues = json.load(f).get("issues") or []
+    escape_msgs = [i.get("message", "") for i in link_issues if i.get("code") == "LINK_ESCAPE"]
+    missing_msgs = [i.get("message", "") for i in link_issues if i.get("code") == "LINK_MISSING"]
+    check("check_docs：指向仓库外的 symlink/junction 报 LINK_ESCAPE",
+          dir_linked and rr_link.returncode == 1
+          and any("linked-out/secret.md" in m for m in escape_msgs)
+          and any(m.endswith("linked-out") for m in escape_msgs)
+          and (not file_linked or any("linked-secret.md" in m for m in escape_msgs)),
+          f"rc={rr_link.returncode} linked={dir_linked}/{file_linked} "
+          f"codes={sorted({i.get('code') for i in link_issues})}")
+    check("check_docs：不存在的链接目标仍报 LINK_MISSING",
+          rr_link.returncode == 1 and any("docs/gone.md" in m for m in missing_msgs),
+          f"missing={len(missing_msgs)}")
 
     print()
     if FAILS:

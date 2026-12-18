@@ -2,9 +2,9 @@
 """文档结构与链接检查。
 
 检查范围：
-- README.md、SKILL.md、references/*.md；
-- 本地 Markdown 相对链接是否存在；
-- SKILL/README 提到的 references/*.md 是否存在；
+- 仓库内全部 Markdown 文档（跳过以 . 开头的目录）；
+- 本地 Markdown 相对链接是否存在，真实路径是否仍在仓库内（symlink/junction 逃逸）；
+- 文档提到的 references/*.md 是否存在；
 - 代码围栏是否成对；
 - SKILL 是否保留关键不变量关键词。
 
@@ -44,18 +44,24 @@ def _issue(code: str, path: str, message: str) -> dict:
     return {"code": code, "path": path, "message": message}
 
 
+def _within(path: str, root: str) -> bool:
+    """path 是否等于 root 或位于 root 之下（两者都应是规范化的绝对路径）。"""
+    try:
+        return os.path.commonpath((os.path.normcase(path), os.path.normcase(root))) == os.path.normcase(root)
+    except ValueError:
+        return False
+
+
 def _docs(root: str) -> list:
     out = []
-    for name in ("README.md", "SKILL.md"):
-        p = os.path.join(root, name)
-        if os.path.isfile(p):
-            out.append(name)
-    ref = os.path.join(root, "references")
-    if os.path.isdir(ref):
-        for name in sorted(os.listdir(ref)):
-            if name.endswith(".md"):
-                out.append("references/" + name)
-    return out
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        for name in filenames:
+            if name.startswith(".") or not name.lower().endswith(".md"):
+                continue
+            rel = os.path.relpath(os.path.join(dirpath, name), root)
+            out.append(rel.replace(os.sep, "/"))
+    return sorted(out)
 
 
 def _strip_target(raw: str) -> str:
@@ -73,18 +79,23 @@ def _strip_target(raw: str) -> str:
 def check(root: str) -> dict:
     issues = []
     checked = []
-    docs = _docs(root)
+    root_abs = os.path.abspath(root)
+    root_real = os.path.realpath(root_abs)
+    docs = _docs(root_abs)
     if "README.md" not in docs:
         issues.append(_issue("DOC_MISSING", "README.md", "README.md 不存在"))
     if "SKILL.md" not in docs:
         issues.append(_issue("DOC_MISSING", "SKILL.md", "SKILL.md 不存在"))
     for name in REQUIRED:
         rel = "references/" + name
-        if not os.path.isfile(os.path.join(root, rel)):
+        if not os.path.isfile(os.path.join(root_abs, rel)):
             issues.append(_issue("REF_MISSING", rel, "必需 Reference 不存在"))
 
     for name in docs:
-        path = os.path.join(root, name)
+        path = os.path.join(root_abs, name)
+        if not _within(os.path.realpath(path), root_real):
+            issues.append(_issue("LINK_ESCAPE", name, "文档真实路径越出仓库: " + name))
+            continue
         try:
             text = open(path, encoding="utf-8").read()
         except OSError as exc:
@@ -97,7 +108,7 @@ def check(root: str) -> dict:
             issues.append(_issue("FENCE_UNBALANCED", name, "代码围栏数量为奇数"))
 
         for ref in REF_RE.findall(text):
-            if not os.path.isfile(os.path.join(root, ref)):
+            if not os.path.isfile(os.path.join(root_abs, ref)):
                 issues.append(_issue("REF_MISSING", name, "引用不存在的文件: " + ref))
 
         for raw in LINK_RE.findall(text):
@@ -111,15 +122,17 @@ def check(root: str) -> dict:
                 issues.append(_issue("LINK_ABSOLUTE", name, "链接不得用绝对路径: " + raw))
                 continue
             base = os.path.dirname(name)
-            resolved = os.path.normpath(os.path.join(root, base, target))
-            root_norm = os.path.normpath(root)
-            if not (resolved == root_norm or resolved.startswith(root_norm + os.sep)):
+            resolved = os.path.normpath(os.path.join(root_abs, base, target))
+            if not _within(resolved, root_abs):
                 issues.append(_issue("LINK_ESCAPE", name, "链接越出仓库: " + raw))
                 continue
             if not os.path.exists(resolved):
                 issues.append(_issue("LINK_MISSING", name, "链接目标不存在: " + raw))
+                continue
+            if not _within(os.path.realpath(resolved), root_real):
+                issues.append(_issue("LINK_ESCAPE", name, "链接真实路径越出仓库: " + raw))
 
-    skill = os.path.join(root, "SKILL.md")
+    skill = os.path.join(root_abs, "SKILL.md")
     if os.path.isfile(skill):
         text = open(skill, encoding="utf-8").read()
         for word in INVARIANTS:
@@ -130,7 +143,7 @@ def check(root: str) -> dict:
         "schema": SCHEMA,
         "tool": TOOL,
         "tool_version": VERSION,
-        "root": os.path.abspath(root),
+        "root": root_abs,
         "ok": not issues,
         "files_checked": checked,
         "required_refs": list(REQUIRED),
@@ -140,7 +153,7 @@ def check(root: str) -> dict:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="检查文档链接、围栏与路由引用")
+    ap = argparse.ArgumentParser(description="检查仓库 Markdown 的链接、路径边界、引用与围栏")
     ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     ap.add_argument("--json", dest="json_out")
     ap.add_argument("--quiet", action="store_true")

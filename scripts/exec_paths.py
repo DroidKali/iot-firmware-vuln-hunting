@@ -93,7 +93,7 @@ KNOWN = {
     "check_docs.py": {
         "classification": "trusted-metadata",
         "input_trust": "trusted-local",
-        "note": "只读检查 README/SKILL/references 的链接、路由引用与代码围栏；不执行固件、不联网",
+        "note": "只读检查仓库内全部 Markdown 的链接、真实路径边界与代码围栏；不执行固件、不联网",
     },
     "phase5_gate_selftest.py": {
         "classification": "test-harness",
