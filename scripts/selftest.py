@@ -177,6 +177,22 @@ def run(args: list, env=None) -> subprocess.CompletedProcess:
                           encoding="utf-8", errors="replace", env=env)
 
 
+def _make_dir_link(link: str, target: str) -> bool:
+    """建目录 symlink；Windows 无权限时退回 junction（需 target 已存在）。"""
+    try:
+        os.symlink(target, link, target_is_directory=True)
+        return True
+    except (OSError, NotImplementedError):
+        if os.name != "nt":
+            return False
+        try:
+            rr = subprocess.run(["cmd", "/c", "mklink", "/J", link, target],
+                                capture_output=True, text=True, timeout=60)
+            return rr.returncode == 0 and os.path.isdir(link)
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+
 # ------------------------------------------------- 文档 ↔ CLI 一致性（第 14 组）
 # 动机：文档里的示例命令曾把布尔开关 `--tier` 当作路径参数传（`--tier <rootfs>`），
 # 命令照抄就报错，而单元测试全绿——二进制判据测不出「文档写错了」。
@@ -4863,19 +4879,9 @@ sys.exit(0)
         f.write("# actual POSIX target of linked-out/../secret.md (outside link_docs)\n")
 
     link_dir = os.path.join(link_docs, "linked-out")
-    dir_linked = False
-    try:
-        os.symlink(outside_docs, link_dir, target_is_directory=True)
-        dir_linked = True
-    except (OSError, NotImplementedError):
-        if os.name == "nt":
-            try:
-                rr_link_dir = subprocess.run(
-                    ["cmd", "/c", "mklink", "/J", link_dir, outside_docs],
-                    capture_output=True, text=True, timeout=60)
-                dir_linked = rr_link_dir.returncode == 0 and os.path.isdir(link_dir)
-            except (OSError, subprocess.SubprocessError):
-                dir_linked = False
+    dir_linked = _make_dir_link(link_dir, outside_docs)
+    orphan_out = os.path.join(link_docs, "orphan-out")
+    orphan_linked = _make_dir_link(orphan_out, outside_docs)
 
     link_file = os.path.join(link_docs, "linked-secret.md")
     file_linked = False
@@ -4888,21 +4894,18 @@ sys.exit(0)
     dangling = os.path.join(link_docs, "dangling")
     dangling_target = os.path.join(base, "dangling-target")
     dangling_linked = False
-    try:
-        os.symlink(dangling_target, dangling, target_is_directory=True)
-        dangling_linked = True
-    except (OSError, NotImplementedError):
+    if os.name == "nt":
+        try:
+            os.makedirs(dangling_target, exist_ok=True)
+        except OSError:
+            pass
+    if _make_dir_link(dangling, dangling_target):
         if os.name == "nt":
             try:
-                os.makedirs(dangling_target, exist_ok=True)
-                rr_dangling = subprocess.run(
-                    ["cmd", "/c", "mklink", "/J", dangling, dangling_target],
-                    capture_output=True, text=True, timeout=60)
-                if rr_dangling.returncode == 0 and os.path.isdir(dangling):
-                    os.rmdir(dangling_target)
-                    dangling_linked = not os.path.exists(dangling)
-            except (OSError, subprocess.SubprocessError):
-                dangling_linked = False
+                os.rmdir(dangling_target)
+            except OSError:
+                pass
+        dangling_linked = not os.path.exists(dangling)
 
     links = ["[file](linked-out/secret.md)", "[dir](linked-out)", "[gone](docs/gone.md)",
              "[dangling](dangling)", "[dotdot](linked-out/../secret.md)"]
@@ -4924,7 +4927,7 @@ sys.exit(0)
           dir_linked and rr_link.returncode == 1
           and any("linked-out/secret.md" in m for m in escape_msgs)
           and any(m.endswith("linked-out") for m in escape_msgs)
-          and (os.name == "nt" or (file_linked and any("linked-secret.md" in m for m in escape_msgs))),
+          and (any("linked-secret.md" in m for m in escape_msgs) if file_linked else os.name == "nt"),
           f"rc={rr_link.returncode} linked={dir_linked}/{file_linked} "
           f"codes={sorted({i.get('code') for i in link_issues})}")
     check("check_docs：不存在的链接目标仍报 LINK_MISSING",
@@ -4934,6 +4937,11 @@ sys.exit(0)
           dangling_linked and os.path.lexists(dangling) and not os.path.exists(dangling)
           and any(m.endswith("dangling") for m in missing_msgs),
           f"dangling_linked={dangling_linked} missing={len(missing_msgs)}")
+    orphan_escape = any(i.get("code") == "LINK_ESCAPE" and i.get("path") == "orphan-out"
+                        for i in link_issues)
+    check("check_docs：未在 Markdown 中引用的仓库外目录 symlink/junction 也报 LINK_ESCAPE",
+          orphan_linked and orphan_escape,
+          f"orphan_linked={orphan_linked} orphan_escape={orphan_escape}")
 
     dotdot_escaped = any("linked-out/../secret.md" in m for m in escape_msgs)
     if os.name == "nt" and not dotdot_escaped:

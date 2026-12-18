@@ -1,7 +1,7 @@
 # IoT 固件漏洞审计 Skill
 
 ![package](https://img.shields.io/badge/package-162%20files%20%C2%B7%2064288%20lines-blue)
-![selftest](https://img.shields.io/badge/selftest-462%20assertions%20passing-brightgreen)
+![selftest](https://img.shields.io/badge/selftest-463%20assertions%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 
 把资深固件审计员的工作骨架装进大模型：从镜像提取、攻击面建模，到静态追踪、隔离仿真、证据验证和可复现报告。
@@ -97,7 +97,7 @@
 
     python scripts/selftest.py
 
-当前 38 组、462 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。
+当前 38 组、463 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。
 
 ### 2. 盘点工具
 

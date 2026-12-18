@@ -3,6 +3,7 @@
 
 检查范围：
 - 仓库内全部 Markdown 文档（跳过以 . 开头的目录和文件）；
+- 指向仓库外的目录 symlink / junction 也报 LINK_ESCAPE（即使没有 Markdown 链接引用它）；
 - 本地 Markdown 相对链接是否存在，真实路径是否仍在仓库内（symlink/junction 逃逸；
   dangling symlink 按目标不存在处理，报 LINK_MISSING）；
 - 文档提到的 references/*.md 是否存在；
@@ -65,6 +66,23 @@ def _docs(root: str) -> list:
     return sorted(out)
 
 
+def _escaped_dirs(root: str, root_real: str) -> list:
+    """返回真实路径越出仓库的目录（含指向仓库外的 symlink / junction）。"""
+    out = []
+    for dirpath, dirnames, _ in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        keep = []
+        for name in dirnames:
+            path = os.path.join(dirpath, name)
+            if _within(os.path.realpath(path), root_real):
+                keep.append(name)
+            else:
+                rel = os.path.relpath(path, root).replace(os.sep, "/")
+                out.append(rel)
+        dirnames[:] = keep
+    return out
+
+
 def _strip_target(raw: str) -> str:
     target = raw.strip()
     if target.startswith("<") and target.endswith(">"):
@@ -83,6 +101,8 @@ def check(root: str) -> dict:
     root_abs = os.path.abspath(root)
     root_real = os.path.realpath(root_abs)
     docs = _docs(root_abs)
+    for rel in _escaped_dirs(root_abs, root_real):
+        issues.append(_issue("LINK_ESCAPE", rel, "目录真实路径越出仓库: " + rel))
     if "README.md" not in docs:
         issues.append(_issue("DOC_MISSING", "README.md", "README.md 不存在"))
     if "SKILL.md" not in docs:

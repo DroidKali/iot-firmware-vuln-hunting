@@ -8,7 +8,7 @@
 
 每次会话第一次读写 issue 前，先依次确认：
 
-1. `gh --version`：记录版本；`gh` 不存在或版本过旧就停下，把情况告诉用户。
+1. `gh --version`：记录版本；`gh` 不存在就停下，把情况告诉用户。版本较旧时不直接放弃：某子命令不受支持时，按第 5 条改用兼容 `gh api` 写法；仍不可行再停下并说明。
 2. `gh auth status`：未登录或认证失效就停下，让用户先完成 `gh auth login`。
 3. `gh repo view --json nameWithOwner,viewerPermission`：确认目标是 `DroidKali/iot-firmware-vuln-hunting`。只向用户自己的仓库提 issue；在 fork 或 worktree 中 `gh` 可能默认指向上游父仓库，不是这个仓库就先和用户确认。
 4. 只读操作（查看、搜索、列表）先做。写操作（创建 issue、改标签、关闭 issue、加依赖、指派）前，确认用户意图，并确认当前账号有写权限（`viewerPermission` 不是 `READ`）。
