@@ -15,7 +15,7 @@
 5. 当前 `gh` 版本不支持某子命令时，改用下文写明的兼容 `gh api` 写法；仍不可行就如实报告，不要假装成功。
 6. 任一步不满足就停下并说明原因。默认使用 `gh` CLI；没有 `gh` CLI 时，只有用户明确授权且权限可核验的 GitHub API / Connector 才可按其权限模型继续，并遵守相同的仓库目标确认、用户意图确认、最小权限和写后回读规则；不具备条件就停止并要求用户选择，不得自行寻找未授权写入通道。
 
-写操作完成后，用对应的读命令回读确认。回读结果与预期不一致时，明确报告失败并停止，不得报告成功。
+写操作完成后，用对应的读命令回读确认（命令见下面「写后回读」）。回读结果与预期不一致时，明确报告失败并停止，不得报告成功。
 
 ## 约定
 
@@ -30,6 +30,15 @@
 - **关闭**：先用 `gh issue comment <number> --body "..."` 发说明，再 `gh issue close <number>`。对已关闭的 issue，`gh issue close --comment` 会丢掉评论但依然退出 0。
 
 `gh` 会根据 `git remote -v` 推断仓库；在 clone 里运行时它会自动这么做。写操作前仍必须显式确认目标仓库，不能依赖默认推断。
+
+### 写后回读
+
+- **创建 issue**：`gh issue view <number> --json number,title,body,labels`
+- **子 issue**：`gh issue view <parent> --json subIssues`
+- **阻塞关系**：`gh issue view <child> --json blockedBy`
+- **评论**：`gh issue view <number> --json comments`
+- **加 / 删标签**：`gh issue view <number> --json labels`
+- **关闭**：`gh issue view <number> --json state`
 
 ## 契约与离线测试
 

@@ -4,6 +4,8 @@
 
 配套校验器：[`scripts/contracts.py`](../scripts/contracts.py)（纯标准库）。`--list` 当前列出 26 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
 
+> **例外：agent 工作约定 manifest。** [`docs/agents/issue-tracker.contract.json`](../docs/agents/issue-tracker.contract.json) 是 agent 操作 issue tracker 的机器可读契约，不是 Phase 0–5 的审计数据契约，也不进入审计产物；**不在 [`contracts.py`](../scripts/contracts.py) 的 26 种 schema 内**。其权威校验器是 [`scripts/issue_contract.py`](../scripts/issue_contract.py) 的 `validate_manifest()` 与 `doc_sync_errors()`（selftest 第 39 组做正负例），顶层版本键为 `schema_version` 而非 `schema`。与 `SandboxPolicy`（§8.1）等例外同样在此登记。
+
 ```bash
 # 列出支持的所有 schema
 uv run scripts/contracts.py --list
@@ -287,7 +289,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 [`scripts/exec_paths.py`](../scripts/exec_paths.py) 用 AST 扫描 `scripts/*.py` 的子进程调用，防止新增执行路径绕过统一入口。字段：`schema` / `tool` / `version` / `generated_at` / `root` / `files_scanned` / `total_paths` / `counts` / `ok` / `paths` / `unclassified`。每条 path 记录 `file` / `line` / `api` / `scope` / `call` / `classification` / `input_trust` / `note`。
 
-分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 22 个脚本共 12 条调用；`sink_scan.py:131` / `sink_scan.py:148` 的 ast-grep / semgrep 仍是 `host-static-analyzer`，是已知残留风险（只解析、不执行）。
+分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 45 个脚本共 29 条调用；`sink_scan.py:131` / `sink_scan.py:148` 的 ast-grep / semgrep 仍是 `host-static-analyzer`，是已知残留风险（只解析、不执行）。
 
 ## 9. BenchManifest / BenchResult（`bench-manifest/1.0` / `bench-result/1.0`）
 

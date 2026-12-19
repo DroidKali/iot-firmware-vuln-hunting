@@ -66,11 +66,16 @@ def _version_tuple(value: str) -> Optional[Tuple[int, int, int]]:
 
 
 def version_at_least(actual: str, required: Optional[str]) -> bool:
-    """actual >= required；required 为空表示无下限，格式非法一律 False。"""
+    """actual >= required；required 为空表示无下限；有下限时任一版本格式非法返回 False。"""
     if not required:
         return True
     a, r = _version_tuple(actual), _version_tuple(required)
     return a is not None and r is not None and a >= r
+
+
+def _is_gh_command_list(value: Any) -> bool:
+    return (isinstance(value, list)
+            and all(isinstance(c, str) and c.startswith("gh ") for c in value))
 
 
 def validate_manifest(manifest: Any) -> List[str]:
@@ -128,12 +133,10 @@ def validate_manifest(manifest: Any) -> List[str]:
         if kind not in ("read", "write"):
             errs.append(tag + ".kind 必须是 read/write")
         cmds = op.get("commands")
-        if not (isinstance(cmds, list) and cmds
-                and all(isinstance(c, str) and c.startswith("gh ") for c in cmds)):
+        if not (isinstance(cmds, list) and cmds and _is_gh_command_list(cmds)):
             errs.append(tag + ".commands 必须是非空 gh 命令列表")
         fb = op.get("api_fallbacks")
-        if not (isinstance(fb, list)
-                and all(isinstance(c, str) and c.startswith("gh ") for c in fb)):
+        if not _is_gh_command_list(fb):
             errs.append(tag + ".api_fallbacks 必须是 gh 命令列表")
             fb = []
         rb = op.get("readback")
@@ -173,6 +176,26 @@ def validate_manifest(manifest: Any) -> List[str]:
     return errs
 
 
+def _doc_gh_commands(doc_text: str) -> List[str]:
+    """取文档声明的 gh 命令：行内代码 + fenced 代码块中的 gh 行。"""
+    found: List[str] = []
+    in_fence = False
+    for line in doc_text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            in_fence = not in_fence
+            continue
+        if not in_fence:
+            continue
+        candidate = stripped[2:].strip() if stripped.startswith("$ ") else stripped
+        if candidate == "gh" or candidate.startswith("gh "):
+            found.append(candidate)
+    for span in re.findall(r"`([^`\n]+)`", doc_text):
+        if span == "gh" or span.startswith("gh "):
+            found.append(span)
+    return found
+
+
 def doc_sync_errors(manifest: Dict[str, Any], doc_text: str) -> List[str]:
     """双向检查：manifest 命令都在文档里；文档里的 gh 代码片段都在 manifest 里。"""
     errs: List[str] = []
@@ -183,7 +206,7 @@ def doc_sync_errors(manifest: Dict[str, Any], doc_text: str) -> List[str]:
     for op in manifest.get("operations") or []:
         if not isinstance(op, dict):
             continue
-        for key in ("commands", "api_fallbacks"):
+        for key in ("commands", "api_fallbacks", "readback"):
             for c in op.get(key) or []:
                 if isinstance(c, str):
                     known.add(c)
@@ -193,10 +216,9 @@ def doc_sync_errors(manifest: Dict[str, Any], doc_text: str) -> List[str]:
     ds = manifest.get("doc_sync") or {}
     allowed = (set(known) | set(ds.get("generic_mentions") or [])
                | set(ds.get("extra_commands") or []))
-    for span in re.findall(r"`([^`\n]+)`", doc_text):
-        if span == "gh" or span.startswith("gh "):
-            if span not in allowed:
-                errs.append("文档里的 gh 命令未登记到 manifest: " + span)
+    for span in _doc_gh_commands(doc_text):
+        if span not in allowed:
+            errs.append("文档里的 gh 命令未登记到 manifest: " + span)
     return errs
 
 
@@ -281,6 +303,11 @@ def _find_operation(manifest: Dict[str, Any],
     return None
 
 
+def _deny(operation_id: str, reason: str) -> Dict[str, Any]:
+    return {"operation": operation_id, "decision": "deny", "mode": None,
+            "ok": False, "reasons": [reason]}
+
+
 def preflight(operation_id: str, *, gh_cmd: Optional[Sequence[str]] = None,
               env: Optional[Dict[str, str]] = None,
               intent_confirmed: bool = False,
@@ -293,11 +320,10 @@ def preflight(operation_id: str, *, gh_cmd: Optional[Sequence[str]] = None,
     """
     m = manifest if manifest is not None else load_manifest()
     op = _find_operation(m, operation_id)
+    if op is None:
+        return _deny(operation_id, "unknown_operation")
     out: Dict[str, Any] = {"operation": operation_id, "decision": "deny",
                            "mode": None, "ok": False, "reasons": []}
-    if op is None:
-        out["reasons"] = ["unknown_operation"]
-        return out
 
     p = probe(gh_cmd, env)
     out.update({"gh_version": p["gh_version"], "repository": p["repository"],
@@ -340,10 +366,10 @@ def preflight(operation_id: str, *, gh_cmd: Optional[Sequence[str]] = None,
 
 def readback_matches(expected: Any, actual: Any) -> bool:
     """expected 是实际回读的字段子集；空/缺失一律不匹配。"""
-    if expected is None:
+    if not expected:
         return False
     if isinstance(expected, dict):
-        if not expected or not isinstance(actual, dict):
+        if not isinstance(actual, dict):
             return False
         return all(k in actual and actual[k] == v for k, v in expected.items())
     return expected == actual
@@ -359,11 +385,9 @@ def evaluate_write(operation_id: str, *, gh_cmd: Optional[Sequence[str]] = None,
     m = manifest if manifest is not None else load_manifest()
     op = _find_operation(m, operation_id)
     if op is None:
-        return {"operation": operation_id, "decision": "deny", "mode": None,
-                "ok": False, "reasons": ["unknown_operation"]}
+        return _deny(operation_id, "unknown_operation")
     if op.get("kind") != "write":
-        return {"operation": operation_id, "decision": "deny", "mode": None,
-                "ok": False, "reasons": ["not_write_operation"]}
+        return _deny(operation_id, "not_write_operation")
     out = preflight(operation_id, gh_cmd=gh_cmd, env=env,
                     intent_confirmed=intent_confirmed,
                     repo_confirmed=repo_confirmed, manifest=m)

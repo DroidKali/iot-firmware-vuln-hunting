@@ -4995,12 +4995,19 @@ sys.exit(0)
                   and o.get("requires_intent_confirmation") is True
                   and o.get("readback") for o in wops),
           f"ops={len(ops)} write={len(wops)}")
-    sync_errs = ic.doc_sync_errors(man, ic.load_doc())
+    doc_text = ic.load_doc()
+    sync_errs = ic.doc_sync_errors(man, doc_text)
     check("issue_contract：issue-tracker.md 与 manifest 关键命令双向同步",
           not sync_errs, "；".join(sync_errs[:3]))
-    bad_doc = ic.load_doc().replace("gh issue close <number>", "gh issue close-typo <number>")
+    bad_doc = doc_text.replace("gh issue close <number>", "gh issue close-typo <number>")
+    bad_fence = doc_text + "\n```bash\ngh issue close-typo 1\n```\n"
+    bad_readback = doc_text.replace("gh issue view <number> --json state", "")
     check("issue_contract：文档改动命令后同步检查会报错",
-          bool(ic.doc_sync_errors(man, bad_doc)))
+          bool(ic.doc_sync_errors(man, bad_doc))
+          and any("gh issue close-typo" in e
+                  for e in ic.doc_sync_errors(man, bad_fence))
+          and any("--json state" in e
+                  for e in ic.doc_sync_errors(man, bad_readback)))
 
     fake_gh = os.path.join(base, "fake_gh.py")
     fake_src = "\n".join([
@@ -5118,7 +5125,10 @@ sys.exit(0)
     check("issue_contract：回读比较只接受预期字段一致",
           ic.readback_matches({"state": "CLOSED"}, {"state": "CLOSED", "number": 1})
           and not ic.readback_matches({"state": "CLOSED"}, {"state": "OPEN"})
-          and not ic.readback_matches({"state": "CLOSED"}, {"number": 1}),
+          and not ic.readback_matches({"state": "CLOSED"}, {"number": 1})
+          and not ic.readback_matches([], [])
+          and not ic.readback_matches("", "")
+          and not ic.readback_matches({}, {}),
           "readback subset compare")
 
     _fake_state()

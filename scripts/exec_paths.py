@@ -98,8 +98,8 @@ KNOWN = {
     "issue_contract.py": {
         "classification": "trusted-metadata",
         "input_trust": "trusted-local",
-        "note": "只调用 gh 的只读查询（--version / auth status / repo view）做 issue tracker "
-                "契约预检；不写 issue、不执行固件",
+        "note": "只读调用 gh 的 --version / auth status / repo view 做 issue tracker 契约预检；"
+                "repo view 访问 GitHub API 并使用本地登录凭据；不写 issue、不执行固件",
     },
     "phase5_gate_selftest.py": {
         "classification": "test-harness",
