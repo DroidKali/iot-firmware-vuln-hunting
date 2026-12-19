@@ -14,7 +14,7 @@
 
 ## 文件结构
 
-本仓库是单上下文（single-context）：`GLOSSARY.md` 在根目录，决策记录在 `docs/adr/`。如果根目录出现 `GLOSSARY-MAP.md`，按它指向的路径分别读取各上下文的 `GLOSSARY.md` 和 `docs/adr/`。
+本仓库按单上下文（single-context）领域文档约定组织：`GLOSSARY.md` 在根目录，决策记录在 `docs/adr/`。这些文件可能尚未建立；不存在时按上文的缺失处理规则静默继续。如果根目录出现 `GLOSSARY-MAP.md`，按它指向的路径分别读取各上下文的 `GLOSSARY.md` 和 `docs/adr/`。
 
 ## 使用术语表里的词汇
 

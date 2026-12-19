@@ -32,6 +32,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
 FAILS: list = []
+SKIPS: list = []
 TOTAL = 0          # 实际执行的断言数：由脚本自己报，避免文档里的数字靠数日志漂移
 NGROUPS = 38       # 组数：与各处 [N/38] 表头一致，末尾会自校验，防止数字漂移
 
@@ -42,6 +43,11 @@ def check(name: str, ok: bool, detail: str = "") -> None:
     print(("  PASS  " if ok else "  FAIL  ") + name + (f"  ({detail})" if detail else ""))
     if not ok:
         FAILS.append(name)
+
+
+def skip(name: str, reason: str = "") -> None:
+    print("  SKIP  " + name + (f"  ({reason})" if reason else ""))
+    SKIPS.append(name)
 
 
 # ------------------------------------------------------------------ 样本构造
@@ -4923,13 +4929,21 @@ sys.exit(0)
             link_issues = json.load(f).get("issues") or []
     escape_msgs = [i.get("message", "") for i in link_issues if i.get("code") == "LINK_ESCAPE"]
     missing_msgs = [i.get("message", "") for i in link_issues if i.get("code") == "LINK_MISSING"]
-    check("check_docs：指向仓库外的 symlink/junction 报 LINK_ESCAPE",
-          dir_linked and rr_link.returncode == 1
-          and any("linked-out/secret.md" in m for m in escape_msgs)
-          and any(m.endswith("linked-out") for m in escape_msgs)
-          and (any("linked-secret.md" in m for m in escape_msgs) if file_linked else os.name == "nt"),
-          f"rc={rr_link.returncode} linked={dir_linked}/{file_linked} "
-          f"codes={sorted({i.get('code') for i in link_issues})}")
+    escape_ok = (dir_linked and rr_link.returncode == 1
+                 and any("linked-out/secret.md" in m for m in escape_msgs)
+                 and any(m.endswith("linked-out") for m in escape_msgs))
+    if file_linked:
+        check("check_docs：指向仓库外的 symlink/junction 报 LINK_ESCAPE",
+              escape_ok and any("linked-secret.md" in m for m in escape_msgs),
+              f"rc={rr_link.returncode} linked={dir_linked}/{file_linked} "
+              f"codes={sorted({i.get('code') for i in link_issues})}")
+    else:
+        check("check_docs：指向仓库外的目录 symlink/junction 报 LINK_ESCAPE",
+              escape_ok,
+              f"rc={rr_link.returncode} linked={dir_linked}/{file_linked} "
+              f"codes={sorted({i.get('code') for i in link_issues})}")
+        skip("check_docs：指向仓库外的文件 symlink 报 LINK_ESCAPE",
+             "本平台无法创建文件 symlink")
     check("check_docs：不存在的链接目标仍报 LINK_MISSING",
           rr_link.returncode == 1 and any("docs/gone.md" in m for m in missing_msgs),
           f"missing={len(missing_msgs)}")
@@ -4966,6 +4980,8 @@ sys.exit(0)
     print()
     if FAILS:
         print(f"[selftest] 失败 {len(FAILS)}/{TOTAL} 项: {FAILS}")
+    elif SKIPS:
+        print(f"[selftest] 全部通过（{TOTAL} 条断言 / {NGROUPS} 组，跳过 {len(SKIPS)} 条）")
     else:
         print(f"[selftest] 全部通过（{TOTAL} 条断言 / {NGROUPS} 组）")
     if not args.keep and not args.workdir:

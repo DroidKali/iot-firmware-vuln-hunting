@@ -2,20 +2,20 @@
 
 适用范围：本仓库的 Agent 如何用 GitHub Issues 读写 issue 与 spec。
 
-本仓库的 issue 与 spec 都放在 GitHub Issues 里，所有操作都用 `gh` CLI。
+本仓库的 issue 与 spec 都放在 GitHub Issues 里，默认使用 `gh` CLI 操作；没有 `gh` CLI 时按「操作前检查」第 6 条处理。
 
 ## 操作前检查
 
 每次会话第一次读写 issue 前，先依次确认：
 
-1. `gh --version`：记录版本；`gh` 不存在就停下，把情况告诉用户。版本较旧时不直接放弃：某子命令不受支持时，按第 5 条改用兼容 `gh api` 写法；仍不可行再停下并说明。
+1. `gh --version`：记录版本；`gh` 不存在时按第 6 条处理。版本较旧时不直接放弃：某子命令不受支持时，按第 5 条改用兼容 `gh api` 写法；仍不可行再停下并说明。
 2. `gh auth status`：未登录或认证失效就停下，让用户先完成 `gh auth login`。
 3. `gh repo view --json nameWithOwner,viewerPermission`：确认目标是 `DroidKali/iot-firmware-vuln-hunting`。只向用户自己的仓库提 issue；在 fork 或 worktree 中 `gh` 可能默认指向上游父仓库，不是这个仓库就先和用户确认。
-4. 只读操作（查看、搜索、列表）先做。写操作（创建 issue、改标签、关闭 issue、加依赖、指派）前，确认用户意图，并确认当前账号有写权限（`viewerPermission` 不是 `READ`）。
+4. 只读操作（查看、搜索、列表）先做。写操作（创建 issue、改标签、关闭 issue、加依赖、指派）前，确认用户意图，并确认当前账号有写权限：`viewerPermission` 为 `TRIAGE`、`WRITE`、`MAINTAIN` 或 `ADMIN` 才可写，`READ` 只能读。每次写操作前都重新确认目标仓库（`gh repo view --json nameWithOwner`）与用户意图，不要只在会话开始时确认一次。
 5. 当前 `gh` 版本不支持某子命令时，改用下文写明的兼容 `gh api` 写法；仍不可行就如实报告，不要假装成功。
-6. 任一步不满足就停下并说明原因。如果当前环境没有 `gh` CLI，明确报告该能力不可用；若执行环境提供经过用户授权的 GitHub API / Connector，可按其权限模型操作；否则停止并要求用户选择。不要擅自改用其他写入渠道。
+6. 任一步不满足就停下并说明原因。默认使用 `gh` CLI；没有 `gh` CLI 时，只有用户明确授权且权限可核验的 GitHub API / Connector 才可按其权限模型继续，并遵守相同的仓库目标确认、用户意图确认、最小权限和写后回读规则；不具备条件就停止并要求用户选择，不得自行寻找未授权写入通道。
 
-写操作完成后，用对应的读命令回读确认。
+写操作完成后，用对应的读命令回读确认。回读结果与预期不一致时，明确报告失败并停止，不得报告成功。
 
 ## 约定
 
@@ -29,7 +29,7 @@
 - **加 / 删标签**：`gh issue edit <number> --add-label "..."` / `--remove-label "..."`。
 - **关闭**：先用 `gh issue comment <number> --body "..."` 发说明，再 `gh issue close <number>`。对已关闭的 issue，`gh issue close --comment` 会丢掉评论但依然退出 0。
 
-`gh` 会根据 `git remote -v` 推断仓库；在 clone 里运行时它会自动这么做。
+`gh` 会根据 `git remote -v` 推断仓库；在 clone 里运行时它会自动这么做。写操作前仍必须显式确认目标仓库，不能依赖默认推断。
 
 ## 当 skill 说「发布到 issue tracker」
 

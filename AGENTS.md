@@ -8,7 +8,7 @@
 
 ### Issue tracker
 
-GitHub Issues（`DroidKali/iot-firmware-vuln-hunting`），用 `gh` CLI 操作。详见 [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)。
+GitHub Issues（`DroidKali/iot-firmware-vuln-hunting`），默认使用 `gh` CLI 操作；没有 CLI 时的授权替代通道与前置检查见 [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)。
 
 ### Triage 标签
 
@@ -16,4 +16,4 @@ GitHub Issues（`DroidKali/iot-firmware-vuln-hunting`），用 `gh` CLI 操作�
 
 ### 领域文档
 
-单上下文（single-context）：根目录 `GLOSSARY.md` + `docs/adr/`。详见 [docs/agents/domain.md](docs/agents/domain.md)。
+本仓库按单上下文（single-context）领域文档约定组织：若存在根目录 `GLOSSARY.md` 和 `docs/adr/`，按需读取；尚未建立时，遵循 [docs/agents/domain.md](docs/agents/domain.md) 的缺失处理规则。
