@@ -34,7 +34,7 @@ PY = sys.executable
 FAILS: list = []
 SKIPS: list = []
 TOTAL = 0          # 实际执行的断言数：由脚本自己报，避免文档里的数字靠数日志漂移
-NGROUPS = 38       # 组数：与各处 [N/38] 表头一致，末尾会自校验，防止数字漂移
+NGROUPS = 39       # 组数：与各处 [N/39] 表头一致，末尾会自校验，防止数字漂移
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
@@ -324,7 +324,7 @@ def main() -> int:
         with open(p, "w", encoding="utf-8", newline="\n") as f:
             f.write(txt)
 
-    print("\n[1/38] fw_triage.py — 度量 / 加固画像 / 分层")
+    print("\n[1/39] fw_triage.py — 度量 / 加固画像 / 分层")
     r = run([os.path.join(HERE, "fw_triage.py"), img, "--rootfs", root, "--tier",
              "--budget", "800", "--out", metrics, "--plan", plan, "--pretty"])
     check("fw_triage 退出码 0", r.returncode == 0, r.stderr.strip()[:200])
@@ -352,7 +352,7 @@ def main() -> int:
     check("T3 含 www/index.html", "www/index.html" in set(t["t3_list"]))
     check("EALB > 0", t["ealoc_total"] > 0, str(t["ealoc_total"]))
 
-    print("\n[2/38] sink_scan.py — Layer 1 危险模式扫描")
+    print("\n[2/39] sink_scan.py — Layer 1 危险模式扫描")
     r = run([os.path.join(HERE, "sink_scan.py"), root, "--json", sinks])
     check("sink_scan 退出码 0", r.returncode == 0, r.stderr.strip()[:200])
     if r.returncode != 0:
@@ -366,19 +366,19 @@ def main() -> int:
     check("etc/passwd 不再误报 P1-S-020", ("P1-S-020", "etc/passwd") not in key)
     check("文档目录被跳过", not any(f["file"].startswith("usr/share/doc") for f in sd["findings"]))
 
-    print("\n[3/38] coverage_gate.py — 覆盖率门禁（不完整应拒绝）")
+    print("\n[3/39] coverage_gate.py — 覆盖率门禁（不完整应拒绝）")
     r = run([os.path.join(HERE, "coverage_gate.py"), "--plan", plan,
              "--verified", vpart, "--tiering", tiering])
     check("不完整输入 → 退出码 1", r.returncode == 1, f"rc={r.returncode}")
 
-    print("\n[4/38] coverage_gate.py — 覆盖率门禁（完整应通过）")
+    print("\n[4/39] coverage_gate.py — 覆盖率门禁（完整应通过）")
     out = os.path.join(base, "40-coverage.md")
     r = run([os.path.join(HERE, "coverage_gate.py"), "--plan", plan,
              "--verified", vfull, "--tiering", tiering, "--out", out])
     check("完整输入 → 退出码 0", r.returncode == 0, r.stdout.strip()[-160:])
     check("门禁报告已生成", os.path.isfile(out))
 
-    print("\n[5/38] coverage_gate.py — CVE 纪律检查（版本命中 ≠ 可利用漏洞）")
+    print("\n[5/39] coverage_gate.py — CVE 纪律检查（版本命中 ≠ 可利用漏洞）")
     bad_rep = os.path.join(base, "report-bad.md")
     with open(bad_rep, "w", encoding="utf-8") as fh:
         fh.write(
@@ -466,7 +466,7 @@ def main() -> int:
     check("⑥ 保留指针行（移动语义）→ 退出码 0", r.returncode == 0,
           r.stdout.strip()[-200:])
 
-    print("\n[6/38] coverage_gate.py — 审阅清单三方对齐（计划 ↔ 声明 ↔ 结论）")
+    print("\n[6/39] coverage_gate.py — 审阅清单三方对齐（计划 ↔ 声明 ↔ 结论）")
     review_bad = os.path.join(base, "25-review-list.md")
     with open(review_bad, "w", encoding="utf-8") as fh:
         fh.write("- [x] `www/cgi-bin/ping.cgi`\n"     # 有结论 → OK
@@ -498,7 +498,7 @@ def main() -> int:
     check("审阅清单一致 → 退出码 0", r.returncode == 0,
           r.stdout.strip()[-160:])
 
-    print("\n[7/38] coverage_gate.py — 报告 9 必填字段校验")
+    print("\n[7/39] coverage_gate.py — 报告 9 必填字段校验")
     f_bad = os.path.join(base, "report-fields-bad.md")
     with open(f_bad, "w", encoding="utf-8") as fh:
         fh.write(
@@ -534,7 +534,7 @@ def main() -> int:
     check("9 字段齐全 → 退出码 0", r.returncode == 0, r.stdout.strip()[-160:])
     check("报告模板字段不误报", _template_fields_clean())
 
-    print("\n[8/38] coverage_gate.py — G4 入口级覆盖（文件级 100% ≠ 入口级 100%）")
+    print("\n[8/39] coverage_gate.py — G4 入口级覆盖（文件级 100% ≠ 入口级 100%）")
     tj_g4 = os.path.join(base, "02-tiering-g4.json")
     with open(tj_g4, "w", encoding="utf-8") as fh:
         json.dump({"rootfs_analysis": {"tiering": {"shards": [{"items": [
@@ -576,7 +576,7 @@ def main() -> int:
              "--entrypoints", ep_ok, "--out", os.path.join(base, "40-g4c.md")])
     check("入口枚举 + 全部处置 → 退出码 0", r.returncode == 0, r.stdout.strip()[-160:])
 
-    print("\n[9/38] coverage_gate.py — G5 绕过矩阵（「有防护」≠「防护有效」）")
+    print("\n[9/39] coverage_gate.py — G5 绕过矩阵（「有防护」≠「防护有效」）")
     vp_bad = os.path.join(base, "30-claim-bad.md")
     with open(vp_bad, "w", encoding="utf-8") as fh:
         fh.write("# 结论\n\n## F-001 · x\n\n- 影响: 已鉴权，不可利用\n")
@@ -606,7 +606,7 @@ def main() -> int:
     check("G5 端到端接入 → 退出码 1", r.returncode == 1, f"rc={r.returncode}")
     check("检出绕过矩阵缺失", "绕过矩阵完备（G5）" in open(out_g5, encoding="utf-8").read())
 
-    print("\n[10/38] coverage_gate.py — G6 跨请求污点溯源（持久化来源须声明写入面）")
+    print("\n[10/39] coverage_gate.py — G6 跨请求污点溯源（持久化来源须声明写入面）")
     _F = ("- **类型**：命令注入\n- **位置**：`usr/sbin/httpd:0x1`\n- **优先级**：P1\n"
           "- **置信度**：CONFIRMED\n- **CVSS 3.1**：`AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H` = 9.8\n"
           "{src}- **Sink**：system()\n- **完整调用链**：1. a @0x1\n- **证据**：`[E1]` disasm\n")
@@ -641,7 +641,7 @@ def main() -> int:
              os.path.join(base, "40-g6b.md")])
     check("声明写入面端到端 → 退出码 0", r.returncode == 0, r.stdout.strip()[-160:])
 
-    print("\n[11/38] coverage_gate.py — G1/G2/G3 自动修复 + 类型→Base 命中")
+    print("\n[11/39] coverage_gate.py — G1/G2/G3 自动修复 + 类型→Base 命中")
     out_rec = os.path.join(base, "40-recover.md")
     r = run([os.path.join(HERE, "coverage_gate.py"), "--plan", plan,
              "--verified", vpart, "--tiering", tiering,
@@ -675,7 +675,7 @@ def main() -> int:
     check("可映射类型 → 不报",
           not _cg.check_type_base(rep_mapped, base_md)["unmapped"])
 
-    print("\n[12/38] sink_scan.py — 结构级二次过滤（正则初筛 → 结构确认 / 否定 / 回退）")
+    print("\n[12/39] sink_scan.py — 结构级二次过滤（正则初筛 → 结构确认 / 否定 / 回退）")
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     import sink_scan as _ss  # noqa
@@ -761,7 +761,7 @@ def main() -> int:
           _ss.astgrep_exit_result(2, "") is None)
 
     # ── 13. 扫描完整性 + 门禁严格性（改进计划 §3 / §4 / §6 的回归）──────────
-    print("\n[13/38] 扫描完整性与门禁严格性")
+    print("\n[13/39] 扫描完整性与门禁严格性")
 
     sz = os.path.join(base, "scanint")
     os.makedirs(sz, exist_ok=True)
@@ -933,7 +933,7 @@ def main() -> int:
     check("组数常量与表头数量一致", n_hdr == NGROUPS, f"表头 {n_hdr} / 常量 {NGROUPS}")
 
     # ── 15. 高阶污点图：写面/读面必须分属不同 action ──────────────────────────
-    print("\n[15/38] taint_graph.py — 跨请求污点图（BDG/ADG）与 G7 门禁")
+    print("\n[15/39] taint_graph.py — 跨请求污点图（BDG/ADG）与 G7 门禁")
     tg = os.path.join(base, "tg")
     os.makedirs(tg, exist_ok=True)
     TG = os.path.join(HERE, "taint_graph.py")
@@ -1114,7 +1114,7 @@ def main() -> int:
           and r.returncode != 0, f"{row.get('status')}/{row.get('required')}")
 
     # ── 16. 候选输入契约：解析失败必须可见，strict 只吃版本化输入 ─────────────
-    print("\n[16/38] 候选输入契约：解析失败可见 / strict 只接受版本化输入")
+    print("\n[16/39] 候选输入契约：解析失败可见 / strict 只接受版本化输入")
     cd16 = os.path.join(base, "cand")
     os.makedirs(cd16, exist_ok=True)
 
@@ -1214,7 +1214,7 @@ def main() -> int:
           f"rc={rr.returncode}")
 
     # ── 17. 扫描完整性 / 阶段状态 / 结构引擎：降级可见，且 strict 能阻断 ─────
-    print("\n[17/38] 扫描完整性与阶段状态：降级可见、可阻断")
+    print("\n[17/39] 扫描完整性与阶段状态：降级可见、可阻断")
     sd17 = os.path.join(base, "scangate")
     os.makedirs(sd17, exist_ok=True)
     layer1_partial = os.path.join(sz, "out2.json")
@@ -1325,7 +1325,7 @@ def main() -> int:
           f"{row.get('status')}/{row.get('required')} rc={rr.returncode}")
 
     # ── 18. 结构化契约 / 固件清单 / EALB 校准 ────────────────────────────────
-    print("\n[18/38] 契约校验（contracts.py）、FirmwareManifest、EALB 校准")
+    print("\n[18/39] 契约校验（contracts.py）、FirmwareManifest、EALB 校准")
     cd18 = os.path.join(base, "contracts")
     os.makedirs(cd18, exist_ok=True)
     CONTRACTS = os.path.join(HERE, "contracts.py")
@@ -1450,7 +1450,7 @@ def main() -> int:
           json.dumps((ee.get("targets") or {}).get("minutes") or {},
                      ensure_ascii=False))
 
-    print("\n[19/38] sandbox_run.py — 不可信固件的隔离边界（fail-closed）")
+    print("\n[19/39] sandbox_run.py — 不可信固件的隔离边界（fail-closed）")
     SANDBOX = os.path.join(HERE, "sandbox_run.py")
     sb_dir = os.path.join(base, "sandbox")
     os.makedirs(sb_dir, exist_ok=True)
@@ -1516,7 +1516,7 @@ def main() -> int:
           rr.returncode == 4, f"rc={rr.returncode}")
 
     # ── 20. 基准评估：指标可复算、严格模式不吞未复核标签、回归可阻断 ──────────
-    print("\n[20/38] bench_eval.py — 基准评估（precision/recall/回归阻断）")
+    print("\n[20/39] bench_eval.py — 基准评估（precision/recall/回归阻断）")
     BENCH = os.path.join(HERE, "bench_eval.py")
     bench_manifest = os.path.join(os.path.dirname(HERE), "assets", "bench", "manifest.json")
     bd = os.path.join(base, "bench")
@@ -1814,7 +1814,7 @@ def main() -> int:
               and "自报元数据" in p103_md_text,
               p103_md_text[:160])
     # ── 21. 黑板：契约 / 事件日志 / 快照恢复 / 状态机 ────────────────────────
-    print("\n[21/38] board_* — 黑板契约、事件日志、快照恢复与状态转换")
+    print("\n[21/39] board_* — 黑板契约、事件日志、快照恢复与状态转换")
     BOARD = os.path.join(HERE, "board_store.py")
     BEV = os.path.join(HERE, "board_events.py")
     BTR = os.path.join(HERE, "board_transitions.py")
@@ -2492,7 +2492,7 @@ def main() -> int:
               for e in st21.get("emulation_results") or [])
           and run([BOARD, "verify", "--workspace", ws21]).returncode == 0)
 
-    print("\n[22/38] resource_manager.py — 资源准入、并发排队与执行路径清单")
+    print("\n[22/39] resource_manager.py — 资源准入、并发排队与执行路径清单")
     RM = os.path.join(HERE, "resource_manager.py")
     EXECP = os.path.join(HERE, "exec_paths.py")
     q22 = os.path.join(base, "resource22")
@@ -2713,7 +2713,7 @@ def main() -> int:
           rr.returncode == 1 and _r22(bad_out).get("ok") is False,
           f"rc={rr.returncode}")
 
-    print("\n[23/38] adapter_emba.py — 离线解析 EMBA 产物、三类观察与黑板导入")
+    print("\n[23/39] adapter_emba.py — 离线解析 EMBA 产物、三类观察与黑板导入")
     ADAPTER = os.path.join(HERE, "adapter_emba.py")
     q23 = os.path.join(base, "emba23")
     src23 = os.path.join(os.path.dirname(HERE), "assets", "emba-sample")
@@ -2999,7 +2999,7 @@ def main() -> int:
           and "REQUIREMENTS_INCONSISTENT" in rr_br.stdout,
           f"rc={rr_br.returncode}")
 
-    print("\n[24/38] emu_plan.py / emu_run.py — M4 计划、沙箱执行与结果分类")
+    print("\n[24/39] emu_plan.py / emu_run.py — M4 计划、沙箱执行与结果分类")
     EMUPLAN = os.path.join(HERE, "emu_plan.py")
     EMURUN = os.path.join(HERE, "emu_run.py")
     q24 = os.path.join(base, "m4")
@@ -3234,7 +3234,7 @@ sys.exit(0)
           and (res_panic.get("emulation_id") != res_part.get("emulation_id")),
           f"{res_ok.get('emulation_id')} / {res_panic.get('emulation_id')}")
 
-    print("\n[25/38] adapter_qiling.py — 计划、事件过滤、证据归一化与黑板导入")
+    print("\n[25/39] adapter_qiling.py — 计划、事件过滤、证据归一化与黑板导入")
     ADAPTERQ = os.path.join(HERE, "adapter_qiling.py")
     q25 = os.path.join(base, "qiling25")
     fw25 = os.path.join(q25, "fw")
@@ -3511,7 +3511,7 @@ sys.exit(0)
     check("contracts.py：qiling-import 禁止 host_fallback=true",
           rr_bh.returncode == 1 and "宿主机" in rr_bh.stdout,
           f"rc={rr_bh.returncode}")
-    print("\n[26/38] board_scheduler.py — Fact→Intent、准入、重试、回写与阶段回退")
+    print("\n[26/39] board_scheduler.py — Fact→Intent、准入、重试、回写与阶段回退")
     SCHED = os.path.join(HERE, "board_scheduler.py")
     s26 = os.path.join(base, "scheduler26")
     os.makedirs(s26, exist_ok=True)
@@ -4135,7 +4135,7 @@ sys.exit(0)
     check("黑板：M7 全流程后 verify 通过（事件链与快照一致）",
           rr_v26.returncode == 0, rr_v26.stdout.strip()[:200])
 
-    print("\n[27/38] tool_index.py — Phase 0 工具盘点、缺口路径与安装策略")
+    print("\n[27/39] tool_index.py — Phase 0 工具盘点、缺口路径与安装策略")
     TOOL_INDEX = os.path.join(HERE, "tool_index.py")
     t27 = os.path.join(base, "toolindex27")
     os.makedirs(t27, exist_ok=True)
@@ -4266,7 +4266,7 @@ sys.exit(0)
           rr_strict.returncode == 0, f"rc={rr_strict.returncode}")
 
 
-    print("\n[28/38] 故障注入 — 并发写、CAS、原子回写、崩溃恢复与隔离默认值")
+    print("\n[28/39] 故障注入 — 并发写、CAS、原子回写、崩溃恢复与隔离默认值")
     t28 = os.path.join(base, "fault28")
     SINK28 = os.path.join(HERE, "sink_scan.py")
     os.makedirs(t28, exist_ok=True)
@@ -4597,7 +4597,7 @@ sys.exit(0)
           f"rc={rr_br.returncode}")
 
 
-    print("\n[29/38] report_lint.py — 审计简报结构、状态词与证据定位")
+    print("\n[29/39] report_lint.py — 审计简报结构、状态词与证据定位")
     t29 = os.path.join(base, "reportlint29")
     os.makedirs(t29, exist_ok=True)
     report_lint = os.path.join(HERE, "report_lint.py")
@@ -4701,7 +4701,7 @@ sys.exit(0)
           rr_m29.returncode == 2 and "REPORT_NOT_FOUND" in mcodes29,
           f"rc={rr_m29.returncode} codes={sorted(mcodes29)}")
 
-    print("\n[30/38] evidence_verify.py — Schema / Semantic / Artifact 三层验证")
+    print("\n[30/39] evidence_verify.py — Schema / Semantic / Artifact 三层验证")
     evidence_test = os.path.join(HERE, "evidence_verify_selftest.py")
     rr_e29 = run([evidence_test])
     check("evidence_verify：三层验证独立测试全通过",
@@ -4714,7 +4714,7 @@ sys.exit(0)
           f"stdout={len(rr_e29.stdout)} bytes")
 
 
-    print("\n[31/38] bench_real_manifest.py — 真实基准 manifest 组装（准入/哈希/分区）")
+    print("\n[31/39] bench_real_manifest.py — 真实基准 manifest 组装（准入/哈希/分区）")
     manifest_test = os.path.join(HERE, "bench_real_manifest_selftest.py")
     rr_m31 = run([manifest_test])
     check("bench_real_manifest：准入样本组装独立测试全通过",
@@ -4725,7 +4725,7 @@ sys.exit(0)
           and "[bench_real_manifest_selftest]" in rr_m31.stdout,
           f"stdout={len(rr_m31.stdout)} bytes")
 
-    print("\n[32/38] bench_firmware_ingest.py / bench_admission.py — 采集、哈希与 A–F 门禁")
+    print("\n[32/39] bench_firmware_ingest.py / bench_admission.py — 采集、哈希与 A–F 门禁")
     ingest_test = os.path.join(HERE, "bench_ingest_selftest.py")
     rr_m32 = run([ingest_test])
     m32 = re.search(r"通过:\s*(\d+)\s+失败:\s*(\d+)\s+总断言:\s*(\d+)\s+跳过:\s*(\d+)",
@@ -4746,7 +4746,7 @@ sys.exit(0)
           "Traceback" not in (rr_m32.stdout + rr_m32.stderr) and m32_ok,
           f"stdout={len(rr_m32.stdout)} bytes skip={m32_skip}")
 
-    print("\n[33/38] bench_label_review.py / bench_split_guard.py — 复核独立性与 Holdout 隔离")
+    print("\n[33/39] bench_label_review.py / bench_split_guard.py — 复核独立性与 Holdout 隔离")
     review_test = os.path.join(HERE, "bench_review_selftest.py")
     rr_m33 = run([review_test])
     check("bench_review：标签复核与 split 审计独立测试全通过",
@@ -4757,7 +4757,7 @@ sys.exit(0)
           and "PASS  audit 输出 split-audit/1.0" in rr_m33.stdout,
           f"stdout={len(rr_m33.stdout)} bytes")
 
-    print("\n[34/38] bench_real_pipeline.py — ingest → 复核 → 准入 → manifest → split → 评测")
+    print("\n[34/39] bench_real_pipeline.py — ingest → 复核 → 准入 → manifest → split → 评测")
     pipeline_test = os.path.join(HERE, "bench_real_pipeline_selftest.py")
     rr_m34 = run([pipeline_test])
     check("bench_pipeline：真实基准端到端夹具全通过",
@@ -4768,7 +4768,7 @@ sys.exit(0)
           and "[bench_real_pipeline_selftest]" in rr_m34.stdout,
           f"stdout={len(rr_m34.stdout)} bytes")
 
-    print("\n[35/38] bench_source_common.py / adapter_iotvulbench.py / adapter_iot_vulhub.py — 来源适配器")
+    print("\n[35/39] bench_source_common.py / adapter_iotvulbench.py / adapter_iot_vulhub.py — 来源适配器")
     source_test = os.path.join(HERE, "bench_source_selftest.py")
     rr_m35 = run([source_test])
     check("bench_source：两个来源适配器独立测试全通过",
@@ -4780,7 +4780,7 @@ sys.exit(0)
           and "不联网" in rr_m35.stdout,
           f"stdout={len(rr_m35.stdout)} bytes")
 
-    print("\n[36/38] delivery_gate.py — Phase 5 最终交付门禁")
+    print("\n[36/39] delivery_gate.py — Phase 5 最终交付门禁")
     delivery_test = os.path.join(HERE, "delivery_gate_selftest.py")
     rr_m36 = run([delivery_test])
     check("delivery_gate：Lint/Coverage/Evidence 组合门禁独立测试全通过",
@@ -4792,7 +4792,7 @@ sys.exit(0)
           and "[delivery_gate_selftest]" in rr_m36.stdout,
           f"stdout={len(rr_m36.stdout)} bytes")
 
-    print("\n[37/38] phase5_gate.py — Phase 5 正式入口（报告生成后自动 strict Lint）")
+    print("\n[37/39] phase5_gate.py — Phase 5 正式入口（报告生成后自动 strict Lint）")
     phase5_test = os.path.join(HERE, "phase5_gate_selftest.py")
     rr_m37 = run([phase5_test])
     check("phase5_gate：自动 Lint + Coverage + Delivery 编排独立测试全通过",
@@ -4804,7 +4804,7 @@ sys.exit(0)
           and "[phase5_gate_selftest]" in rr_m37.stdout,
           f"stdout={len(rr_m37.stdout)} bytes")
 
-    print("\n[38/38] check_docs.py — 文档链接、路由与围栏检查")
+    print("\n[38/39] check_docs.py — 文档链接、路由与围栏检查")
     doc_json = os.path.join(base, "doc-check.json")
     rr_m38 = run([os.path.join(HERE, "check_docs.py"),
                   "--root", os.path.dirname(HERE), "--json", doc_json])
@@ -4976,6 +4976,182 @@ sys.exit(0)
     check("check_docs：symlink 后接 .. 时按真实路径判边界（POSIX 语义）",
           dotdot_escaped,
           f"escaped={dotdot_escaped}")
+
+    # ── 39. issue tracker 离线契约（M13-03）──────────────────────────────────
+    print(f"\n[39/{NGROUPS}] issue_contract.py — issue tracker 离线契约与 fake gh 预检")
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    import issue_contract as ic
+
+    man = ic.load_manifest()
+    man_errs = ic.validate_manifest(man)
+    check("issue_contract：manifest schema、权限与操作清单有效",
+          not man_errs, "；".join(man_errs[:3]))
+    ops = man.get("operations") or []
+    wops = [o for o in ops if o.get("kind") == "write"]
+    check("issue_contract：10 个操作（3 读 7 写）且写操作都声明确认与回读",
+          len(ops) == 10 and len(wops) == 7
+          and all(o.get("requires_repo_confirmation") is True
+                  and o.get("requires_intent_confirmation") is True
+                  and o.get("readback") for o in wops),
+          f"ops={len(ops)} write={len(wops)}")
+    sync_errs = ic.doc_sync_errors(man, ic.load_doc())
+    check("issue_contract：issue-tracker.md 与 manifest 关键命令双向同步",
+          not sync_errs, "；".join(sync_errs[:3]))
+    bad_doc = ic.load_doc().replace("gh issue close <number>", "gh issue close-typo <number>")
+    check("issue_contract：文档改动命令后同步检查会报错",
+          bool(ic.doc_sync_errors(man, bad_doc)))
+
+    fake_gh = os.path.join(base, "fake_gh.py")
+    fake_src = "\n".join([
+        "import json, os, sys",
+        "state = json.load(open(os.environ['FAKE_GH_STATE'], encoding='utf-8'))",
+        "args = sys.argv[1:]",
+        "with open(state['log'], 'a', encoding='utf-8') as fh:",
+        "    fh.write(' '.join(args) + '\\n')",
+        "if args == ['--version']:",
+        "    print('gh version ' + state['version'] + ' (2026-11-25)')",
+        "    sys.exit(0)",
+        "if args[:2] == ['auth', 'status']:",
+        "    sys.exit(0 if state.get('auth_ok') else 1)",
+        "if args[:2] == ['repo', 'view']:",
+        "    fields = args[3].split(',') if len(args) > 3 else []",
+        "    out = {}",
+        "    for field in fields:",
+        "        if field == 'nameWithOwner':",
+        "            out['nameWithOwner'] = state['repo']",
+        "        elif field == 'viewerPermission':",
+        "            out['viewerPermission'] = state['permission']",
+        "    print(json.dumps(out))",
+        "    sys.exit(0)",
+        "print('unexpected fake gh args: ' + repr(args), file=sys.stderr)",
+        "sys.exit(2)",
+    ]) + "\n"
+    with open(fake_gh, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(fake_src)
+    state_file = os.path.join(base, "fake_gh_state.json")
+    log_file = os.path.join(base, "fake_gh.log")
+
+    def _fake_state(**kw):
+        st = {"version": "2.106.0", "auth_ok": True, "repo": man["repository"],
+              "permission": "ADMIN", "log": log_file}
+        st.update(kw)
+        with open(state_file, "w", encoding="utf-8") as fh:
+            json.dump(st, fh)
+
+    def _pf(oid, **kw):
+        return ic.preflight(oid, gh_cmd=[PY, fake_gh],
+                            env={"FAKE_GH_STATE": state_file}, **kw)
+
+    _fake_state()
+    r_ok = _pf("issue.view")
+    check("issue_contract：预检成功路径允许只读操作",
+          r_ok.get("decision") == "allow" and r_ok.get("mode") == "cli"
+          and r_ok.get("repository") == man["repository"],
+          f"decision={r_ok.get('decision')} reasons={r_ok.get('reasons')}")
+
+    r_missing = ic.preflight("issue.view", gh_cmd=[os.path.join(base, "missing-gh.exe")],
+                             env={"FAKE_GH_STATE": state_file})
+    check("issue_contract：gh CLI 不存在时拒绝",
+          r_missing.get("decision") == "deny"
+          and "cli_missing" in (r_missing.get("reasons") or []),
+          str(r_missing.get("reasons")))
+
+    _fake_state(auth_ok=False)
+    r_auth = _pf("issue.view")
+    check("issue_contract：未认证时拒绝",
+          r_auth.get("decision") == "deny"
+          and "not_authenticated" in (r_auth.get("reasons") or []),
+          str(r_auth.get("reasons")))
+
+    _fake_state(repo="someone/other")
+    r_repo = _pf("issue.view")
+    check("issue_contract：错误仓库时拒绝",
+          r_repo.get("decision") == "deny"
+          and "wrong_repo" in (r_repo.get("reasons") or []),
+          str(r_repo.get("reasons")))
+
+    _fake_state(permission="OWNER")
+    r_perm = _pf("issue.view")
+    check("issue_contract：未知 viewerPermission 时拒绝",
+          r_perm.get("decision") == "deny"
+          and "unknown_permission" in (r_perm.get("reasons") or []),
+          str(r_perm.get("reasons")))
+
+    perm_bad = []
+    for perm in ("READ", "TRIAGE", "WRITE", "MAINTAIN", "ADMIN"):
+        _fake_state(permission=perm)
+        rr = _pf("issue.view")
+        ww = _pf("issue.create", intent_confirmed=True, repo_confirmed=True)
+        if rr.get("decision") != "allow":
+            perm_bad.append(f"{perm}:read={rr.get('decision')}")
+        want = "deny" if perm == "READ" else "allow"
+        if ww.get("decision") != want:
+            perm_bad.append(f"{perm}:write={ww.get('decision')}")
+    check("issue_contract：权限矩阵 READ 只读，TRIAGE+ 可写",
+          not perm_bad, "；".join(perm_bad[:4]))
+
+    _fake_state()
+    r_no_intent = _pf("issue.create", intent_confirmed=False, repo_confirmed=True)
+    r_no_repo = _pf("issue.create", intent_confirmed=True, repo_confirmed=False)
+    check("issue_contract：写操作未确认意图或目标仓库时拒绝",
+          r_no_intent.get("decision") == "deny"
+          and "intent_not_confirmed" in (r_no_intent.get("reasons") or [])
+          and r_no_repo.get("decision") == "deny"
+          and "repo_not_confirmed" in (r_no_repo.get("reasons") or []),
+          f"intent={r_no_intent.get('reasons')} repo={r_no_repo.get('reasons')}")
+
+    _fake_state(version="2.93.0")
+    r_sub_old = _pf("issue.add_sub_issue", intent_confirmed=True, repo_confirmed=True)
+    r_blk_old = _pf("issue.add_blocked_by", intent_confirmed=True, repo_confirmed=True)
+    r_create_old = _pf("issue.create", intent_confirmed=True, repo_confirmed=True)
+    _fake_state(version="2.94.0")
+    r_sub_294 = _pf("issue.add_sub_issue", intent_confirmed=True, repo_confirmed=True)
+    check("issue_contract：gh<2.94 时子 issue / 阻塞关系走 API fallback",
+          r_sub_old.get("decision") == "fallback" and r_sub_old.get("mode") == "api"
+          and r_blk_old.get("decision") == "fallback" and r_blk_old.get("mode") == "api"
+          and r_create_old.get("decision") == "allow"
+          and r_sub_294.get("decision") == "allow",
+          f"sub={r_sub_old.get('decision')} blk={r_blk_old.get('decision')} "
+          f"create={r_create_old.get('decision')} 2.94={r_sub_294.get('decision')}")
+
+    check("issue_contract：回读比较只接受预期字段一致",
+          ic.readback_matches({"state": "CLOSED"}, {"state": "CLOSED", "number": 1})
+          and not ic.readback_matches({"state": "CLOSED"}, {"state": "OPEN"})
+          and not ic.readback_matches({"state": "CLOSED"}, {"number": 1}),
+          "readback subset compare")
+
+    _fake_state()
+    write_bad = []
+    for op in wops:
+        oid = op["id"]
+        good = ic.evaluate_write(oid, gh_cmd=[PY, fake_gh],
+                                 env={"FAKE_GH_STATE": state_file},
+                                 intent_confirmed=True, repo_confirmed=True,
+                                 expected={"state": "CLOSED"},
+                                 actual={"state": "CLOSED", "number": 1})
+        bad = ic.evaluate_write(oid, gh_cmd=[PY, fake_gh],
+                                env={"FAKE_GH_STATE": state_file},
+                                intent_confirmed=True, repo_confirmed=True,
+                                expected={"state": "CLOSED"},
+                                actual={"state": "OPEN"})
+        if not good.get("ok") or good.get("decision") != "allow":
+            write_bad.append(oid + ":good=" + str(good.get("decision")))
+        if bad.get("ok") or "readback_mismatch" not in (bad.get("reasons") or []):
+            write_bad.append(oid + ":bad=" + str(bad.get("decision")))
+    check("issue_contract：每个写操作在预检通过且回读一致时才成功，回读不一致拒绝",
+          not write_bad, "；".join(write_bad[:4]))
+
+    calls = []
+    if os.path.isfile(log_file):
+        with open(log_file, encoding="utf-8") as fh:
+            calls = [line.strip() for line in fh if line.strip()]
+    non_read = [c for c in calls
+                if not (c == "--version" or c.startswith("auth status")
+                        or c.startswith("repo view"))]
+    check("issue_contract：预检只调用 gh 只读命令",
+          bool(calls) and not non_read,
+          f"calls={len(calls)} non_read={non_read[:2]}")
 
     print()
     if FAILS:

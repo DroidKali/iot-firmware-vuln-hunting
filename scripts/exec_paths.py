@@ -95,6 +95,12 @@ KNOWN = {
         "input_trust": "trusted-local",
         "note": "只读检查仓库内全部 Markdown 的链接、真实路径边界与代码围栏；不执行固件、不联网",
     },
+    "issue_contract.py": {
+        "classification": "trusted-metadata",
+        "input_trust": "trusted-local",
+        "note": "只调用 gh 的只读查询（--version / auth status / repo view）做 issue tracker "
+                "契约预检；不写 issue、不执行固件",
+    },
     "phase5_gate_selftest.py": {
         "classification": "test-harness",
         "input_trust": "test-only",

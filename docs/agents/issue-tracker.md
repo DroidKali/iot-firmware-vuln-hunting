@@ -2,7 +2,7 @@
 
 适用范围：本仓库的 Agent 如何用 GitHub Issues 读写 issue 与 spec。
 
-本仓库的 issue 与 spec 都放在 GitHub Issues 里，默认使用 `gh` CLI 操作；没有 `gh` CLI 时按「操作前检查」第 6 条处理。
+本仓库的 issue 与 spec 都放在 GitHub Issues 里，默认使用 `gh` CLI 操作；没有 `gh` CLI 时按「操作前检查」第 6 条处理。关键操作的机器可读契约见 [issue-tracker.contract.json](issue-tracker.contract.json)。
 
 ## 操作前检查
 
@@ -26,10 +26,16 @@
 - **阻塞关系**：GitHub 原生的 **issue dependencies** 是权威且 UI 可见的表示。添加边：`gh issue create --blocked-by <n>,<n> ...`，或 `gh issue edit <child> --add-blocked-by <blocker>`（`gh` 2.94+）。旧版 `gh`：`gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`，其中 `<blocker-db-id>` 是阻塞者的数字**数据库 id**（`gh api repos/<owner>/<repo>/issues/<n> --jq .id`，_不是_ `#number`，也_不是_ `node_id`）。依赖功能不可用时，在子 issue 正文顶部写一行 `Blocked by: #<n>, #<n>`。所有 blocker 都关闭后，ticket 才算 unblocked。
 - **统计未关闭的 blocker**：`gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by`（只计 open 的 blocker；0 表示可以开工）。`gh issue view <n> --json blockedBy` 也会列出已关闭的 blocker，需要过滤：`--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'`。
 - **评论 issue**：`gh issue comment <number> --body "..."`。
-- **加 / 删标签**：`gh issue edit <number> --add-label "..."` / `--remove-label "..."`。
+- **加 / 删标签**：`gh issue edit <number> --add-label "..."` / `gh issue edit <number> --remove-label "..."`。
 - **关闭**：先用 `gh issue comment <number> --body "..."` 发说明，再 `gh issue close <number>`。对已关闭的 issue，`gh issue close --comment` 会丢掉评论但依然退出 0。
 
 `gh` 会根据 `git remote -v` 推断仓库；在 clone 里运行时它会自动这么做。写操作前仍必须显式确认目标仓库，不能依赖默认推断。
+
+## 契约与离线测试
+
+本页关键操作的机器可读契约在 [issue-tracker.contract.json](issue-tracker.contract.json)。修改本页的 `gh` 命令时，同步修改 manifest；`python scripts/issue_contract.py` 校验 manifest 与文档是否双向同步，`python scripts/selftest.py` 第 39 组再跑 fake `gh` 的契约测试（不访问真实 GitHub）。
+
+手动只读检查（不创建或修改 issue）：`gh --version`、`gh auth status`、`gh repo view --json nameWithOwner,viewerPermission`、`gh issue create --help`、`gh issue edit --help`、`gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by`。真实 GitHub API 兼容性只做这种手动只读检查，不放进每次 selftest，也不自动创建或修改真实 issue。
 
 ## 当 skill 说「发布到 issue tracker」
 

@@ -1,0 +1,166 @@
+{
+  "schema_version": "issue-tracker-contract/1.0",
+  "repository": "DroidKali/iot-firmware-vuln-hunting",
+  "doc": "docs/agents/issue-tracker.md",
+  "permissions": ["READ", "TRIAGE", "WRITE", "MAINTAIN", "ADMIN"],
+  "write_permissions": ["TRIAGE", "WRITE", "MAINTAIN", "ADMIN"],
+  "preflight": [
+    {
+      "id": "gh-version",
+      "command": "gh --version",
+      "description": "记录 gh 版本；旧版按操作的最低版本走 API fallback"
+    },
+    {
+      "id": "gh-auth",
+      "command": "gh auth status",
+      "description": "未登录或认证失效就停下"
+    },
+    {
+      "id": "repo-permission",
+      "command": "gh repo view --json nameWithOwner,viewerPermission",
+      "description": "确认目标仓库与 viewerPermission"
+    },
+    {
+      "id": "repo-target",
+      "command": "gh repo view --json nameWithOwner",
+      "description": "每次写操作前重新确认目标仓库"
+    }
+  ],
+  "operations": [
+    {
+      "id": "issue.view",
+      "title": "读取 issue",
+      "kind": "read",
+      "min_permission": "READ",
+      "commands": ["gh issue view <number> --json number,title,body,labels,comments"],
+      "min_gh_version": null,
+      "api_fallbacks": [],
+      "readback": []
+    },
+    {
+      "id": "issue.list",
+      "title": "列出 issue",
+      "kind": "read",
+      "min_permission": "READ",
+      "commands": ["gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'"],
+      "min_gh_version": null,
+      "api_fallbacks": [],
+      "readback": []
+    },
+    {
+      "id": "issue.count_open_blockers",
+      "title": "统计未关闭的 blocker",
+      "kind": "read",
+      "min_permission": "READ",
+      "commands": [
+        "gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by",
+        "gh issue view <n> --json blockedBy"
+      ],
+      "min_gh_version": null,
+      "api_fallbacks": [],
+      "readback": []
+    },
+    {
+      "id": "issue.create",
+      "title": "创建 issue",
+      "kind": "write",
+      "min_permission": "TRIAGE",
+      "commands": ["gh issue create --title \"...\" --body \"...\""],
+      "min_gh_version": null,
+      "api_fallbacks": [],
+      "readback": ["gh issue view <number> --json number,title,body,labels"],
+      "requires_repo_confirmation": true,
+      "requires_intent_confirmation": true
+    },
+    {
+      "id": "issue.add_sub_issue",
+      "title": "把 issue 设为父 issue 的子 issue",
+      "kind": "write",
+      "min_permission": "TRIAGE",
+      "commands": [
+        "gh issue create --parent <parent> ...",
+        "gh issue edit <parent> --add-sub-issue <child>"
+      ],
+      "min_gh_version": "2.94.0",
+      "api_fallbacks": ["gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>"],
+      "readback": ["gh issue view <parent> --json subIssues"],
+      "requires_repo_confirmation": true,
+      "requires_intent_confirmation": true
+    },
+    {
+      "id": "issue.add_blocked_by",
+      "title": "添加阻塞关系",
+      "kind": "write",
+      "min_permission": "TRIAGE",
+      "commands": [
+        "gh issue create --blocked-by <n>,<n> ...",
+        "gh issue edit <child> --add-blocked-by <blocker>"
+      ],
+      "min_gh_version": "2.94.0",
+      "api_fallbacks": [
+        "gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>",
+        "gh api repos/<owner>/<repo>/issues/<n> --jq .id"
+      ],
+      "readback": ["gh issue view <child> --json blockedBy"],
+      "requires_repo_confirmation": true,
+      "requires_intent_confirmation": true
+    },
+    {
+      "id": "issue.comment",
+      "title": "评论 issue",
+      "kind": "write",
+      "min_permission": "TRIAGE",
+      "commands": ["gh issue comment <number> --body \"...\""],
+      "min_gh_version": null,
+      "api_fallbacks": [],
+      "readback": ["gh issue view <number> --json comments"],
+      "requires_repo_confirmation": true,
+      "requires_intent_confirmation": true
+    },
+    {
+      "id": "issue.add_label",
+      "title": "加标签",
+      "kind": "write",
+      "min_permission": "TRIAGE",
+      "commands": ["gh issue edit <number> --add-label \"...\""],
+      "min_gh_version": null,
+      "api_fallbacks": [],
+      "readback": ["gh issue view <number> --json labels"],
+      "requires_repo_confirmation": true,
+      "requires_intent_confirmation": true
+    },
+    {
+      "id": "issue.remove_label",
+      "title": "删标签",
+      "kind": "write",
+      "min_permission": "TRIAGE",
+      "commands": ["gh issue edit <number> --remove-label \"...\""],
+      "min_gh_version": null,
+      "api_fallbacks": [],
+      "readback": ["gh issue view <number> --json labels"],
+      "requires_repo_confirmation": true,
+      "requires_intent_confirmation": true
+    },
+    {
+      "id": "issue.close",
+      "title": "关闭 issue",
+      "kind": "write",
+      "min_permission": "TRIAGE",
+      "commands": ["gh issue close <number>"],
+      "min_gh_version": null,
+      "api_fallbacks": [],
+      "readback": ["gh issue view <number> --json state"],
+      "requires_repo_confirmation": true,
+      "requires_intent_confirmation": true
+    }
+  ],
+  "doc_sync": {
+    "generic_mentions": ["gh", "gh api"],
+    "extra_commands": [
+      "gh auth login",
+      "gh issue close --comment",
+      "gh issue create --help",
+      "gh issue edit --help"
+    ]
+  }
+}
