@@ -4891,11 +4891,12 @@ sys.exit(0)
 
     link_file = os.path.join(link_docs, "linked-secret.md")
     file_linked = False
+    file_link_err = ""
     try:
         os.symlink(os.path.join(outside_docs, "secret.md"), link_file)
         file_linked = True
-    except (OSError, NotImplementedError):
-        pass
+    except (OSError, NotImplementedError) as exc:
+        file_link_err = str(exc) or type(exc).__name__
 
     dangling = os.path.join(link_docs, "dangling")
     dangling_target = os.path.join(base, "dangling-target")
@@ -4932,18 +4933,17 @@ sys.exit(0)
     escape_ok = (dir_linked and rr_link.returncode == 1
                  and any("linked-out/secret.md" in m for m in escape_msgs)
                  and any(m.endswith("linked-out") for m in escape_msgs))
-    if file_linked:
+    detail = (f"rc={rr_link.returncode} linked={dir_linked}/{file_linked} "
+              f"codes={sorted({i.get('code') for i in link_issues})}")
+    if file_linked or os.name != "nt":
         check("check_docs：指向仓库外的 symlink/junction 报 LINK_ESCAPE",
               escape_ok and any("linked-secret.md" in m for m in escape_msgs),
-              f"rc={rr_link.returncode} linked={dir_linked}/{file_linked} "
-              f"codes={sorted({i.get('code') for i in link_issues})}")
+              detail)
     else:
         check("check_docs：指向仓库外的目录 symlink/junction 报 LINK_ESCAPE",
-              escape_ok,
-              f"rc={rr_link.returncode} linked={dir_linked}/{file_linked} "
-              f"codes={sorted({i.get('code') for i in link_issues})}")
+              escape_ok, detail)
         skip("check_docs：指向仓库外的文件 symlink 报 LINK_ESCAPE",
-             "本平台无法创建文件 symlink")
+             "Windows 无法创建文件 symlink: " + (file_link_err or "原因未知"))
     check("check_docs：不存在的链接目标仍报 LINK_MISSING",
           rr_link.returncode == 1 and any("docs/gone.md" in m for m in missing_msgs),
           f"missing={len(missing_msgs)}")
