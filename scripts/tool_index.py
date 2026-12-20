@@ -106,7 +106,7 @@ DEFAULT_FALLBACK_IMPACT = "按 atomic-capabilities.md §11 选择替代路径"
 REGISTRY_TOP_KEYS = {"schema", "version", "description", "p0_tools", "capabilities", "tools"}
 CAP_KEYS = {"id", "name", "phases", "primary", "tools", "manual", "fallback"}
 TOOL_KEYS = {
-    "id", "kind", "capabilities", "argv", "alternates", "module", "images",
+    "id", "aliases", "kind", "capabilities", "argv", "alternates", "module", "images",
     "prefix", "prefixes", "extra_paths", "required", "recommended", "docs",
     "install", "fallback", "notes", "version_must_contain", "ok_returncodes",
 }
@@ -214,6 +214,12 @@ def _check_tool(raw: Any, index: int, errors: List[str]) -> str:
     tid = _field_str(raw, "id", path, errors, required=True)
     if tid and not TOOL_ID_RE.match(tid):
         _bad(errors, path + ".id", "只允许小写字母/数字/点/下划线/连字符，且必须以字母或数字开头")
+    aliases = _field_str_list(raw, "aliases", path, errors)
+    for i, alias in enumerate(aliases):
+        if alias == tid:
+            _bad(errors, "%s.aliases[%d]" % (path, i), "别名不能与 id 相同")
+        elif not TOOL_ID_RE.match(alias):
+            _bad(errors, "%s.aliases[%d]" % (path, i), "别名格式不合法")
     kind = _field_str(raw, "kind", path, errors) or "cli"
     if kind not in TOOL_KINDS:
         _bad(errors, path + ".kind", "未知类型 %r；可选：%s" % (kind, ", ".join(TOOL_KINDS)))
@@ -306,6 +312,21 @@ def _validate_registry(doc: Any) -> List[str]:
             if tid in tool_ids:
                 _bad(errors, "tools[%d].id" % i, "工具 ID 重复：%r" % tid)
             tool_ids.add(tid)
+    alias_owner: Dict[str, str] = {}
+    for i, raw in enumerate(tools_raw):
+        if not isinstance(raw, dict):
+            continue
+        tid = raw.get("id") if isinstance(raw.get("id"), str) else ""
+        for alias in raw.get("aliases") or []:
+            if not isinstance(alias, str) or not alias.strip() or alias == tid:
+                continue
+            if alias in tool_ids:
+                _bad(errors, "tools[%d].aliases" % i, "别名与工具 ID 冲突：%r" % alias)
+            elif alias in alias_owner:
+                _bad(errors, "tools[%d].aliases" % i,
+                     "别名重复：%r（已属 %s）" % (alias, alias_owner[alias]))
+            else:
+                alias_owner[alias] = tid
     caps_raw = doc.get("capabilities")
     if not isinstance(caps_raw, list) or not caps_raw:
         _bad(errors, "$.capabilities", "必须是非空数组")
@@ -363,6 +384,7 @@ def _norm_tool(raw: Dict[str, Any]) -> Dict[str, Any]:
                              fb_raw.get("impact") or DEFAULT_FALLBACK_IMPACT)
     return {
         "id": raw["id"],
+        "aliases": list(raw.get("aliases") or []),
         "kind": raw.get("kind") or "cli",
         "capabilities": list(raw.get("capabilities") or []),
         "argv": list(raw.get("argv") or []),
@@ -439,12 +461,13 @@ def load_registry(path: str = DEFAULT_REGISTRY) -> Dict[str, Any]:
 
 
 def init_registry(path: str = DEFAULT_REGISTRY) -> None:
-    global TOOLS, CAPABILITIES, CAP_BY_ID, TOOL_BY_ID, P0_TOOLS, REGISTRY_META
+    global TOOLS, CAPABILITIES, CAP_BY_ID, TOOL_BY_ID, TOOL_ALIASES, P0_TOOLS, REGISTRY_META
     reg = load_registry(path)
     TOOLS = reg["tools"]
     CAPABILITIES = reg["capabilities"]
     CAP_BY_ID = {c["id"]: c for c in CAPABILITIES}
     TOOL_BY_ID = {t["id"]: t for t in TOOLS}
+    TOOL_ALIASES = {alias: t["id"] for t in TOOLS for alias in (t.get("aliases") or [])}
     P0_TOOLS = tuple(reg["p0_tools"])
     REGISTRY_META = {
         "schema": REGISTRY_SCHEMA,
@@ -459,8 +482,15 @@ TOOLS: List[Dict[str, Any]] = []
 CAPABILITIES: List[Dict[str, Any]] = []
 CAP_BY_ID: Dict[str, Dict[str, Any]] = {}
 TOOL_BY_ID: Dict[str, Dict[str, Any]] = {}
+TOOL_ALIASES: Dict[str, str] = {}
 P0_TOOLS: tuple = ()
 REGISTRY_META: Dict[str, Any] = {}
+
+
+def _canonical_tool_id(tid: str) -> str:
+    if tid in TOOL_BY_ID:
+        return tid
+    return TOOL_ALIASES.get(tid, tid)
 
 ALL_PHASES = [p for p, _ in PHASES]
 
@@ -749,7 +779,7 @@ def probe_tool(tool: Dict[str, Any], timeout: float) -> Dict[str, Any]:
 
 
 def _selected_tools(only: Optional[List[str]], profile: str) -> List[Dict[str, Any]]:
-    wanted = set(only or [])
+    wanted = {_canonical_tool_id(x) for x in (only or [])}
     phases = set(ALL_PHASES if profile == "all" else {
         "phase0": ["P0"], "extract": ["P1"], "static": ["P3"], "dynamic": ["P4"],
     }[profile])
@@ -765,6 +795,8 @@ def _selected_tools(only: Optional[List[str]], profile: str) -> List[Dict[str, A
 
 def build_index(only: Optional[List[str]] = None, profile: str = "all",
                 timeout: float = DEFAULT_TIMEOUT) -> Dict[str, Any]:
+    if only:
+        only = list(dict.fromkeys(_canonical_tool_id(x) for x in only))
     selected = _selected_tools(only, profile)
     rows = []
     for tool in selected:
@@ -1084,7 +1116,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     except RegistryError as exc:
         print("[error] 工具注册表不可用：%s" % exc, file=sys.stderr)
         return 2
-    only = _parse_ids(args.only)
+    only = list(dict.fromkeys(_canonical_tool_id(x) for x in _parse_ids(args.only)))
     unknown = [x for x in only if x not in TOOL_BY_ID]
     if unknown:
         print("[error] 未知工具：%s（可用：%s）" % (", ".join(unknown), ", ".join(TOOL_BY_ID)), file=sys.stderr)
@@ -1092,6 +1124,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     require_ids = []
     for raw in args.require:
         require_ids.extend(_parse_ids(raw))
+    require_ids = list(dict.fromkeys(_canonical_tool_id(x) for x in require_ids))
     unknown = [x for x in require_ids if x not in TOOL_BY_ID]
     if unknown:
         print("[error] 未知工具：%s" % ", ".join(unknown), file=sys.stderr)
@@ -1099,6 +1132,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     install_ids = []
     for raw in args.install:
         install_ids.extend(_parse_ids(raw))
+    install_ids = list(dict.fromkeys(_canonical_tool_id(x) for x in install_ids))
     unknown = [x for x in install_ids if x not in TOOL_BY_ID]
     if unknown:
         print("[error] 未知工具：%s" % ", ".join(unknown), file=sys.stderr)

@@ -114,7 +114,7 @@ def make_sample(
         "unpack": {
             "method": "binwalk-ng",
             "tool": "binwalk-ng",
-            "tool_version": "2.3",
+            "tool_version": "4.0.0",
             "result": "ok",
             "rootfs": "extracted/rootfs",
             "key_files": ["extracted/rootfs/etc/banner"],

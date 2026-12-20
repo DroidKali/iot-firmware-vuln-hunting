@@ -109,7 +109,7 @@ def make_repo(base, sid, arch, vendor, family, partition, kind, label):
         "unpack": {
             "method": "binwalk-ng",
             "tool": "binwalk-ng",
-            "tool_version": "2.3",
+            "tool_version": "4.0.0",
             "result": "success",
             "rootfs": "rootfs",
             "key_files": ["rootfs/etc/banner", "rootfs/usr/sbin/httpd"],

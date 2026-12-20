@@ -4237,9 +4237,15 @@ sys.exit(0)
     bw_old_fb27 = [t.get("id") for t in reg_doc27.get("tools") or []
                    if "binwalk" in ((t.get("fallback") or {}).get("tools") or [])]
     check("tool_index：binwalk 工具已替换为活跃维护的 binwalk-ng（官方安装与引用）",
-          bw27.get("docs") == "https://github.com/binwalk-ng/binwalk-ng"
+          bw27.get("aliases") == ["binwalk"]
+          and bw27.get("version_must_contain") == "4."
+          and bw27.get("docs") == "https://github.com/binwalk-ng/binwalk-ng"
           and bw27.get("argv") == ["binwalk", "--version"]
-          and bw_inst27.get("argv") == ["cargo", "install", "binwalk-ng"]
+          and bw_inst27.get("kind") == "manual"
+          and bw_inst27.get("auto") is False
+          and bw_inst27.get("argv") == []
+          and bw_inst27.get("requires") == []
+          and "docker pull ghcr.io/binwalk-ng/binwalk-ng:main" in str(bw_inst27.get("shell", ""))
           and bw_inst27.get("docs") == "https://github.com/binwalk-ng/binwalk-ng"
           and "ghcr.io/binwalk-ng/binwalk-ng:main" in str(bw_inst27.get("notes", ""))
           and "dependencies/ubuntu.sh" in str(bw_inst27.get("notes", ""))
@@ -4249,6 +4255,40 @@ sys.exit(0)
           and all(c.get("primary") != "binwalk" for c in reg_doc27.get("capabilities") or []),
           f"argv={bw_inst27.get('argv')} old_caps={bw_old_caps27} old_fb={bw_old_fb27} "
           f"caps={sorted(str(c.get('id')) for c in bw_caps27)}")
+
+    rr_alias27 = run([TOOL_INDEX, "--only", "binwalk", "--json"], env=bare27)
+    doc_alias27 = _pj(rr_alias27.stdout)
+    check("tool_index：旧 ID binwalk 仍作为别名解析到 binwalk-ng（稳定 ID 兼容）",
+          rr_alias27.returncode == 0
+          and [t.get("id") for t in doc_alias27.get("tools") or []] == ["binwalk-ng"],
+          f"rc={rr_alias27.returncode} ids={[t.get('id') for t in doc_alias27.get('tools') or []]}")
+
+    rr_bw_inst27 = run([TOOL_INDEX, "--install", "binwalk-ng", "--yes"], env=bare27)
+    check("tool_index：binwalk-ng 的安装只给官方 Docker 指引，不自动跑 cargo 安装",
+          rr_bw_inst27.returncode == 1 and "[manual]" in rr_bw_inst27.stdout
+          and "docker pull ghcr.io/binwalk-ng/binwalk-ng:main" in rr_bw_inst27.stdout,
+          f"rc={rr_bw_inst27.returncode} out={rr_bw_inst27.stdout.strip()[:160]}")
+
+    fakebin27 = os.path.join(t27, "fakebin")
+    os.makedirs(fakebin27, exist_ok=True)
+    if os.name == "nt":
+        with open(os.path.join(fakebin27, "binwalk.cmd"), "w", encoding="ascii",
+                  newline="\r\n") as fh:
+            fh.write("@echo off\necho binwalk 3.1.0\n")
+    else:
+        fake_binwalk27 = os.path.join(fakebin27, "binwalk")
+        with open(fake_binwalk27, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("#!/bin/sh\necho binwalk 3.1.0\n")
+        os.chmod(fake_binwalk27, 0o755)
+    env_old27 = dict(bare27)
+    env_old27["PATH"] = fakebin27
+    rr_old27 = run([TOOL_INDEX, "--only", "binwalk-ng", "--json"], env=env_old27)
+    doc_old27 = _pj(rr_old27.stdout)
+    old27 = (doc_old27.get("tools") or [{}])[0]
+    check("tool_index：旧 binwalk 3.1.0 不满足 4.x 版本约束，不被误报 available",
+          rr_old27.returncode == 0 and old27.get("id") == "binwalk-ng"
+          and old27.get("found") is False and old27.get("status") == "missing",
+          f"rc={rr_old27.returncode} found={old27.get('found')} status={old27.get('status')}")
 
     out27 = os.path.join(t27, "tool-index.json")
     rr_out = run([TOOL_INDEX, "--out", out27, "--quiet"])

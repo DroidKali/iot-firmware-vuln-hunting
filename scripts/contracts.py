@@ -1386,6 +1386,7 @@ def validate_tool_index(obj: Any) -> List[Dict[str, str]]:
             _err(out, sub + ".id", "DUPLICATE_ID", "工具 ID 重复：%r" % tid)
         else:
             tool_ids.add(tid)
+        _str_list(out, tool, sub, "aliases", required=False, allow_empty=True)
         _enum(out, tool, sub, "kind", kinds)
         _req(out, tool, sub, "status", str)
         _enum(out, tool, sub, "status", ("available", "degraded", "missing"))

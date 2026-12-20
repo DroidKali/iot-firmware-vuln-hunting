@@ -159,7 +159,7 @@ RESULT_MARKER_RE = re.compile(
 COMMAND_RE = re.compile(
     r"(?:^|[\s`（(])"
     r"(?:python[\d.]*|bash|sh|pwsh|powershell|curl|wget|grep|rg|strings|objdump|readelf|"
-    r"nm|checksec|binwalk(?:-ng)?|qemu-system[\w\-]*|docker|make|cmake|pytest|unittest|"
+    r"nm|checksec|binwalk|qemu-system[\w\-]*|docker|make|cmake|pytest|unittest|"
     r"scripts/[A-Za-z0-9_]+\.py|[A-Za-z0-9_]+\.py|\./[^\s`]+)"
     r"(?=$|[\s`）),，。;；])",
     re.IGNORECASE,

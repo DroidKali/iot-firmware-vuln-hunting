@@ -202,7 +202,7 @@ G1–G7 必须是代码校验器，而不是 Prompt、README 或报告模板。�
 记录命令、版本、退出码与结果。重点确认 Strict、Coverage、沙箱和结构化证据的真实调用路径。
 
 **现状**：2026-10 已完成一轮门禁、契约、沙箱入口与合成基准整改；M3/M4/M7 落地后
-selftest 覆盖 39 组 / 479 条断言，[`exec_paths.py`](scripts/exec_paths.py) 已给出 45 个脚本 / 29 条子进程调用的
+selftest 覆盖 39 组 / 482 条断言，[`exec_paths.py`](scripts/exec_paths.py) 已给出 45 个脚本 / 29 条子进程调用的
 分类清单（`host-static-analyzer` 2 条，结构分析器另有 sandbox-client 路径）。2026-11-06 增加 Phase 0 前置的 [`scripts/tool_index.py`](scripts/tool_index.py)：工具与能力清单外置在
 [`assets/tool-registry.json`](assets/tool-registry.json)（`tool-registry/1.0`，41 个工具 / 54 项能力），探测这些实现的版本与
 可用性，输出 `00-tool-index.json`；缺失工具给出官方文档、固定安装配方与 fallback，不让 Agent

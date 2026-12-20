@@ -980,6 +980,10 @@ python scripts/tool_index.py --require moria --require ast-grep
 python scripts/tool_index.py --install binwalk-ng --yes
 ```
 
+`binwalk-ng` 的官方首选安装是自带系统与运行时依赖的 Docker 镜像；原生提取还要先装系统依赖。
+因此它的 `install.auto` 为 false（`kind: manual`），`--install binwalk-ng --yes` 只打印官方
+Docker 命令，不会自动执行 `cargo install` 装出一个缺提取依赖的 scan-only 二进制。
+
 ### 21.1 顶层字段
 
 | 字段 | 类型 | 说明 |
@@ -1003,6 +1007,7 @@ python scripts/tool_index.py --install binwalk-ng --yes
 | 字段 | 说明 |
 |---|---|
 | `id` | 稳定工具 ID，与 CLI `--only` / `--require` / `--install` 使用同一套名字 |
+| `aliases` | 可选旧 ID 列表；CLI 的 `--only` / `--require` / `--install` 仍接受，输出与索引始终使用规范 `id` |
 | `kind` | `cli` / `family` / `python-module` / `python-runtime` / `container-image` |
 | `capabilities` | 该工具能支撑的能力编号，如 `E2`、`D5` |
 | `argv` / `alternates` | 版本探测命令候选；`alternates` 用于 `sg` 之类命名冲突时的退路 |

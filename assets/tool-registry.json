@@ -794,6 +794,9 @@
     },
     {
       "id": "binwalk-ng",
+      "aliases": [
+        "binwalk"
+      ],
       "kind": "cli",
       "capabilities": [
         "R1",
@@ -806,22 +809,17 @@
         "binwalk",
         "--version"
       ],
+      "version_must_contain": "4.",
       "recommended": true,
       "docs": "https://github.com/binwalk-ng/binwalk-ng",
       "install": {
-        "kind": "cargo",
-        "auto": true,
-        "argv": [
-          "cargo",
-          "install",
-          "binwalk-ng"
-        ],
-        "shell": "",
+        "kind": "manual",
+        "auto": false,
+        "argv": [],
+        "shell": "docker pull ghcr.io/binwalk-ng/binwalk-ng:main",
         "docs": "https://github.com/binwalk-ng/binwalk-ng",
-        "requires": [
-          "cargo"
-        ],
-        "notes": "官方首选 Docker 镜像 ghcr.io/binwalk-ng/binwalk-ng:main（自带系统与运行时依赖）；原生完整提取先 sudo ./dependencies/ubuntu.sh，再 cargo install --path .（或 cargo install binwalk-ng 装最新 release）。二进制名仍为 binwalk"
+        "requires": [],
+        "notes": "官方首选 Docker 镜像 ghcr.io/binwalk-ng/binwalk-ng:main：先 docker pull ghcr.io/binwalk-ng/binwalk-ng:main，再 docker run --rm -v \"$PWD:/analysis\" ghcr.io/binwalk-ng/binwalk-ng:main -Me firmware.bin（镜像自带系统与运行时依赖）。原生完整提取需先 sudo ./dependencies/ubuntu.sh，再 cargo install --path .；或 cargo install binwalk-ng 装最新 release（确保 ~/.cargo/bin 在 PATH）。二进制名仍为 binwalk"
       },
       "fallback": {
         "tools": [
