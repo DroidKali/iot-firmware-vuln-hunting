@@ -30,7 +30,7 @@
 
 - 来源适配器只读本地仓库，不联网、不执行仓库内 PoC/EXP；路径遍历、绝对路径、symlink/junction 逃逸都拒绝。
 - [`adapter_iotpwnbench.py`](../scripts/adapter_iotpwnbench.py) 只处理合成集：输出顶层 `dataset.kind=synthetic`、`real_metrics_eligible=false`，每个候选带 `candidate_type=synthetic`；[`bench_firmware_ingest.py`](../scripts/bench_firmware_ingest.py) 拒绝把合成候选写入 `real-dev` / `real-holdout` / `real-negative`，防止合成样本污染真实指标。
-- ingest 只复制已有材料并计算 SHA256；不调用 binwalk/unsquashfs，不执行固件。`unpack.result` 必须由人工登记为 `success`，否则准入失败。
+- ingest 只复制已有材料并计算 SHA256；不调用 binwalk-ng/unsquashfs，不执行固件。`unpack.result` 必须由人工登记为 `success`，否则准入失败。
 - admission 未通过时样本停在 `staging` 或 `blocked`；组装器只接受 `admitted`，不会把 staging 混进正式 manifest。
 - manifest 输出必须与 `samples/` 同父级：`--samples-dir assets/bench/real/samples --out assets/bench/real/manifest.json`。放到 `samples/` 内部会被拒绝。
 - 组装器默认要求 readiness 为 READY；未 READY 时 `--allow-incomplete` 只写 staging 清单，不能用于正式评测。

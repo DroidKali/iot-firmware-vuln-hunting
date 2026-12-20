@@ -977,7 +977,7 @@ Phase 0 之前由 [`scripts/tool_index.py`](../scripts/tool_index.py) 生成，�
 python scripts/tool_index.py --profile all --out fw-audit/<target>/00-tool-index.json
 python scripts/tool_index.py --registry assets/tool-registry.json --only qiling --json
 python scripts/tool_index.py --require moria --require ast-grep
-python scripts/tool_index.py --install binwalk --yes
+python scripts/tool_index.py --install binwalk-ng --yes
 ```
 
 ### 21.1 顶层字段

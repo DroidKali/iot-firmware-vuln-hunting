@@ -3,7 +3,7 @@
 """
 selftest.py — 自检：生成合成固件 + 合成 rootfs，端到端验证三个脚本
 
-不依赖任何外部工具（不需要 binwalk/unblob/radare2），只用 Python 标准库。
+不依赖任何外部工具（不需要 binwalk-ng/unblob/radare2），只用 Python 标准库。
 适合在安装后确认「脚本能跑、判据正确」，也适合改动脚本后做回归。
 
 用法：
@@ -4227,6 +4227,28 @@ sys.exit(0)
           and "mrexodia" not in (str(ida27.get("docs", ""))
                                  + str((ida27.get("install") or {}).get("docs", ""))),
           f"docs={ida27.get('docs')}")
+
+    bw27 = next((t for t in reg_doc27.get("tools") or [] if t.get("id") == "binwalk-ng"), {})
+    bw_inst27 = bw27.get("install") or {}
+    bw_caps27 = [c for c in reg_doc27.get("capabilities") or []
+                 if "binwalk-ng" in (c.get("tools") or [])]
+    bw_old_caps27 = [c.get("id") for c in reg_doc27.get("capabilities") or []
+                     if "binwalk" in (c.get("tools") or [])]
+    bw_old_fb27 = [t.get("id") for t in reg_doc27.get("tools") or []
+                   if "binwalk" in ((t.get("fallback") or {}).get("tools") or [])]
+    check("tool_index：binwalk 工具已替换为活跃维护的 binwalk-ng（官方安装与引用）",
+          bw27.get("docs") == "https://github.com/binwalk-ng/binwalk-ng"
+          and bw27.get("argv") == ["binwalk", "--version"]
+          and bw_inst27.get("argv") == ["cargo", "install", "binwalk-ng"]
+          and bw_inst27.get("docs") == "https://github.com/binwalk-ng/binwalk-ng"
+          and "ghcr.io/binwalk-ng/binwalk-ng:main" in str(bw_inst27.get("notes", ""))
+          and "dependencies/ubuntu.sh" in str(bw_inst27.get("notes", ""))
+          and not any(t.get("id") == "binwalk" for t in reg_doc27.get("tools") or [])
+          and not bw_old_caps27 and not bw_old_fb27
+          and {c.get("id") for c in bw_caps27} == {"R1", "R2", "R3", "E1", "E6"}
+          and all(c.get("primary") != "binwalk" for c in reg_doc27.get("capabilities") or []),
+          f"argv={bw_inst27.get('argv')} old_caps={bw_old_caps27} old_fb={bw_old_fb27} "
+          f"caps={sorted(str(c.get('id')) for c in bw_caps27)}")
 
     out27 = os.path.join(t27, "tool-index.json")
     rr_out = run([TOOL_INDEX, "--out", out27, "--quiet"])

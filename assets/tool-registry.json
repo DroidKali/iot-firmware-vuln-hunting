@@ -1,6 +1,6 @@
 {
   "schema": "tool-registry/1.0",
-  "version": "2026-11-06",
+  "version": "2026-12-20",
   "description": "Phase 0 工具注册表。新增/调整工具只改本文件；scripts/tool_index.py 只负责加载、探测与渲染。省略字段的默认值见 scripts/tool_index.py 的 _norm_tool。",
   "p0_tools": [
     "python",
@@ -17,7 +17,7 @@
       "primary": "file",
       "tools": [
         "file",
-        "binwalk",
+        "binwalk-ng",
         "moria"
       ],
       "fallback": "magic bytes 手工核对"
@@ -31,9 +31,9 @@
       "primary": "moria",
       "tools": [
         "moria",
-        "binwalk"
+        "binwalk-ng"
       ],
-      "fallback": "binwalk -E"
+      "fallback": "binwalk -E（binwalk-ng）"
     },
     {
       "id": "R3",
@@ -41,9 +41,9 @@
       "phases": [
         "P1"
       ],
-      "primary": "binwalk",
+      "primary": "binwalk-ng",
       "tools": [
-        "binwalk",
+        "binwalk-ng",
         "moria"
       ],
       "fallback": "按偏移 dd，手工解析"
@@ -70,10 +70,10 @@
       "primary": "unblob",
       "tools": [
         "unblob",
-        "binwalk",
+        "binwalk-ng",
         "moria"
       ],
-      "fallback": "binwalk v3 递归 / moria -e"
+      "fallback": "binwalk-ng 递归（binwalk -Me）/ moria -e"
     },
     {
       "id": "E2",
@@ -136,9 +136,9 @@
       "phases": [
         "P1"
       ],
-      "primary": "binwalk",
+      "primary": "binwalk-ng",
       "tools": [
-        "binwalk",
+        "binwalk-ng",
         "moria"
       ],
       "fallback": "按 R3 偏移 dd"
@@ -176,7 +176,7 @@
       "primary": "",
       "tools": [],
       "manual": "熵 + 魔数 + 头部规律判据（atomic-capabilities.md §3.1 E 分支）",
-      "fallback": "moria -E / binwalk -E 只圈边界，不负责解密"
+      "fallback": "moria -E / binwalk -E（binwalk-ng）只圈边界，不负责解密"
     },
     {
       "id": "C1",
@@ -737,9 +737,9 @@
       "fallback": {
         "tools": [
           "moria",
-          "binwalk"
+          "binwalk-ng"
         ],
-        "impact": "moria/binwalk 的识别结果可替代 file 的魔数判断"
+        "impact": "moria/binwalk-ng 的识别结果可替代 file 的魔数判断"
       },
       "notes": "R1 首选；没有时仍可用 Python 魔数猜测"
     },
@@ -784,7 +784,7 @@
       },
       "fallback": {
         "tools": [
-          "binwalk",
+          "binwalk-ng",
           "unblob",
           "unsquashfs"
         ],
@@ -793,7 +793,7 @@
       "notes": "单 C++ 二进制，进程内覆盖最全；Phase 1 首选"
     },
     {
-      "id": "binwalk",
+      "id": "binwalk-ng",
       "kind": "cli",
       "capabilities": [
         "R1",
@@ -807,22 +807,21 @@
         "--version"
       ],
       "recommended": true,
-      "docs": "https://github.com/ReFirmLabs/binwalk",
+      "docs": "https://github.com/binwalk-ng/binwalk-ng",
       "install": {
         "kind": "cargo",
         "auto": true,
         "argv": [
           "cargo",
           "install",
-          "binwalk",
-          "--locked"
+          "binwalk-ng"
         ],
         "shell": "",
-        "docs": "https://github.com/ReFirmLabs/binwalk",
+        "docs": "https://github.com/binwalk-ng/binwalk-ng",
         "requires": [
           "cargo"
         ],
-        "notes": "binwalk v3 是 Rust 实现；旧版 Python 包不要混用"
+        "notes": "官方首选 Docker 镜像 ghcr.io/binwalk-ng/binwalk-ng:main（自带系统与运行时依赖）；原生完整提取先 sudo ./dependencies/ubuntu.sh，再 cargo install --path .（或 cargo install binwalk-ng 装最新 release）。二进制名仍为 binwalk"
       },
       "fallback": {
         "tools": [
@@ -831,7 +830,7 @@
         ],
         "impact": "R2/E1 可替代，但递归覆盖较弱"
       },
-      "notes": "R2 熵扫描和 R3 分区列表仍好用"
+      "notes": "ReFirmLabs/binwalk 的活跃维护分支；R2 熵扫描和 R3 分区列表仍好用"
     },
     {
       "id": "unblob",
@@ -863,7 +862,7 @@
       },
       "fallback": {
         "tools": [
-          "binwalk",
+          "binwalk-ng",
           "moria"
         ],
         "impact": "78+ 格式覆盖下降，未知块 carve 能力变弱"

@@ -1,7 +1,7 @@
 # IoT 固件漏洞审计 Skill
 
 ![package](https://img.shields.io/badge/package-162%20files%20%C2%B7%2064288%20lines-blue)
-![selftest](https://img.shields.io/badge/selftest-478%20assertions%20passing-brightgreen)
+![selftest](https://img.shields.io/badge/selftest-479%20assertions%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 
 把资深固件审计员的工作骨架装进大模型：从镜像提取、攻击面建模，到静态追踪、隔离仿真、证据验证和可复现报告。
@@ -84,7 +84,7 @@
 前置：
 
 - Python 3.10+（核心脚本只用标准库；uv 推荐但非必需）；
-- 固件工具链按需安装（binwalk、unblob、squashfs-tools、QEMU、Qiling 等），缺失按 [references/atomic-capabilities.md](references/atomic-capabilities.md) §11 降级；
+- 固件工具链按需安装（binwalk-ng、unblob、squashfs-tools、QEMU、Qiling 等；binwalk-ng 的 CLI 命令名仍为 `binwalk`），缺失按 [references/atomic-capabilities.md](references/atomic-capabilities.md) §11 降级；
 - Linux、Docker 或 WSL 的体验最好；Windows 原生能跑 Python 脚本，固件工具链建议放容器；
 - 对目标固件的书面授权，写进 00-scope.md；
 - 动态验证需要 Docker 或 Podman；没有运行时则 fail-closed，不在宿主机执行。
@@ -97,7 +97,7 @@
 
     python scripts/selftest.py
 
-当前 39 组、478 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。
+当前 39 组、479 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。
 
 ### 2. 盘点工具
 
@@ -111,7 +111,7 @@
     python scripts/fw_triage.py fw-audit/$TARGET/firmware.bin \
         --out fw-audit/$TARGET/00-metrics.json
 
-    # Phase 1：解包（按格式选择工具；未知格式用 unblob）
+    # Phase 1：解包（binwalk-ng 的 CLI 命令名为 binwalk；未知格式用 unblob）
     binwalk -e fw-audit/$TARGET/firmware.bin
 
     # Phase 2：Tier、EALB、审计计划
@@ -208,7 +208,7 @@ Agent 执行者：
 
 ## 设计来源
 
-方法论参考公开的 IoT 固件漏洞研究、CWE 分类与真实设备审计经验；工具接口参考 binwalk、unblob、QEMU、Qiling、AFL++ 等开源项目。所有结论必须由本仓库的证据链支撑，不依赖任何单一工具的输出。
+方法论参考公开的 IoT 固件漏洞研究、CWE 分类与真实设备审计经验；工具接口参考 binwalk-ng、unblob、QEMU、Qiling、AFL++ 等开源项目。所有结论必须由本仓库的证据链支撑，不依赖任何单一工具的输出。
 
 ## 许可
 

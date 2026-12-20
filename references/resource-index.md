@@ -30,7 +30,7 @@
 
 ### Extraction（Phase 1）
 - **unblob** — 提取框架，78+ 格式，chunk 精确定位
-- **Binwalk v3** — 签名识别 + 熵分析（Rust 重写）
+- **binwalk-ng** — 签名识别 + 熵分析（ReFirmLabs/binwalk 的活跃维护分支）
 - **EMBA** — 嵌入式 Linux 固件全自动分析（含仿真与 CVE）
 - **FACT** — 固件分析与比对平台（多版本 diff）
 - **Firmwalker** — 关键字扫描脚本
@@ -40,7 +40,7 @@
 - BasicFUN 系列（SPI Flash 提取 / 重刷）
 
 ### Static Analysis Tools（Phase 1 内容级 + Phase 3 Layer 1）
-- EMBA、FACT、Binwalk v3、Firmwalker、fwanalyzer
+- EMBA、FACT、binwalk-ng、Firmwalker、fwanalyzer
 - **fwhunt-scan** — UEFI 固件分析
 - **unblob**、**Checksec.sh**（加固检查；[`fw_triage.py`](../scripts/fw_triage.py) 复刻其核心判据）
 - Firmware Modification Kit

@@ -108,7 +108,7 @@
 | 签名绕过 | 校验失败继续执行、只校验部分分区、`strcmp` 时序、签名文件可替换 | 代码审查 + 实验 |
 | 降级攻击 | 无版本回滚保护（anti-rollback 未实现或 eFuse 未烧） | 刷入旧版并检查是否接受 |
 | 解包路径穿越 | 升级包内文件名含 `../` 写到 `/etc/init.d` | 构造恶意包 |
-| 镜像加密密钥硬编码 | 解密密钥与算法都在固件里（常见「厂商自研加密」） | `binwalk -E` 定位密文段 → 找解密函数 → 提密钥 |
+| 镜像加密密钥硬编码 | 解密密钥与算法都在固件里（常见「厂商自研加密」） | binwalk-ng（`binwalk -E`）定位密文段 → 找解密函数 → 提密钥 |
 | U-Boot env / bootargs 可写 | env 分区可写 → 改 `bootargs` 加 `init=/bin/sh`、`single` | 读 env 分区；UART 打断进 U-Boot |
 | Secure Boot 配置错误 | FIT 签名校验未开、AVB 未强制、公钥可替换、eFuse 未锁 | `mithril --boot` 看姿态 |
 | UEFI 侧 | PKfail（平台密钥未替换）、LogoFAIL（图片解析）、PixieFail（IPv6 栈） | `UEFITool` + `fwhunt-scan` + `mithril --boot bios.bin` |

@@ -112,8 +112,8 @@ def make_sample(
         "usage_restrictions": "internal evaluation only",
         "distribution": {"allowed": True, "terms": "internal evaluation only"},
         "unpack": {
-            "method": "binwalk",
-            "tool": "binwalk",
+            "method": "binwalk-ng",
+            "tool": "binwalk-ng",
             "tool_version": "2.3",
             "result": "ok",
             "rootfs": "extracted/rootfs",

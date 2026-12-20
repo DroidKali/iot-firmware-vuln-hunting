@@ -102,11 +102,11 @@
 
 ## 5. 实验室服务器的前提与工具（仅列有来源项）
 
-**仓库文档的前置**（[README.md](../../README.md#L84-L92)）：Python 3.10+；固件工具链按需安装（binwalk、unblob、squashfs-tools、QEMU、Qiling 等）；Linux、Docker 或 WSL 的体验最好；动态验证需要 Docker 或 Podman，没有运行时 fail-closed、不在宿主机执行；不得为了“工具齐全”安装 FAT、EMBA 的整条工具链，它们只作交叉验证；不假设工具存在。
+**仓库文档的前置**（[README.md](../../README.md#L84-L92)）：Python 3.10+；固件工具链按需安装（binwalk-ng、unblob、squashfs-tools、QEMU、Qiling 等）；Linux、Docker 或 WSL 的体验最好；动态验证需要 Docker 或 Podman，没有运行时 fail-closed、不在宿主机执行；不得为了“工具齐全”安装 FAT、EMBA 的整条工具链，它们只作交叉验证；不假设工具存在。
 
 | 能力 | 官方入口 | 用途 |
 |---|---|---|
-| 固件识别/解包 | [binwalk](https://github.com/ReFirmLabs/binwalk) | README 的 Phase 1 示例使用 `binwalk -e` |
+| 固件识别/解包 | [binwalk-ng](https://github.com/binwalk-ng/binwalk-ng) | 活跃维护分支；CLI 命令仍叫 `binwalk`，README 的 Phase 1 示例使用 `binwalk -e` |
 | 未知格式/多格式提取 | [unblob](https://github.com/onekey-sec/unblob) | Phase 1 未知格式的换路工具 |
 | SquashFS | [squashfs-tools](https://github.com/plougher/squashfs-tools) | `unsquashfs` 解包 |
 | UBI / JFFS2 | [ubi_reader](https://github.com/jrspruitt/ubi_reader)、[jefferson](https://github.com/onekey-sec/jefferson) | 文件系统提取的可选工具 |
@@ -163,7 +163,7 @@
 
 **工具官方文档**
 
-- [binwalk](https://github.com/ReFirmLabs/binwalk)、[squashfs-tools](https://github.com/plougher/squashfs-tools)、[unblob](https://github.com/onekey-sec/unblob)、[jefferson](https://github.com/onekey-sec/jefferson)、[ubi_reader](https://github.com/jrspruitt/ubi_reader)
+- [binwalk-ng](https://github.com/binwalk-ng/binwalk-ng)、[squashfs-tools](https://github.com/plougher/squashfs-tools)、[unblob](https://github.com/onekey-sec/unblob)、[jefferson](https://github.com/onekey-sec/jefferson)、[ubi_reader](https://github.com/jrspruitt/ubi_reader)
 - [QEMU 系统仿真](https://www.qemu.org/docs/master/system/index.html)、[Qiling](https://github.com/qilingframework/qiling)、[EMBA](https://github.com/e-m-b-a/emba)、[FirmAE](https://github.com/pr0v3rbs/FirmAE)、[Firmadyne](https://github.com/firmadyne/firmadyne)
 - [Docker Engine 安装（Ubuntu）](https://docs.docker.com/engine/install/ubuntu/)
 

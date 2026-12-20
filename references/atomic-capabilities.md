@@ -79,7 +79,6 @@ semgrep --config taint-rule.yaml --json rootfs/webs   # taint mode 需 YAML 规�
 # Python：uv 而不是 pip / venv
 uv venv .venv && source .venv/bin/activate
 uv pip install unblob qiling
-uv tool install binwalk                  # 装 CLI 工具
 uvx ida-mcp stdio                        # 免安装直跑，不污染环境（可加 --agent <名称> 记录会话调用方）
 uv run script.py                         # 用项目环境跑
 ```
@@ -118,9 +117,9 @@ uv run script.py                         # 用项目环境跑
 
 | # | 原子能力 | 实现方式 | 输入 → 输出 |
 |---|---|---|---|
-| R1 | **固件格式识别** | `file`、`binwalk`（仅识别）、magic bytes 手工核对 | 固件文件 → 格式/容器/疑似的 rootfs 偏移 |
-| R2 | **熵分布扫描** | `moria -E`、`binwalk -E`、`binwalk -Me` | 固件文件 → 高熵区/未识别区边界（判加密/压缩的依据） |
-| R3 | **头部与分区解析** | `binwalk` chunk 列表、厂商升级包格式识别、`dd` 按偏移切 | 固件文件 → 分区表/头部字段/各段起止 |
+| R1 | **固件格式识别** | `file`、binwalk-ng（仅识别）、magic bytes 手工核对 | 固件文件 → 格式/容器/疑似的 rootfs 偏移 |
+| R2 | **熵分布扫描** | `moria -E`、binwalk-ng（`binwalk -E`、`binwalk -Me`） | 固件文件 → 高熵区/未识别区边界（判加密/压缩的依据） |
+| R3 | **头部与分区解析** | binwalk-ng（`binwalk` chunk 列表）、厂商升级包格式识别、`dd` 按偏移切 | 固件文件 → 分区表/头部字段/各段起止 |
 | R4 | **版本与型号提取** | `rg` 扫 `VERSION`/`build`/`model`/`fw_ver`、`strings` | 固件/rootfs → 型号、固件版本、构建时间 |
 
 ### 2.2 提取（Extract）
@@ -132,7 +131,7 @@ uv run script.py                         # 用项目环境跑
 | E3 | **UBI / UBIFS 解包** | `ubireader_extract_images`、`ubi_reader`、`moria -e` | UBI 镜像 → UBI 卷 → rootfs 目录 |
 | E4 | **JFFS2 解包** | `jefferson`、`moria -e` | JFFS2 段 → rootfs 目录 |
 | E5 | **ext / F2FS / EROFS / cramfs / romfs** | `debugfs -R rdump`、`dump.f2fs`、`fsck.erofs --extract`、`cramfsck -x`、`moria -e` | 文件系统镜像 → rootfs 目录 |
-| E6 | **内核提取** | `binwalk -e`、按 R3 偏移 `dd`、FIT/uImage 头部解析 | 固件文件 → `vmlinux` / `Image` / `zImage` / `uImage` |
+| E6 | **内核提取** | binwalk-ng（`binwalk -e`）、按 R3 偏移 `dd`、FIT/uImage 头部解析 | 固件文件 → `vmlinux` / `Image` / `zImage` / `uImage` |
 | E7 | **DTB / bootargs 提取** | `dtc -I dtb -O dts`、从 uImage 解出 appended DTB、`strings` 找 `bootargs` | 内核镜像/固件 → 设备树、内核命令行（决定 root= 与 mtdparts） |
 | E8 | **内核符号恢复** | `vmlinux-to-elf` | 剥离符号的内核镜像 → 带符号 ELF（可 `nm`/`objdump`） |
 | E9 | **加密固件判定与解密** | 熵 + 魔数 + 头部规律判据（见 §3.1 E 分支）、固件内找解密函数/密钥、FCC ID / 官方工具交叉 | 无法识别的固件 → 明文固件 或「已判定加密」的记录 |
@@ -266,7 +265,7 @@ rootfs_ok := 存在目录 D，满足
 ```json
 "extraction": {"attempts": [
   {"capability": "E1", "impl": "unblob",  "verdict": "fail", "reason": "L2-⑥ squashfs chunk unhandled (sasquatch missing)", "out": "01-extract.unblob"},
-  {"capability": "E2", "impl": "binwalk", "verdict": "fail", "reason": "L2-⑤ carved blobs only, no filesystem",        "out": "01-extract.binwalk"},
+  {"capability": "E2", "impl": "binwalk-ng", "verdict": "fail", "reason": "L2-⑤ carved blobs only, no filesystem",        "out": "01-extract.binwalk-ng"},
   {"capability": "E2", "impl": "moria",   "verdict": "ok",   "reason": "squashfs 2547 files; bin/busybox + etc/init.d present", "out": "01-extract"}
 ]}
 ```
@@ -386,16 +385,27 @@ unblob -P ./myplugins/ firmware.bin             # 自定义 handler 插件
   ```
 - Ubuntu/Debian 依赖：`sudo apt install android-sdk-libsparse-utils e2fsprogs p7zip-full unar zlib1g-dev liblzo2-dev lzop lziprecover libhyperscan-dev zstd lz4`
 
-### 4.2 binwalk v3（R1/R2 与 E1 备选实现）
+### 4.2 binwalk-ng（R1/R2 与 E1 备选实现）
+
+binwalk-ng 是 ReFirmLabs/binwalk 的活跃维护分支（Rust）。**它的 CLI 二进制仍叫 `binwalk`**，下面命令名不变。官方推荐 Docker 镜像（自带系统与运行时依赖）；原生完整提取要先装外部依赖：
 
 ```bash
-cargo install binwalk       # 或 docker build；v3 与 v2 命令不完全兼容
+docker pull ghcr.io/binwalk-ng/binwalk-ng:main
+docker run --rm -v "$PWD:/analysis" ghcr.io/binwalk-ng/binwalk-ng:main -Me firmware.bin
+
+# 原生安装（非 Ubuntu 见 dependencies/README.md）
+git clone https://github.com/binwalk-ng/binwalk-ng
+cd binwalk-ng
+sudo ./dependencies/ubuntu.sh
+cargo install --path .
+# 或直接安装最新 release：cargo install binwalk-ng
+
 binwalk firmware.bin                 # 仅识别
 binwalk -e firmware.bin              # 提取
 binwalk -Me firmware.bin             # 递归 + 熵分析
 binwalk -E firmware.bin              # 只出熵图（R2）
 ```
-v3 的签名库比 v2 小但更准，且是 Rust 实现（快）。**注意**：v2 的 Python 模块 API 在 v3 中不存在，历史脚本要改。
+binwalk-ng 的签名库比旧版 Python binwalk 小但更准，且是 Rust 实现（快）。**注意**：旧版 v2 的 Python 模块 API 在 binwalk-ng 中不存在，历史脚本要改；不要把旧 Python 包与 binwalk-ng 混用。
 
 ### 4.3 moria（E1–E5 通用实现，无需 root，进程内覆盖最全）
 
@@ -726,7 +736,7 @@ afl-showmap -o map -- ./target @@           # 覆盖率确认
 | `rg` | `grep -r`（需加 `-I`，否则误扫二进制） | 噪声变大、变慢；结论不变 |
 | `sg`（ast-grep） | `rg` + 多行正则（`-U`） | 跨行/格式差异下**可能漏检**；结构级二次过滤失效 → **注释/字符串误报回归**，结论不变（仍需 Layer 3 复核） |
 | `semgrep`（taint） | 人工三跳追链（Layer 3 主力） | 自动化程度下降、更耗时；**结论强度不变** |
-| E1 unblob | binwalk v3 → moria → 手工 `binwalk -E` + `dd` 按偏移切 | 格式覆盖下降，未知块丢失 |
+| E1 unblob | binwalk-ng → moria → 手工 `binwalk -E` + `dd` 按偏移切 | 格式覆盖下降，未知块丢失 |
 | E2 sasquatch | `moria -e` / 从 `moria --list` 给的偏移手工 `unsquashfs` | 多一步；结论不变 |
 | C1–C3 mithril | `firmwalker` + 自写 `rg` 规则 + 在线查 CVE（注意断网要求） | 失去 SBOM/KEV/EPSS 关联；CVE 结果的**可信度下降**（需更严格的三问复核） |
 | D1 整机模拟 | QEMU user + `chroot`；或 Qiling 单二进制 | 需手工修补 rootfs；可达性结论**范围收窄**（只能证单二进制） |

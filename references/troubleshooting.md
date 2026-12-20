@@ -6,7 +6,7 @@
 
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
-| unsquashfs 报坏超级块 | 偏移不对/镜像有头部 | 用 binwalk 找偏移，再指定 offset |
+| unsquashfs 报坏超级块 | 偏移不对/镜像有头部 | 用 binwalk-ng 找偏移，再指定 offset |
 | UBI 解出空 | 没先分离 volume | 先 ubireader 分离，再解 UBIFS |
 | JFFS2 端序错 | 大小端判断反了 | 用 file/头部确认端序 |
 | rootfs 缺 /bin | 只解出部分分区 | 查分区表，逐分区解 |

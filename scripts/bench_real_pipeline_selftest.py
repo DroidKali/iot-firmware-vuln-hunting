@@ -107,8 +107,8 @@ def make_repo(base, sid, arch, vendor, family, partition, kind, label):
         "source_commit": "a" * 40,
         "distribution": {"allowed": True, "terms": "internal evaluation only"},
         "unpack": {
-            "method": "binwalk",
-            "tool": "binwalk",
+            "method": "binwalk-ng",
+            "tool": "binwalk-ng",
             "tool_version": "2.3",
             "result": "success",
             "rootfs": "rootfs",

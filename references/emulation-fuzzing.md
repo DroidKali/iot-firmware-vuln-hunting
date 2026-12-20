@@ -359,7 +359,7 @@ afl-tmin -i crash -o min -- ./usr/sbin/httpd @@                # 最小化
 ```bash
 flashrom -p ch341a_spi -r dump.bin          # 读出
 flashrom -p ch341a_spi -w new.bin           # 回写
-binwalk dump.bin                            # 看结构
+binwalk dump.bin                            # 看结构（binwalk-ng 的 CLI）
 ```
 注意 3.3V/1.8V 电压，以及是否需要在读取前给主控断电（避免总线争用）。
 

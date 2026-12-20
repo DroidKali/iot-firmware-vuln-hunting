@@ -49,7 +49,7 @@ fw_triage 做：文件类型、分块熵、ELF 加固（NX/PIE/RELRO/Canary/FORT
 | E4 | JFFS2 | jefferson | 端序必须匹配 |
 | E5 | ext/F2FS/EROFS/cramfs/romfs | 对应工具或 debugfs | 只读挂载优先；记录挂载参数 |
 | E1 | cpio/tar/gzip/xz/zstd | 逐层解 | 递归识别，记录每层命令 |
-| E6 | 内核 uImage/zImage | vmlinux-to-elf、binwalk | 内核不是 rootfs，必须继续找 rootfs |
+| E6 | 内核 uImage/zImage | vmlinux-to-elf、binwalk-ng | 内核不是 rootfs，必须继续找 rootfs |
 | E7 | DTB | dtc 反编译 | 只作硬件线索，不当作文件系统 |
 | E8 | 带符号 vmlinux | vmlinux-to-elf | 保留符号用于后续静态分析 |
 | 未知 | 没有匹配分支 | unblob | 失败也要留 attempts 与 carve 产物 |

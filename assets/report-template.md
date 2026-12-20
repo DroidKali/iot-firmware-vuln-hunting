@@ -99,7 +99,7 @@
 
 | 步骤 | 工具 / 版本 | 结果 |
 |---|---|---|
-| 提取 | <unblob x.y / binwalk z / moria v> | <提取出 n 个文件系统，总 n GB> |
+| 提取 | <unblob x.y / binwalk-ng z / moria v> | <提取出 n 个文件系统，总 n GB> |
 | 内容扫描 | <mithril v> | <secrets/SBOM/CVE/boot/keys 结果摘要> |
 | 分层 | [`fw_triage.py`](../scripts/fw_triage.py) | T1 <a> / T2 <b> / T3 <c> / SKIP <d>，EALB <e>，Agent 数 <f> |
 | 静态扫描 | [`sink_scan.py`](../scripts/sink_scan.py) | Layer 1 命中 <n> 条（P0:<x> P1:<y> P2:<z> P3:<w>） |
@@ -295,7 +295,7 @@
 | 工具 | 版本 |
 |---|---|
 | unblob | |
-| binwalk | |
+| binwalk-ng | |
 | moria / mithril | |
 | FAT / Qiling / AFL++ | |
 | radare2 | |
