@@ -145,6 +145,7 @@ strict 默认要求 `--manifest` 与 `--audit-task`，缺任一必需输入都�
 
 | 任务 | 加载 |
 |---|---|
+| 需要项目术语或架构决策背景 | [GLOSSARY.md](GLOSSARY.md)、[docs/adr/](docs/adr/) |
 | 需要全局架构、权威关系与文档分工 | [references/architecture.md](references/architecture.md) |
 | 需要全局阶段与规则 | 本文件 + [references/phase-workflow.md](references/phase-workflow.md) |
 | 解包、Tier、EALB、审阅清单 | [references/firmware-ingestion.md](references/firmware-ingestion.md) |
@@ -220,7 +221,7 @@ strict 默认要求 `--manifest` 与 `--audit-task`，缺任一必需输入都�
 python scripts/selftest.py
 ```
 
-当前 39 组、500 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）。
+当前 39 组、503 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查，并验证 GLOSSARY/ADR 防漂移；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）。
 
 常用入口：
 

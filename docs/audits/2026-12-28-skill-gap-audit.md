@@ -29,7 +29,7 @@
 | G-09 | P2 | 缺少「新审计最小阅读集」，references 共 7,660 行 | 已修 |
 | G-10 | P2 | 文档命令校验只查 flag 存在性，不查命令可运行性与产物名一致性 | 已修 |
 | G-11 | P2 | 停止条件、阶段表在 `SKILL.md` 与 `phase-workflow.md` 重复维护，已出现漂移（见 G-02） | 已修 |
-| G-12 | P2 | 未建立 `GLOSSARY.md`/ADR；仓库约定允许缺失，但术语密度高 | 待办 |
+| G-12 | P2 | 未建立 `GLOSSARY.md`/ADR；仓库约定允许缺失，但术语密度高 | 已修 |
 | G-13 | P2 | 无 skill 级端到端评测（只有脚本/文档契约断言） | 待办 |
 | G-14 | P3 | 真实固件基准未建立；Phase 5 未在真实审计报告上运行 | 待办 |
 | G-15 | P3 | 动态验证只证到 Qiling 单 applet / L2–L3；L4–L7 无真实记录 | 待办 |
@@ -65,6 +65,7 @@
 - **G-08/G-09**：[SKILL.md](../../SKILL.md) 新增 §1.1 运行约定（skill 根运行、产物写 `fw-audit/<target>/`、`$TARGET` 定义）与 §7 最小阅读集；[README.md](../../README.md) 快速开始补充 cwd/`$TARGET` 说明。
 - **G-10**：[selftest.py](../../scripts/selftest.py) 第 14 组现在也扫描 README 的缩进代码块，并新增「Phase 5 文档命令包含 strict 必需输入」「文档不再使用旧产物名 20-candidates.jsonl」两项断言；断言总数 482 → 486。
 - **G-11**：阶段目标/动作/产物/退出条件只在 [phase-workflow.md](../../references/phase-workflow.md) 维护，[SKILL.md](../../SKILL.md) §3 只保留阶段边界与运行硬规则并链接过去；停止条件只在 SKILL §10 维护，phase-workflow 改为链接；[selftest.py](../../scripts/selftest.py) 第 14 组增加 2 条防漂移断言（498 → 500）。
+- **G-12**：新增 [GLOSSARY.md](../../GLOSSARY.md) 收录高频领域术语并为每条绑定权威来源，补 4 篇 [ADR](../adr/) 记录证据强绑定、strict fail-closed、真实基准边界与事件日志/租约隔离；[selftest.py](../../scripts/selftest.py) 第 38 组增加 3 条防漂移断言（500 → 503）。
 
 ## P0：文档与门禁不可对齐
 
@@ -136,6 +137,7 @@
 
 - 证据：根目录没有 `GLOSSARY.md`，没有 `docs/adr/`；`docs/agents/domain.md` 允许缺失时静默继续，但 Fact/Candidate/Intent/EALB/G1–G7 等术语散在长文里。
 - 验收：至少建立 `GLOSSARY.md` 收录高频领域术语；关键架构决策补 ADR。
+- 实现（2026-12-28）：[GLOSSARY.md](../../GLOSSARY.md) 按主题收录输入契约、事实/证据、黑板调度、覆盖风险与门禁评测术语；[docs/adr/](../adr/) 记录 4 项关键取舍。术语定义保持简短，字段与约束链接到代码契约和 Reference；selftest 第 38 组检查核心术语、权威来源、ADR 数量和关键决策覆盖，doc-check 自动检查新 Markdown 的链接与围栏。
 
 ### G-13 无 skill 级评测
 

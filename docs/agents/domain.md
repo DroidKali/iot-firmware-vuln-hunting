@@ -8,13 +8,13 @@
 - 若根目录有 `GLOSSARY-MAP.md`：它指向每个上下文各自的 `GLOSSARY.md`，读取与当前主题相关的那些；
 - `docs/adr/`：读取涉及你即将改动的区域的 ADR。多上下文仓库还要查看对应上下文的 ADR 目录（例如 `src/<context>/docs/adr/`）。
 
-如果这些文件或目录不存在，**静默继续**：不要指出缺失，也不要主动提议创建。遇到真实的术语歧义或架构决策而尚无 Glossary / ADR 可记录时，在当前任务结果中标注待维护事项，然后继续工作；等术语或决策真正落定，再按需创建。环境里装有 `/domain-modeling`、`/grill-with-docs`、`/improve-codebase-architecture` 等 skill 时，可以按它们的指引维护；没有安装也不影响使用本文档，按同样的原则手动执行即可。
+本仓库已建立根目录 [GLOSSARY.md](../../GLOSSARY.md) 与 [docs/adr/](../adr/)。在这些文件暂时不存在的安装副本中，仍**静默继续**：不要指出缺失，也不要主动提议创建。遇到真实的术语歧义或架构决策而尚无 Glossary / ADR 可记录时，在当前任务结果中标注待维护事项，然后继续工作；等术语或决策真正落定，再按需创建。环境里装有 `/domain-modeling`、`/grill-with-docs`、`/improve-codebase-architecture` 等 skill 时，可以按它们的指引维护；没有安装也不影响使用本文档，按同样的原则手动执行即可。
 
-在术语表建立前，沿用现有代码与文档里的项目术语，例如 `Firmware`、`RootFS`、`Fact`、`Candidate`、`Hint`、`Intent`、`Evidence`、`Coverage Gate`、`Delivery Gate`、`Benchmark`、`EmulationResult`，并以现有代码契约为准。
+项目术语以 [GLOSSARY.md](../../GLOSSARY.md) 为准；字段、约束与代码冲突时，以现有代码契约为准。
 
 ## 文件结构
 
-本仓库按单上下文（single-context）领域文档约定组织：`GLOSSARY.md` 在根目录，决策记录在 `docs/adr/`。这些文件可能尚未建立；不存在时按上文的缺失处理规则静默继续。如果根目录出现 `GLOSSARY-MAP.md`，按它指向的路径分别读取各上下文的 `GLOSSARY.md` 和 `docs/adr/`。
+本仓库按单上下文（single-context）领域文档约定组织：`GLOSSARY.md` 在根目录，决策记录在 `docs/adr/`。如果根目录出现 `GLOSSARY-MAP.md`，按它指向的路径分别读取各上下文的 `GLOSSARY.md` 和 `docs/adr/`。
 
 ## 使用术语表里的词汇
 

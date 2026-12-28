@@ -5190,6 +5190,58 @@ sys.exit(0)
           and any(p.startswith("assets/") for p in scope_files),
           f"files={len(scope_files)}")
 
+    root_dir = os.path.dirname(HERE)
+    glossary_path = os.path.join(root_dir, "GLOSSARY.md")
+    glossary_text = ""
+    if os.path.isfile(glossary_path):
+        with open(glossary_path, encoding="utf-8") as f:
+            glossary_text = f.read()
+    core_terms = (
+        "FirmwareManifest", "AuditTask", "Fact", "Candidate", "Hint", "Intent",
+        "Evidence", "Coverage Gate", "strict 档位", "Delivery Gate", "Benchmark",
+        "EmulationResult", "EALB", "G1–G3", "G4–G7", "cve-hit", "cve-reachable",
+        "cve-exploitable", "cve-nonreachable",
+    )
+    glossary_entries = [
+        block.strip() for block in re.split(r"\n\s*\n", glossary_text)
+        if re.match(r"^\*\*[^*]+\*\*:", block.strip())
+    ]
+    glossary_has_authority = all(
+        "权威来源：" in block
+        and re.search(r"\]\((?:references/|scripts/|SKILL\.md)", block)
+        for block in glossary_entries
+    )
+    check("GLOSSARY.md 收录核心领域术语，且每条都有权威来源链接",
+          "GLOSSARY.md" in scope_files
+          and all(f"**{term}**:" in glossary_text for term in core_terms)
+          and len(glossary_entries) >= 25 and glossary_has_authority,
+          f"entries={len(glossary_entries)} core={len(core_terms)}")
+
+    adr_dir = os.path.join(root_dir, "docs", "adr")
+    adr_files = []
+    if os.path.isdir(adr_dir):
+        adr_files = sorted(
+            n for n in os.listdir(adr_dir)
+            if re.match(r"^\d{4}-[a-z0-9-]+\.md$", n)
+        )
+    adr_texts = []
+    for name in adr_files:
+        with open(os.path.join(adr_dir, name), encoding="utf-8") as f:
+            adr_texts.append(f.read())
+    adr_shapes = all(
+        len(re.findall(r"(?m)^# .+$", body)) == 1 and len(body.strip()) >= 120
+        for body in adr_texts
+    )
+    adr_all = "\n".join(adr_texts)
+    check("docs/adr 至少 3 篇顺序编号 ADR，且每篇有单一标题与决策正文",
+          len(adr_files) >= 3 and adr_shapes
+          and any(p.startswith("docs/adr/") for p in scope_files),
+          f"adrs={len(adr_files)}")
+    check("ADR 记录证据绑定、strict fail-closed 与真实基准取舍",
+          all(token in adr_all
+              for token in ("run_id", "strict", "REAL_DATASET_MISSING")),
+          "run_id/strict/REAL_DATASET_MISSING")
+
     bad_docs = os.path.join(base, "bad-docs")
     os.makedirs(os.path.join(bad_docs, "references"), exist_ok=True)
     with open(os.path.join(bad_docs, "README.md"), "w", encoding="utf-8", newline="\n") as f:

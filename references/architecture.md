@@ -74,6 +74,8 @@
 |---|---|---|
 | [README.md](../README.md) | 人类 | 项目介绍、安装、快速开始、导航 |
 | [SKILL.md](../SKILL.md) | Agent | 全局规则、阶段骨架、任务路由、交付要求 |
+| [GLOSSARY.md](../GLOSSARY.md) | 人类与 Agent | 领域术语、边界与权威来源 |
+| [docs/adr/](../docs/adr/) | 人类与 Agent | 关键架构决策及其取舍 |
 | [references/phase-workflow.md](phase-workflow.md) | Agent | 每阶段输入、动作、退出条件 |
 | [references/firmware-ingestion.md](firmware-ingestion.md) | Agent | Phase 0–2.5 操作细节 |
 | [references/static-analysis.md](static-analysis.md) | Agent | Phase 3 三层审计 |
@@ -99,6 +101,8 @@
 ## 8. 相关文档
 
 - [SKILL.md](../SKILL.md)：全局规则与路由。
+- [GLOSSARY.md](../GLOSSARY.md)：领域术语与权威来源。
+- [docs/adr/](../docs/adr/)：架构决策记录。
 - [references/data-contracts.md](data-contracts.md)：26 种 schema 的字段与约束。
 - [ROADMAP.md](../ROADMAP.md)：里程碑与当前能力边界。
 - [references/atomic-capabilities.md](atomic-capabilities.md)：54 项原子能力与缺失替代路径。

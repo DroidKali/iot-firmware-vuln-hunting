@@ -1,7 +1,7 @@
 # IoT 固件漏洞审计 Skill
 
 ![package](https://img.shields.io/badge/package-162%20files%20%C2%B7%2064288%20lines-blue)
-![selftest](https://img.shields.io/badge/selftest-500%20assertions%20passing-brightgreen)
+![selftest](https://img.shields.io/badge/selftest-503%20assertions%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 
 把资深固件审计员的工作骨架装进大模型：从镜像提取、攻击面建模，到静态追踪、隔离仿真、证据验证和可复现报告。
@@ -97,7 +97,7 @@
 
     python scripts/selftest.py
 
-当前 39 组、500 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。
+当前 39 组、503 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。
 
 ### 2. 盘点工具
 
@@ -176,6 +176,7 @@ Coverage 的 strict 档位默认要求 `--manifest` 与 `--audit-task`。phase5_
 | 想做什么 | 读什么 |
 |---|---|
 | 了解项目与安装 | 本文件 |
+| 对齐领域术语与关键决策 | [GLOSSARY.md](GLOSSARY.md)、[docs/adr/](docs/adr/) |
 | 看里程碑与边界 | [ROADMAP.md](ROADMAP.md) |
 | 看数据格式 | [references/data-contracts.md](references/data-contracts.md) |
 | 看方法论 | [references/methodology.md](references/methodology.md) |
@@ -202,7 +203,9 @@ Agent 执行者：
 
     SKILL.md              Agent 入口：全局规则、阶段骨架、任务路由
     README.md             人类入口：定位、安装、快速开始、导航
+    GLOSSARY.md           领域术语、边界与权威来源
     ROADMAP.md            里程碑、当前能力、未验证边界
+    docs/adr/             关键架构决策记录
     references/           按任务加载的专业文档
     scripts/              可执行工具（Python 标准库为主）
     assets/               规则库、模板、基准清单、真实运行记录
