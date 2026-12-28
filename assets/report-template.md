@@ -36,7 +36,7 @@
 
 | 检查 | 方法 | 结果 | 范围与证据 |
 |---|---|---|---|
-| 覆盖率门禁 | `python scripts/coverage_gate.py --profile strict --plan <plan> --verified <verified> --report report.md --out 40-coverage.md` | <已验证 / 失败 / 跳过 / 未确认> | <T1/T2 覆盖率>；`40-coverage.md` |
+| 覆盖率门禁 | `python scripts/coverage_gate.py --profile strict --plan <plan> --verified <verified> --candidates <candidates> --review-list <review-list> --tiering <tiering> --entrypoints <entrypoints> --taint-graph <taint-graph> --layer1 <layer1> --stages <stages> --manifest <manifest> --audit-task <audit-task> --require-structural --report report.md --out 40-coverage.md` | <已验证 / 失败 / 跳过 / 未确认> | <T1/T2 覆盖率>；`40-coverage.md` |
 | Layer 1 扫描 | `python scripts/sink_scan.py <rootfs> --rules assets/sink-rules.json --json 10-layer1-sinks.json` | <已验证 / 未验证 / 失败> | verdict=<complete / scoped / partial / failed>；`10-layer1-sinks.json` |
 | 整机仿真 | <完整命令 / 未执行> | <已验证 / 未验证 / 失败 / 跳过> | <EMU-ID / 未取得内核>；`assets/qemu/...` |
 | 报告字段 | `python scripts/coverage_gate.py --plan <plan> --verified <verified> --report report.md --out 40-coverage.md` | <已验证 / 失败> | <9/9 字段>；`40-coverage.md` |
@@ -317,8 +317,12 @@ uv run scripts/sink_scan.py 01-extract --rules assets/sink-rules.json --json 10-
 # Phase 5（正式审计一律 strict 档位：全开高级检查，未执行即失败）
 uv run scripts/coverage_gate.py --profile strict \
     --plan 03-audit-plan.md --verified 30-findings-verified.md \
-    --candidates 20-findings-candidates.jsonl --tiering 02-tiering.json \
-    --report report.md --out 40-coverage.md
+    --candidates 20-findings-candidates.jsonl \
+    --review-list 25-review-list.md --tiering 02-tiering.json \
+    --entrypoints entrypoints.json --taint-graph taint-graph.json \
+    --layer1 10-layer1-sinks.json --stages 30-stages.json \
+    --manifest 00-manifest.json --audit-task 20-tasks.json \
+    --require-structural --report report.md --out 40-coverage.md
 ```
 
 ### 规则文件

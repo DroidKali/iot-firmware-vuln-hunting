@@ -24,7 +24,7 @@
 | G-04 | P1 | `NOT_FOUND` 标题无理由也能满足覆盖门禁 | 已修 |
 | G-05 | P1 | 报告引用的 `E-###` 不与 `evidence_verify` 结果交叉绑定 | 已修 |
 | G-06 | P1 | 凭据脱敏无自动门禁，仅靠 checklist | 已修（report_lint）；打包检查见 #12 |
-| G-07 | P1 | `--require-evidence` 在 `phase5_gate` 中为 opt-in；省略 `--require-manifest`/`--audit-task` 时不强制 | 部分修（文档命令已带 `--require-evidence`） |
+| G-07 | P1 | `--require-evidence` 在 `phase5_gate` 中为 opt-in；省略 `--require-manifest`/`--audit-task` 时不强制 | 已修 |
 | G-08 | P2 | `$TARGET`、`fw-audit/` 与脚本运行目录（cwd）约定未定义 | 已修 |
 | G-09 | P2 | 缺少「新审计最小阅读集」，references 共 7,660 行 | 已修 |
 | G-10 | P2 | 文档命令校验只查 flag 存在性，不查命令可运行性与产物名一致性 | 已修 |
@@ -61,7 +61,7 @@
 - **G-04**：[coverage_gate.py](../../scripts/coverage_gate.py) 的 `parse_verified` 只在 `NOT_FOUND` 段落带说明正文时计入覆盖；否则列 `not_found_no_reason` 并新增失败检查项「NOT_FOUND 结论附理由」。`selftest` 增加空标题拒绝用例。
 - **G-05**：[delivery_gate.py](../../scripts/delivery_gate.py) 新增 `REPORT_EVIDENCE_UNVERIFIED`：提供 `--evidence` 时，报告里每个 Evidence ID 必须能解析到通过 `evidence_verify` 的记录（`E-###` 与 `[E###]` 归一化匹配）；[delivery_gate_selftest.py](../../scripts/delivery_gate_selftest.py) 增加正/负用例（独立脚本断言 70 → 75）。
 - **G-06（report_lint 侧）**：[report_lint.py](../../scripts/report_lint.py) 新增 `CREDENTIAL_PLAINTEXT`（error）：扫描整份报告（含代码块、表格、HTML 注释）中的赋值式/自然语言式明文口令、PEM 私钥与常见 token；占位符与指纹白名单放行，JSON 不回显命中值；[selftest.py](../../scripts/selftest.py) 第 29 组增加 5 项 CLI 断言（486 → 491）。`50-secrets.local` 的交付包检查拆到 [#12](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/12)。
-- **G-07（文档侧）**：正式审计命令统一带 `--require-evidence`；`--require-manifest`/`--audit-task` 仍为可选，后续是否设默认值待在 G-07 后续项决定。
+- **G-07**：正式审计命令统一带 `--require-evidence`；`coverage_gate.py --profile strict` 默认要求 `--manifest` 与 `--audit-task`（后者 `manifest_id` 必须与清单一致），`standard` 下 `--require-manifest` 显式强制时缺文件也判失败；`gate-config` 记录有效强制值与 `audit_task` 输入哈希；`selftest.py` 第 13/14 组补齐正负例和文档命令断言（491 → 498）。
 - **G-08/G-09**：[SKILL.md](../../SKILL.md) 新增 §1.1 运行约定（skill 根运行、产物写 `fw-audit/<target>/`、`$TARGET` 定义）与 §7 最小阅读集；[README.md](../../README.md) 快速开始补充 cwd/`$TARGET` 说明。
 - **G-10**：[selftest.py](../../scripts/selftest.py) 第 14 组现在也扫描 README 的缩进代码块，并新增「Phase 5 文档命令包含 strict 必需输入」「文档不再使用旧产物名 20-candidates.jsonl」两项断言；断言总数 482 → 486。
 
@@ -106,6 +106,7 @@
 
 - 证据：`scripts/phase5_gate.py:336` 的 `--require-evidence` 默认为假；`scripts/coverage_gate.py:2181-2187` 中 `--manifest`/`--audit-task` 在未传 `--require-manifest` 时不是必需项。`SKILL.md` 的简版命令连 `--require-evidence` 也没有。
 - 验收：正式审计的规范命令包含 `--require-evidence`；是否默认 `--require-manifest` 需在文档中给出明确口径。
+- 实现（2026-12-28）：规范命令继续显式携带 `--require-evidence`；`coverage_gate.py --profile strict` 默认强制 `--manifest`、`--audit-task` 契约与 `manifest_id` 一致性；`--require-manifest` 保留给 `standard`/CI 显式强制。`selftest.py` 覆盖缺项、合法项、显式强制和文档命令不漏传。
 
 ## P2：作为 Agent Skill 的工程化
 

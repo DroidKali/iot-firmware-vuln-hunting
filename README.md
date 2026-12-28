@@ -1,7 +1,7 @@
 # IoT 固件漏洞审计 Skill
 
 ![package](https://img.shields.io/badge/package-162%20files%20%C2%B7%2064288%20lines-blue)
-![selftest](https://img.shields.io/badge/selftest-491%20assertions%20passing-brightgreen)
+![selftest](https://img.shields.io/badge/selftest-498%20assertions%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 
 把资深固件审计员的工作骨架装进大模型：从镜像提取、攻击面建模，到静态追踪、隔离仿真、证据验证和可复现报告。
@@ -97,7 +97,7 @@
 
     python scripts/selftest.py
 
-当前 39 组、491 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。
+当前 39 组、498 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。
 
 ### 2. 盘点工具
 
@@ -148,7 +148,7 @@
         --audit-task fw-audit/$TARGET/20-tasks.json \
         --require-structural
 
-phase5_gate 先冻结报告 SHA256，再跑 strict Lint；lint 通过才跑 Coverage，最后跑 Delivery。退出码 0 全部通过，1 阻断，2 用法错误。
+Coverage 的 strict 档位默认要求 `--manifest` 与 `--audit-task`。phase5_gate 先冻结报告 SHA256，再跑 strict Lint；lint 通过才跑 Coverage，最后跑 Delivery。退出码 0 全部通过，1 阻断，2 用法错误。
 
 ### 4. 验证动态环境
 

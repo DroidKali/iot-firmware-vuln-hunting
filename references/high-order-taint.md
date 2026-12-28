@@ -277,6 +277,8 @@ uv run scripts/taint_graph.py build --facts fw-audit/<t>/taint-facts.json \
 
 # 4) 门禁（strict 下若报告声称了高阶漏洞，本项为必需）
 uv run scripts/coverage_gate.py --profile strict ... \
+    --manifest fw-audit/<t>/00-manifest.json \
+    --audit-task fw-audit/<t>/20-tasks.json \
     --taint-graph fw-audit/<t>/taint-graph.json
 ```
 

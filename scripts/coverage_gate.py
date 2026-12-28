@@ -1402,7 +1402,7 @@ def check_manifest(path: Optional[str]) -> Dict[str, Any]:
     """FirmwareManifest 契约（ISSUE-05）：版本化输入，不接受自由文本替代。
 
     判定：
-      * 未提供         -> SKIPPED（是否必需由 --require-manifest 决定）
+      * 未提供         -> SKIPPED（standard 下由 --require-manifest 决定；strict 下必需）
       * 文件不存在     -> FAIL（MANIFEST_MISSING）
       * JSON 解析失败  -> FAIL（MANIFEST_CORRUPT）
       * 契约违规       -> FAIL（MANIFEST_INVALID，逐条列出字段路径）
@@ -1510,7 +1510,7 @@ def check_audit_task(path: Optional[str], manifest: Dict[str, Any]) -> Dict[str,
     """AuditTask 契约（ISSUE-05）：范围/预算声明必须能回指固件清单。
 
     判定：
-      * 未提供          -> SKIPPED（可选输入）
+      * 未提供          -> SKIPPED（standard 下可选；strict 下必需）
       * 文件不存在      -> FAIL（AUDIT_TASK_MISSING）
       * JSON 解析失败   -> FAIL（AUDIT_TASK_CORRUPT）
       * 契约违规        -> FAIL（AUDIT_TASK_INVALID）
@@ -1869,11 +1869,12 @@ def main() -> int:
     ap.add_argument("--legacy-text-candidates", action="store_true",
                     help="允许旧文本候选格式（非 JSON 行按 ID 正则解析；strict 下仍不通过）")
     ap.add_argument("--manifest",
-                    help="firmware-manifest/1.0 固件清单（结构化契约输入，ISSUE-05）")
+                    help="firmware-manifest/1.0 固件清单（结构化契约输入，ISSUE-05；strict 必填）")
     ap.add_argument("--audit-task",
-                    help="审计任务声明 JSON（audit-task/1.0，contracts.py 校验并核对 manifest_id）")
+                    help="审计任务声明 JSON（audit-task/1.0，contracts.py 校验并核对 manifest_id；"
+                         "strict 必填）")
     ap.add_argument("--require-manifest", action="store_true",
-                    help="强制要求 --manifest 通过契约校验（CI 与正式审计建议开启）")
+                    help="standard 下显式强制 --manifest 通过契约校验（strict 默认开启）")
     ap.add_argument("--gate-config",
                     help="输出 gate-config.json 的路径（记录执行了哪些检查与版本）")
     args = ap.parse_args()
@@ -1889,6 +1890,7 @@ def main() -> int:
         args.type_base = True
         args.type_base_strict = True
         args.require_entrypoints = True
+        args.require_manifest = True
 
     for p in (args.plan, args.verified):
         if not os.path.isfile(p):
@@ -2217,6 +2219,9 @@ def main() -> int:
     # 「脚本具备某项检查」≠「本次审计执行了它」≠「它通过了」。
     # 旧实现只在 checked 时 append，导致没启用的高级检查在报告里完全不可见，
     # 退出码 0 被误读为「所有质量约束都过了」。
+    explicitly_required: Set[str] = set()
+    if not STRICT and args.require_manifest:
+        explicitly_required.add("固件清单契约（FirmwareManifest）")
     skipped_checks: List[Tuple[str, str, bool]] = []
     if not scan["checked"]:
         # strict 下 --layer1 是必需输入：没交 Layer 1 输出就无从证明扫描完整
@@ -2229,7 +2234,7 @@ def main() -> int:
     if not audit_task["checked"]:
         skipped_checks.append(("审计任务契约（AuditTask）",
                                audit_task["skipped"] or "未提供 --audit-task",
-                               False))
+                               STRICT))
     if not cand["checked"]:
         skipped_checks.append(("候选处置率 100%",
                                cand["skipped"] or "未评估候选处置", True))
@@ -2269,19 +2274,19 @@ def main() -> int:
     ROWS += [{"name": n, "status": "SKIPPED", "detail": r,
               "required": req, "executed": False} for n, r, req in skipped_checks]
 
-    failed = [r for r in ROWS if r["status"] == "FAIL"]
-    if STRICT:
-        # strict 下「必需检查没跑」按失败处理——这是整个 profile 的意义所在
-        failed += [r for r in ROWS if r["status"] == "SKIPPED" and r["required"]]
+    required_skipped = [
+        r for r in ROWS
+        if r["status"] == "SKIPPED"
+        and ((STRICT and r["required"]) or r["name"] in explicitly_required)
+    ]
+    failed = [r for r in ROWS if r["status"] == "FAIL"] + required_skipped
 
     # 机器可读的阻断项：让编排层/CI 不必解析 Markdown 表格就能知道为什么没过。
     blocking.extend({"code": "CHECK_FAILED", "detail": f"{r['name']}：{r['detail']}"}
                     for r in ROWS if r["status"] == "FAIL")
-    if STRICT:
-        blocking.extend({"code": "CHECK_NOT_EXECUTED",
-                         "detail": f"{r['name']}：{r['detail']}"}
-                        for r in ROWS
-                        if r["status"] == "SKIPPED" and r["required"])
+    blocking.extend({"code": "CHECK_NOT_EXECUTED",
+                     "detail": f"{r['name']}：{r['detail']}"}
+                    for r in required_skipped)
 
     n_pass = sum(1 for r in ROWS if r["status"] == "PASS")
     n_skip = sum(1 for r in ROWS if r["status"] == "SKIPPED")
@@ -2295,7 +2300,8 @@ def main() -> int:
         ">",
         "> `SKIPPED` 表示该检查**本次没有执行**，不等于通过。"
         + ("strict 档位下必需检查的 SKIPPED 判为失败。" if STRICT else
-           "standard 档位下仅提示；正式审计请用 `--profile strict`。"),
+           "standard 档位下仅提示（显式 `--require-manifest` 除外）；"
+           "正式审计请用 `--profile strict`。"),
         "",
         "## 判据",
         "",
@@ -2729,6 +2735,8 @@ def main() -> int:
                 "legacy_text_candidates": bool(args.legacy_text_candidates),
                 "manifest": bool(args.manifest),
                 "require_manifest": bool(args.require_manifest),
+                "audit_task": bool(args.audit_task),
+                "require_audit_task": STRICT,
             },
             "inputs": {
                 k: {"path": v, "sha256": _sha256_file(v)}
@@ -2742,6 +2750,7 @@ def main() -> int:
                              ("stages", args.stages),
                              ("scan_waiver", args.scan_waiver),
                              ("manifest", args.manifest),
+                             ("audit_task", args.audit_task),
                              ("entrypoints", ep_path))
             },
             # 机器可读的阻断原因：编排层不必解析 Markdown 表格

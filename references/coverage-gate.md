@@ -28,9 +28,9 @@ python scripts/coverage_gate.py --profile strict \
 |---|---|
 | light | 只查覆盖率 |
 | standard | 默认；未执行的高级检查以 SKIPPED 列出，不判失败 |
-| strict | 强制 G4/G5/G6/G7/Base 与必需输入；必需检查未执行即失败 |
+| strict | 强制 G4/G5/G6/G7/Base、`--manifest` 与 `--audit-task`；必需检查未执行即失败 |
 
-strict 会强制 bypass_check、cross_request、type_base、type_base_strict、require_entrypoints 为真。
+strict 会强制 bypass_check、cross_request、type_base、type_base_strict、require_entrypoints 与 require_manifest 为真，并要求 `--audit-task` 通过契约且 `manifest_id` 与 `--manifest` 一致。`--require-manifest` 保留给 standard/CI 显式强制。
 
 ## 2. 四态结果
 
@@ -39,7 +39,7 @@ strict 会强制 bypass_check、cross_request、type_base、type_base_strict、r
 | PASS | 已执行且满足 | 否 |
 | FAIL | 已执行且不满足 | 是 |
 | WARN | 降级但可继续，例如结构引擎 partial | 否，但必须写进报告 |
-| SKIPPED | 本次没有执行，不是通过 | strict 下必需项为 FAIL |
+| SKIPPED | 本次没有执行，不是通过 | strict 下必需项失败；standard 下仅显式 `--require-manifest` 的项失败 |
 
 旧版把未启用检查从表里删掉，导致 exit 0 被误读成全部通过；四态就是修这个。
 
@@ -121,8 +121,8 @@ G7 需要 --taint-graph：写面与读面必须分属不同 action + 键一致 +
 ## 7. 阶段与契约
 
 - --stages 读 audit-stages/1.0：必需阶段必须 success；声明与实测不一致记 STAGE_INCONSISTENT。
-- --manifest 读 firmware-manifest/1.0：schema、id、vendor、product、version、arch、image.path/sha256/size；哈希不符记 MANIFEST_HASH_MISMATCH。
-- --audit-task 读 audit-task/1.0：task_id、manifest_id、profile、scope、agents；manifest_id 必须与 --manifest 一致，否则 AUDIT_TASK_MISMATCH。
+- --manifest 读 firmware-manifest/1.0：schema、id、vendor、product、version、arch、image.path/sha256/size；strict 默认必填，standard 下用 --require-manifest 显式强制；哈希不符记 MANIFEST_HASH_MISMATCH。
+- --audit-task 读 audit-task/1.0：task_id、manifest_id、profile、scope、agents；strict 默认必填；manifest_id 必须与 --manifest 一致，否则 AUDIT_TASK_MISMATCH。
 
 ## 8. CVE 纪律（V0–V4）
 

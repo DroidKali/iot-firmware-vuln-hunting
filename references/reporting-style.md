@@ -140,7 +140,7 @@
 
 | 检查 | 方法 | 结果 | 范围与证据 |
 |---|---|---|---|
-| 覆盖率门禁 | `python scripts/coverage_gate.py --profile strict --plan 03-audit-plan.md --verified 30-findings-verified.md --report report.md --out 40-coverage.md` | 已验证 | T1/T2 100%；`40-coverage.md` |
+| 覆盖率门禁 | `python scripts/coverage_gate.py --profile strict --plan 03-audit-plan.md --verified 30-findings-verified.md --candidates 20-findings-candidates.jsonl --review-list 25-review-list.md --tiering 02-tiering.json --entrypoints entrypoints.json --taint-graph taint-graph.json --layer1 10-layer1-sinks.json --stages 30-stages.json --manifest 00-manifest.json --audit-task 20-tasks.json --require-structural --report report.md --out 40-coverage.md` | 已验证 | T1/T2 100%；`40-coverage.md` |
 | Layer 1 扫描 | `python scripts/sink_scan.py 01-extract --rules assets/sink-rules.json --json 10-layer1-sinks.json` | 已验证 | verdict=complete；`10-layer1-sinks.json` |
 | 整机仿真 | 未执行 | 未验证 | 未取得可启动内核 |
 | 报告字段 | `python scripts/coverage_gate.py --plan 03-audit-plan.md --verified 30-findings-verified.md --report report.md --out 40-coverage.md` | 已验证 | 9/9 字段；`40-coverage.md` |

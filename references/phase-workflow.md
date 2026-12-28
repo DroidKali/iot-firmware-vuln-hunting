@@ -169,6 +169,8 @@ python scripts/phase5_gate.py \
     --require-structural
 ```
 
+Coverage 的 strict 档位默认要求 `--manifest` 与 `--audit-task`；缺任一会阻断。
+
 2. lint 失败不跑 Coverage，但仍写 BLOCKED 的 41-delivery.json 保留现场。
 3. 缺口回对应阶段补审；报告中的结论只能引用已验证证据。
 4. 已确认的漏洞模式沉淀到 50-rules/。

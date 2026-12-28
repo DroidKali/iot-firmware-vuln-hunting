@@ -852,6 +852,23 @@ def main() -> int:
                              "## NOT_FOUND · y\n\n- 文件: `etc/init.d/rcS`\n"
                              "- 已审计配置解析路径，无外部输入入口\n")
     gbase = ["--plan", gplan, "--verified", gver]
+    gsha = hashlib.sha256(open(img, "rb").read()).hexdigest()
+    gmanifest = _gw("manifest.json", json.dumps({
+        "schema": "firmware-manifest/1.0", "id": "FW-SELFTEST-G13",
+        "vendor": "Demo", "product": "Router", "version": "1.0.0",
+        "arch": "mips",
+        "image": {"path": os.path.relpath(img, gd), "sha256": gsha,
+                  "size": os.path.getsize(img)},
+    }, ensure_ascii=False, indent=2))
+    gaudit = _gw("audit-task.json", json.dumps({
+        "schema": "audit-task/1.0", "task_id": "AT-SELFTEST-G13",
+        "manifest_id": "FW-SELFTEST-G13", "profile": "strict",
+        "created_at": "2026-01-01T00:00:00Z",
+        "scope": {"t1_count": 2, "t2_count": 0, "skip_count": 0,
+                  "ealb_total": 1200},
+        "agents": 1,
+    }, ensure_ascii=False, indent=2))
+    gstrict = ["--manifest", gmanifest, "--audit-task", gaudit]
 
     ok_cand = _gw("ok.jsonl", json.dumps(
         {"id": "C-001", "status": "confirmed", "evidence": ["0x2a30"]}) + "\n")
@@ -898,6 +915,62 @@ def main() -> int:
     check("strict：必需检查未执行 → 失败",
           run([os.path.join(HERE, "coverage_gate.py")] + gbase
               + ["--profile", "strict"]).returncode != 0)
+    check("standard：--require-manifest 缺 manifest → 失败",
+          run([os.path.join(HERE, "coverage_gate.py")] + gbase
+              + ["--require-manifest"]).returncode != 0)
+    check("standard：--require-manifest 且 manifest 合法 → 通过",
+          run([os.path.join(HERE, "coverage_gate.py")] + gbase
+              + ["--require-manifest", "--manifest", gmanifest]).returncode == 0)
+
+    cfg13m = os.path.join(gd, "gc13-strict-missing.json")
+    r = run([os.path.join(HERE, "coverage_gate.py")] + gbase
+            + ["--profile", "strict", "--gate-config", cfg13m])
+    g13m = json.load(open(cfg13m, encoding="utf-8")) if os.path.isfile(cfg13m) else {}
+    rows13m = g13m.get("checks") or []
+    mrow13m = next((x for x in rows13m
+                    if x.get("name") == "固件清单契约（FirmwareManifest）"), {})
+    arow13m = next((x for x in rows13m
+                    if x.get("name") == "审计任务契约（AuditTask）"), {})
+    check("strict：省略 manifest/audit-task → 两项均记为必需且未执行",
+          r.returncode != 0
+          and mrow13m.get("status") == "SKIPPED"
+          and mrow13m.get("required") is True
+          and arow13m.get("status") == "SKIPPED"
+          and arow13m.get("required") is True,
+          f"M={mrow13m.get('status')}/{mrow13m.get('required')} "
+          f"A={arow13m.get('status')}/{arow13m.get('required')}")
+    not_exec13 = [b.get("detail", "") for b in (g13m.get("blocked") or [])
+                  if b.get("code") == "CHECK_NOT_EXECUTED"]
+    check("strict：缺 manifest/audit-task 写入 CHECK_NOT_EXECUTED",
+          any("固件清单契约" in d for d in not_exec13)
+          and any("审计任务契约" in d for d in not_exec13),
+          json.dumps(not_exec13, ensure_ascii=False))
+
+    cfg13v = os.path.join(gd, "gc13-strict-valid.json")
+    r = run([os.path.join(HERE, "coverage_gate.py")] + gbase + gstrict
+            + ["--profile", "strict", "--gate-config", cfg13v,
+               "--out", os.path.join(gd, "40-strict-valid.md")])
+    g13v = json.load(open(cfg13v, encoding="utf-8")) if os.path.isfile(cfg13v) else {}
+    rows13v = g13v.get("checks") or []
+    mrow13v = next((x for x in rows13v
+                    if x.get("name") == "固件清单契约（FirmwareManifest）"), {})
+    arow13v = next((x for x in rows13v
+                    if x.get("name") == "审计任务契约（AuditTask）"), {})
+    not_exec13v = [b.get("detail", "") for b in (g13v.get("blocked") or [])
+                   if b.get("code") == "CHECK_NOT_EXECUTED"]
+    check("strict：合法 manifest/audit-task 执行通过且不再阻断",
+          mrow13v.get("status") == "PASS"
+          and arow13v.get("status") == "PASS"
+          and not any("固件清单契约" in d or "审计任务契约" in d
+                      for d in not_exec13v),
+          f"M={mrow13v.get('status')} A={arow13v.get('status')} rc={r.returncode}")
+    flags13 = g13v.get("flags") or {}
+    inputs13 = g13v.get("inputs") or {}
+    check("gate-config：strict 记录 manifest/audit-task 强制值与输入哈希",
+          flags13.get("require_manifest") is True
+          and flags13.get("require_audit_task") is True
+          and bool((inputs13.get("manifest") or {}).get("sha256"))
+          and bool((inputs13.get("audit_task") or {}).get("sha256")))
 
     # ── 13.4 报告缺「漏洞详情」区块不得空集通过 ──────────────────────────────
     nos = _gw("report-nosection.md", "# 报告\n\n## 1. 摘要\n\n无。\n")
@@ -973,7 +1046,8 @@ def main() -> int:
           all(k in doc_corpus for k in ("--rootfs", "--tier", "--plan")))
 
     p5_required = ("--report", "--plan", "--verified", "--candidates",
-                   "--review-list", "--layer1", "--entrypoints")
+                   "--review-list", "--layer1", "--entrypoints",
+                   "--manifest", "--audit-task")
     p5_missing = []
     for doc, script, line in cmds:
         if script != "phase5_gate.py":
@@ -984,6 +1058,18 @@ def main() -> int:
             p5_missing.append(f"{doc}: {sorted(missing)}")
     check("Phase 5 文档命令包含 strict 必需输入", not p5_missing,
           "" if not p5_missing else "; ".join(p5_missing[:3]))
+
+    cg_strict_missing = []
+    for doc, script, line in cmds:
+        if script != "coverage_gate.py" or "--profile strict" not in line:
+            continue
+        toks = line.split()
+        missing = [f for f in ("--manifest", "--audit-task") if f not in toks]
+        if missing:
+            cg_strict_missing.append(f"{doc}: {sorted(missing)}")
+    check("Coverage Gate strict 文档命令包含 --manifest 与 --audit-task",
+          not cg_strict_missing,
+          "" if not cg_strict_missing else "; ".join(cg_strict_missing[:3]))
 
     stale_name = []
     for rel in ["README.md", "SKILL.md"] + [
@@ -1172,6 +1258,7 @@ def main() -> int:
     r = run([os.path.join(HERE, "coverage_gate.py"), "--plan", plan,
              "--verified", vfull, "--tiering", tiering,
              "--report", rep_ho, "--profile", "strict",
+             "--manifest", gmanifest, "--audit-task", gaudit,
              "--gate-config", cfg_g7,
              "--out", os.path.join(tg, "40-g7d.md")])
     rows = json.load(open(cfg_g7, encoding="utf-8"))["checks"] \
@@ -1229,7 +1316,7 @@ def main() -> int:
     check("候选：envelope（candidates/1.0）→ standard 通过", rr.returncode == 0,
           f"rc={rr.returncode}")
 
-    rr, g16b = _cf_gate("gc16b.json", gbase + [
+    rr, g16b = _cf_gate("gc16b.json", gbase + gstrict + [
         "--candidates", env_ok, "--profile", "strict", "--out", rep40])
     row = next((x for x in (g16b.get("checks") or [])
                 if x["name"].startswith("候选处置率")), {})
@@ -1238,7 +1325,7 @@ def main() -> int:
           and (g16b.get("candidate_input") or {}).get("mode") == "structured",
           json.dumps(row, ensure_ascii=False))
 
-    rr, g16c = _cf_gate("gc16c.json", gbase + [
+    rr, g16c = _cf_gate("gc16c.json", gbase + gstrict + [
         "--candidates", ok_cand, "--profile", "strict", "--out", rep40])
     check("strict：未声明 schema 的 JSONL → 阻断为未版本化输入",
           rr.returncode != 0 and any(
@@ -1258,13 +1345,13 @@ def main() -> int:
           and (g16d.get("candidate_input") or {}).get("mode") == "legacy-text"
           and "兼容模式" in txt16d,
           json.dumps((g16d.get("candidate_input") or {}), ensure_ascii=False))
-    rr, g16e = _cf_gate("gc16e.json", gbase + [
+    rr, g16e = _cf_gate("gc16e.json", gbase + gstrict + [
         "--candidates", plain, "--legacy-text-candidates", "--profile", "strict",
         "--out", rep40])
     check("strict：即使显式开启兼容模式也不放行",
           rr.returncode != 0, f"rc={rr.returncode}")
 
-    rr, g16f = _cf_gate("gc16f.json", gbase + [
+    rr, g16f = _cf_gate("gc16f.json", gbase + gstrict + [
         "--candidates", empty_env, "--allow-empty-candidates",
         "--profile", "strict", "--out", rep40])
     row = next((x for x in (g16f.get("checks") or [])
@@ -1381,7 +1468,7 @@ def main() -> int:
           f"{eng.get('status')} rc={rr.returncode}")
 
     cfg17f = os.path.join(sd17, "gc17f.json")
-    rr = run([os.path.join(HERE, "coverage_gate.py")] + gbase
+    rr = run([os.path.join(HERE, "coverage_gate.py")] + gbase + gstrict
              + ["--profile", "strict", "--gate-config", cfg17f,
                 "--out", rep17])
     g17f = json.load(open(cfg17f, encoding="utf-8")) if os.path.isfile(cfg17f) else {}

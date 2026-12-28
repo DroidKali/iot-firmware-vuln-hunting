@@ -141,7 +141,7 @@ python scripts/phase5_gate.py \
     --require-structural
 ```
 
-缺任一 strict 必需输入都会被门禁阻断，不会静默跳过。先冻结报告 SHA256，再 strict Lint；lint 失败不跑 Coverage，但仍写 BLOCKED 的 41-delivery.json 保留现场。
+strict 默认要求 `--manifest` 与 `--audit-task`，缺任一必需输入都会被门禁阻断，不会静默跳过。先冻结报告 SHA256，再 strict Lint；lint 失败不跑 Coverage，但仍写 BLOCKED 的 41-delivery.json 保留现场。
 
 ## 5. 黑板与调度不变量
 
@@ -246,7 +246,7 @@ python scripts/phase5_gate.py \
 python scripts/selftest.py
 ```
 
-当前 39 组、491 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）。
+当前 39 组、498 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）。
 
 常用入口：
 

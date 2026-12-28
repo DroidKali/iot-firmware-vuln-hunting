@@ -48,7 +48,7 @@ uv run scripts/contracts.py --kind audit-stages --file 30-stages.json --json 30-
 | `source` | object | — | `{url, retrieved_at, notes}` |
 | `notes` | string | — | 解包异常、加密分区等 |
 
-门禁用法：`coverage_gate.py --manifest 00-manifest.json [--require-manifest]`。清单存在时校验字段与镜像哈希；`image_verified=false` 表示磁盘文件与清单不符，必须阻断。
+门禁用法：`coverage_gate.py --manifest 00-manifest.json [--require-manifest]`。`--profile strict` 默认要求该输入；`standard` 下可用 `--require-manifest` 显式强制。清单存在时校验字段与镜像哈希；`image_verified=false` 表示磁盘文件与清单不符，必须阻断。
 
 ## 3. AuditTask（`audit-task/1.0`）
 
@@ -64,6 +64,8 @@ uv run scripts/contracts.py --kind audit-stages --file 30-stages.json --json 30-
 | `agents` | integer | ✅ | 计划 Agent 数（与 EALB 推导一致） |
 | `tiers` | array | — | 每个 T1/T2 文件的 tier 与理由 |
 | `created_at` | string | ✅ | 创建时间 |
+
+`coverage_gate.py --profile strict` 默认要求 `--audit-task`，并核对 `manifest_id` 与 `--manifest` 的 `id` 一致；不一致时阻断为 `AUDIT_TASK_MISMATCH`。
 
 ## 4. Candidate（`candidates/1.0`）
 
@@ -221,8 +223,8 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 | `profile` / `strict` / `gate_version` | 运行配置 |
 | `checks` | 每项检查的 `{name, status, detail, required}`，status ∈ `PASS`/`FAIL`/`WARN`/`SKIPPED` |
 | `summary` | `{pass, fail, warn, skipped, executed, total, error}` |
-| `result` | `pass`/`fail`；仅当无 FAIL、且 strict 下无 required 的 SKIPPED 时为 `pass` |
-| `blocked` | **机器可读阻断原因**：`{code, detail}`。code 含 `CHECK_FAILED`、`CHECK_NOT_EXECUTED`、`LAYER1_MISSING`、`LAYER1_CORRUPT`、`LAYER1_NO_INTEGRITY`、`LAYER1_SCHEMA`、`LAYER1_WALK_ERROR`、`LAYER1_ANALYZER_HOST`、`MANIFEST_*`、`STAGE_*`、`CAND_PARSE_ERROR`、`CAND_INPUT_INVALID` |
+| `result` | `pass`/`fail`；仅当无 FAIL、strict 下无 required 的 SKIPPED，且 standard 下显式 `--require-manifest` 的检查已执行时为 `pass` |
+| `blocked` | **机器可读阻断原因**：`{code, detail}`。code 含 `CHECK_FAILED`、`CHECK_NOT_EXECUTED`、`LAYER1_MISSING`、`LAYER1_CORRUPT`、`LAYER1_NO_INTEGRITY`、`LAYER1_SCHEMA`、`LAYER1_WALK_ERROR`、`LAYER1_ANALYZER_HOST`、`MANIFEST_*`、`AUDIT_TASK_*`、`STAGE_*`、`CAND_PARSE_ERROR`、`CAND_INPUT_INVALID` |
 | `candidate_input` | `{mode, schema, parse_complete, parse_errors, total, reason}`；`mode` ∈ `structured`/`text`/`legacy-text` |
 | `scan_integrity` | `{verdict, complete_raw, gaps, unwaived, waived, files_*, walk_errors, engine_verdict, isolation}`；未提供时为 `null` |
 | `stages` | 各阶段 `{name, status, required, derived}` |
@@ -1183,7 +1185,7 @@ Phase 5 的唯一正式入口是 [`scripts/phase5_gate.py`](../scripts/phase5_ga
 1. 读取报告字节，冻结 `sha256` 与 `size`；报告缺失或不可读退出 2。
 2. 以 `--strict --format json` 运行 [`report_lint.py`](../scripts/report_lint.py)，把这次运行写成 `40-report-lint.json`。
 3. lint 失败：**跳过 Coverage**，但仍运行 [`delivery_gate.py`](../scripts/delivery_gate.py)，产出 `BLOCKED` 的 `41-delivery.json`，保留现场。
-4. lint 通过：运行 `coverage_gate.py --profile strict`，再运行 [`delivery_gate.py`](../scripts/delivery_gate.py)。Delivery 会收到入口冻结的 `--expected-report-sha256`；当前报告与入口哈希不一致时记 `REPORT_CHANGED_DURING_PHASE5` 并 BLOCKED。
+4. lint 通过：运行 `coverage_gate.py --profile strict`（默认强制 `--manifest` 与 `--audit-task`），再运行 [`delivery_gate.py`](../scripts/delivery_gate.py)。Delivery 会收到入口冻结的 `--expected-report-sha256`；当前报告与入口哈希不一致时记 `REPORT_CHANGED_DURING_PHASE5` 并 BLOCKED。
 5. 只有 lint 通过、Coverage 退出 0、Delivery 退出 0 且交付记录 `status=PASS` 时才退出 0；否则退出 1；用法错误退出 2。
 
 `--` 之后是 Coverage 参数。`--report` / `--out` / `--gate-config` / `--profile` 不允许透传，由编排器统一注入，避免同一份报告被两个不同输出路径或两个 profile 判定。默认输出为 `40-report-lint.json`、`40-coverage.md`、`40-coverage.gate-config.json`、`41-delivery.json`。
