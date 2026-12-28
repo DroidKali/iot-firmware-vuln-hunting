@@ -28,7 +28,7 @@
 | G-08 | P2 | `$TARGET`、`fw-audit/` 与脚本运行目录（cwd）约定未定义 | 已修 |
 | G-09 | P2 | 缺少「新审计最小阅读集」，references 共 7,660 行 | 已修 |
 | G-10 | P2 | 文档命令校验只查 flag 存在性，不查命令可运行性与产物名一致性 | 已修 |
-| G-11 | P2 | 停止条件、阶段表在 `SKILL.md` 与 `phase-workflow.md` 重复维护，已出现漂移（见 G-02） | 待办 |
+| G-11 | P2 | 停止条件、阶段表在 `SKILL.md` 与 `phase-workflow.md` 重复维护，已出现漂移（见 G-02） | 已修 |
 | G-12 | P2 | 未建立 `GLOSSARY.md`/ADR；仓库约定允许缺失，但术语密度高 | 待办 |
 | G-13 | P2 | 无 skill 级端到端评测（只有脚本/文档契约断言） | 待办 |
 | G-14 | P3 | 真实固件基准未建立；Phase 5 未在真实审计报告上运行 | 待办 |
@@ -64,6 +64,7 @@
 - **G-07**：正式审计命令统一带 `--require-evidence`；`coverage_gate.py --profile strict` 默认要求 `--manifest` 与 `--audit-task`（后者 `manifest_id` 必须与清单一致），`standard` 下 `--require-manifest` 显式强制时缺文件也判失败；`gate-config` 记录有效强制值与 `audit_task` 输入哈希；`selftest.py` 第 13/14 组补齐正负例和文档命令断言（491 → 498）。
 - **G-08/G-09**：[SKILL.md](../../SKILL.md) 新增 §1.1 运行约定（skill 根运行、产物写 `fw-audit/<target>/`、`$TARGET` 定义）与 §7 最小阅读集；[README.md](../../README.md) 快速开始补充 cwd/`$TARGET` 说明。
 - **G-10**：[selftest.py](../../scripts/selftest.py) 第 14 组现在也扫描 README 的缩进代码块，并新增「Phase 5 文档命令包含 strict 必需输入」「文档不再使用旧产物名 20-candidates.jsonl」两项断言；断言总数 482 → 486。
+- **G-11**：阶段目标/动作/产物/退出条件只在 [phase-workflow.md](../../references/phase-workflow.md) 维护，[SKILL.md](../../SKILL.md) §3 只保留阶段边界与运行硬规则并链接过去；停止条件只在 SKILL §10 维护，phase-workflow 改为链接；[selftest.py](../../scripts/selftest.py) 第 14 组增加 2 条防漂移断言（498 → 500）。
 
 ## P0：文档与门禁不可对齐
 
@@ -129,6 +130,7 @@
 
 - 证据：`SKILL.md:204-212` 与 `references/phase-workflow.md:171-181` 各写一份停止条件；`SKILL.md` §11（219 行）声称"不复制 Reference 全文"。
 - 验收：二者择一保留正文，另一处只留链接；或加同步检查。
+- 实现（2026-12-28）：停止条件以 SKILL §10 为唯一来源，phase-workflow 只留链接；阶段总览与各阶段细节以 phase-workflow 为唯一来源，SKILL §3 只留阶段边界、状态文件与 Phase 5 入口规则；selftest 检查组 14 同时验证两处没有重新复制正文。
 
 ### G-12 未建立 GLOSSARY / ADR
 

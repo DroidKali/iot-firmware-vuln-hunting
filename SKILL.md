@@ -72,37 +72,11 @@ agent_created: true
 
 ## 3. 流水线 Phase 0–5
 
-阶段是范围边界；阶段内部由 Scheduler 调度，但不能跳过阶段或绕过门禁。
+阶段是范围边界；阶段内部由 Scheduler 调度，不能跳过阶段或绕过门禁。阶段顺序固定为 0 → 1 → 2 → 2.5 → 3 → 4 → 5；阶段总览、进入条件、动作、产物和退出条件只在 [references/phase-workflow.md](references/phase-workflow.md) 维护。
 
-### Phase 0 · 定界与度量
-
-输入：授权、镜像、工作目录。动作：记录 SHA256/范围；tool_index 盘点能力；fw_triage 做文件级度量；按 [data-contracts.md](references/data-contracts.md) 写 `00-manifest.json`（`firmware-manifest/1.0`）。输出：00-scope.md、00-tool-index.json、00-metrics.json、00-manifest.json。退出：上述产物齐全，工具缺失已记为限制。
-
-### Phase 1 · 侦察与解包
-
-输入：镜像与度量。动作：file/magic → 熵/头部 → 按格式解包；每轮记 attempts；校验 rootfs_ok。输出：01-extract/、01-manifest.json。退出：rootfs 可审计，或明确记录不可解包原因。
-
-### Phase 2 · 分层与预算
-
-输入：rootfs。动作：按 tier-rules 分层；算 EALB；生成计划；按 [data-contracts.md](references/data-contracts.md) 写 `20-tasks.json`（`audit-task/1.0`）。输出：02-tiering.json、03-audit-plan.md、20-tasks.json。退出：每个文件有 Tier，计划覆盖全部文件。
-
-### Phase 2.5 · 覆盖矩阵复核
-
-输入：计划。动作：比对计划、声明、结论，找 G1/G2/G3。输出：25-review-list.md。退出：无缺口；G2 只能补审或书面 waiver。
-
-### Phase 3 · 静态审计
-
-输入：计划与复核清单。动作：Layer 1 规则扫描；Layer 2 Track A/B/C 追踪；Layer 3 反编译确认；按需生成 `entrypoints.json`（G4，见 [methodology.md](references/methodology.md)）与 `taint-graph.json`（G7，见 [static-analysis.md](references/static-analysis.md)）。输出：10-layer1-sinks.json、20-findings-candidates.jsonl、30-findings-verified.md；按需 entrypoints.json、taint-graph.json。退出：每文件有 finding 或 NOT_FOUND；T1/T2 覆盖达标。
-
-### Phase 4 · 动态验证
-
-输入：待验证候选。动作：选整机/Qiling/fuzz/硬件；经 sandbox 执行；回写证据与 Fact。输出：evidence/、仿真记录、EmulationResult。退出：每个进入动态验证的候选有结论或明确阻塞。
-
-### Phase 5 · 门禁、沉淀与报告
-
-输入：报告初稿与全部产物。动作：只从 [phase5_gate.py](scripts/phase5_gate.py) 进入，依次 Report Lint、Coverage、Delivery；沉淀规则。输出：report.md、40-report-lint.json、40-coverage.md、40-coverage.gate-config.json、41-delivery.json。退出：退出码 0。
-
-阶段状态 `30-stages.json`（`audit-stages/1.0`）随阶段推进维护，Phase 5 消费。阶段细节按需加载 [references/phase-workflow.md](references/phase-workflow.md)。
+- 阶段状态 `30-stages.json`（`audit-stages/1.0`）随阶段推进维护，Phase 5 消费。
+- 阶段未达标时显式回退并记录，不得静默降级。
+- Phase 5 唯一入口是 [phase5_gate.py](scripts/phase5_gate.py)，依次执行 strict Lint、Coverage、Delivery。
 
 ## 4. 四道门禁
 
@@ -246,7 +220,7 @@ strict 默认要求 `--manifest` 与 `--audit-task`，缺任一必需输入都�
 python scripts/selftest.py
 ```
 
-当前 39 组、498 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）。
+当前 39 组、500 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）。
 
 常用入口：
 

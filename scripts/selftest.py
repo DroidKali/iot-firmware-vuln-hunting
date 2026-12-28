@@ -1071,6 +1071,26 @@ def main() -> int:
           not cg_strict_missing,
           "" if not cg_strict_missing else "; ".join(cg_strict_missing[:3]))
 
+    skill_doc = open(os.path.join(root, "SKILL.md"), encoding="utf-8").read()
+    phase_doc = open(os.path.join(root, "references", "phase-workflow.md"),
+                     encoding="utf-8").read()
+    phase_headings = [
+        "## Phase 0 · 定界与度量", "## Phase 1 · 侦察与解包",
+        "## Phase 2 · 分层与预算", "## Phase 2.5 · 覆盖矩阵复核",
+        "## Phase 3 · 静态审计", "## Phase 4 · 动态验证",
+        "## Phase 5 · 门禁、沉淀与报告",
+    ]
+    check("阶段细节只在 phase-workflow.md 维护，SKILL.md 仅链接",
+          all(h in phase_doc for h in phase_headings)
+          and "### Phase " not in skill_doc
+          and "[references/phase-workflow.md](references/phase-workflow.md)"
+          in skill_doc)
+    check("停止条件只在 SKILL.md 维护，phase-workflow.md 仅链接",
+          "## 10. 失败与停止条件" in skill_doc
+          and "出现以下情况必须停止并报告" in skill_doc
+          and "出现以下任一情况必须停止并报告" not in phase_doc
+          and "[SKILL.md](../SKILL.md) §10" in phase_doc)
+
     stale_name = []
     for rel in ["README.md", "SKILL.md"] + [
             os.path.join("references", f)
