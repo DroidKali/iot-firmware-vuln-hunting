@@ -16,6 +16,8 @@
     Evidence ID、测试命令+结果/范围之一；
   - 语言：模糊词、绝对化断言、把推测写成事实给出 warning / info；
     代码块、行内代码、行内引用（>）、HTML 注释不参与语言检查，避免误报；
+  - 凭据：扫描整份报告（含代码块、表格、HTML 注释）中的明文口令、token、
+    API key / 私钥；命中即 error，且 JSON 不回显命中值；
   - 未执行项：必须显式标 not_run，不能被当成已验证。
 
 边界
@@ -167,6 +169,35 @@ COMMAND_RE = re.compile(
 STATUSISH_RE = re.compile(
     r"完成|验证|设计|实现|进行|阻塞|失败|跳过|开始|通过|verified|implemented|designed|"
     r"done|completed|failed|blocked|progress",
+    re.IGNORECASE,
+)
+
+CREDENTIAL_PLACEHOLDER_RE = re.compile(r"<(?!!--)[^<>\n]*>")
+CREDENTIAL_ASSIGN_RE = re.compile(
+    r"(?<![A-Za-z0-9])"
+    r"(?:password|passwd|pwd|secret|api_?key|access_key|private_key|credential|token)"
+    r"\s*(?::=|[:：=])(?!=)",
+    re.IGNORECASE,
+)
+CREDENTIAL_NL_RE = re.compile(
+    r"(?:默认)?(?:口令|密码)\s*(?:[:：=]|为|是)?",
+    re.IGNORECASE,
+)
+PEM_PRIVATE_KEY_RE = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", re.IGNORECASE)
+AWS_ACCESS_KEY_RE = re.compile(r"(?<![A-Za-z0-9])AKIA[0-9A-Z]{16}(?![A-Za-z0-9])")
+GITHUB_CLASSIC_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])ghp_[A-Za-z0-9]{12,}")
+GITHUB_PAT_RE = re.compile(r"(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{12,}")
+JWT_RE = re.compile(
+    r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}"
+)
+BEARER_RE = re.compile(r"\bAuthorization\s*[:：]\s*Bearer\b", re.IGNORECASE)
+CREDENTIAL_EXPRESSION_CHAIN_RE = re.compile(
+    r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+"
+)
+CREDENTIAL_ALGORITHM_RE = re.compile(
+    r"^(?:md5(?:-crypt)?|sha(?:1|224|256|384|512)(?:-crypt)?|"
+    r"des(?:-crypt)?|ntlm|bcrypt|scrypt|argon2(?:i|d|id)?|"
+    r"pbkdf2(?:-hmac-sha(?:1|256|512))?|yescrypt|crypt(?:\(3\))?)$",
     re.IGNORECASE,
 )
 
@@ -938,6 +969,161 @@ def _check_language(lint):
                 )
 
 
+def _credential_scan_line(line):
+    masked = CREDENTIAL_PLACEHOLDER_RE.sub(
+        lambda m: "\x00" * len(m.group(0)), line
+    )
+    return masked.replace("<!--", "\x00" * 4).replace("-->", "\x00" * 3)
+
+
+def _read_credential_value(line, pos):
+    n = len(line)
+    while pos < n and line[pos] in " \t":
+        pos += 1
+    if pos >= n or line[pos] == "\x00":
+        return None, False, False
+    quote = line[pos]
+    if quote in "\"'`":
+        i = pos + 1
+        buf = []
+        while i < n:
+            ch = line[i]
+            if ch == "\\" and i + 1 < n:
+                buf.append(line[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                return "".join(buf), True, False
+            buf.append(ch)
+            i += 1
+        return "".join(buf), True, False
+    m = re.search(r"[\s\x00|,;，；。>（(【\[）)\]`]", line[pos:])
+    end = pos + m.start() if m else n
+    value = line[pos:end]
+    rest = line[end:]
+    followed_by_call = bool(re.match(r"\s*[(\[]", rest))
+    return value, False, followed_by_call
+
+
+def _is_redacted_credential_value(value):
+    v = (value or "").strip().rstrip(".")
+    if not v:
+        return True
+    if "\x00" in v:
+        return True
+    low = v.lower()
+    if low in {
+        "redacted", "已脱敏", "指纹", "tbd", "todo", "xxx",
+        "none", "null", "nil", "undefined", "n/a",
+    }:
+        return True
+    if CREDENTIAL_ALGORITHM_RE.fullmatch(v):
+        return True
+    if "…" in v or "..." in v or re.fullmatch(r"\*{3,}", v):
+        return True
+    if "redacted" in low or "已脱敏" in v or "指纹" in v:
+        return True
+    if re.fullmatch(r"(?i:sha256)\s*:[0-9a-fA-F]{0,128}(?:…|\.\.\.)?", v):
+        return True
+    if re.fullmatch(r"\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})", v):
+        return True
+    if v.startswith("$(") or v.startswith("${") or v.startswith("{{"):
+        return True
+    return False
+
+
+def _looks_like_expression_value(value, quoted, followed_by_call):
+    if quoted:
+        return False
+    v = (value or "").strip()
+    if not v:
+        return True
+    if v.startswith("$") or v.startswith("{{"):
+        return True
+    if "\"" in v or "'" in v:
+        return True
+    if followed_by_call:
+        return True
+    if any(ch in v for ch in "()[]{}"):
+        return True
+    if "::" in v or "->" in v:
+        return True
+    if CREDENTIAL_EXPRESSION_CHAIN_RE.fullmatch(v):
+        return True
+    return False
+
+
+def _is_plaintext_credential_value(value, quoted, followed_by_call, natural=False):
+    if value is None:
+        return False
+    if _is_redacted_credential_value(value):
+        return False
+    if _looks_like_expression_value(value, quoted, followed_by_call):
+        return False
+    if natural:
+        v = value.strip()
+        return len(v) >= 3 and v.isascii()
+    if not quoted:
+        v = value.strip()
+        return bool(v) and v.isascii()
+    return bool(value.strip())
+
+
+def _has_assignment_credential(line):
+    for m in CREDENTIAL_ASSIGN_RE.finditer(line):
+        value, quoted, followed = _read_credential_value(line, m.end())
+        if _is_plaintext_credential_value(value, quoted, followed):
+            return True
+    return False
+
+
+def _has_natural_language_credential(line):
+    for m in CREDENTIAL_NL_RE.finditer(line):
+        value, quoted, followed = _read_credential_value(line, m.end())
+        if _is_plaintext_credential_value(value, quoted, followed, natural=True):
+            return True
+    return False
+
+
+def _has_bearer_credential(line):
+    for m in BEARER_RE.finditer(line):
+        value, quoted, followed = _read_credential_value(line, m.end())
+        if _is_plaintext_credential_value(value, quoted, followed):
+            return True
+    return False
+
+
+def _check_credentials(lint):
+    for idx, raw in enumerate(lint.lines):
+        if not raw.strip():
+            continue
+        line = _credential_scan_line(raw)
+        labels = []
+        if PEM_PRIVATE_KEY_RE.search(line):
+            labels.append("PEM 私钥")
+        if AWS_ACCESS_KEY_RE.search(line):
+            labels.append("AKIA 访问密钥")
+        if GITHUB_CLASSIC_TOKEN_RE.search(line) or GITHUB_PAT_RE.search(line):
+            labels.append("GitHub token")
+        if JWT_RE.search(line):
+            labels.append("JWT")
+        if _has_bearer_credential(line):
+            labels.append("Bearer token")
+        if _has_assignment_credential(line):
+            labels.append("赋值式凭据")
+        if _has_natural_language_credential(line):
+            labels.append("自然语言凭据")
+        if not labels:
+            continue
+        lint.add(
+            "CREDENTIAL_PLAINTEXT", SEVERITY_ERROR,
+            "检测到明文凭据（" + "、".join(labels) + "）；命中值已省略",
+            idx + 1, lint.section_for_line(idx + 1), "[已省略凭据]",
+            "改为指纹 + 位置索引（见 references/reporting.md 脱敏规范），"
+            "完整值仅存 50-secrets.local",
+        )
+
+
 class _Lint:
     def __init__(self, report_path, text, profile="formal", strict=False,
                  report_sha256=None):
@@ -1172,6 +1358,7 @@ def lint_report(report_path, text, profile="formal", strict=False,
         _check_not_done(lint, contents["not_done"])
 
     _check_language(lint)
+    _check_credentials(lint)
     return lint.result()
 
 

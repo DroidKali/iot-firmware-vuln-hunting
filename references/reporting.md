@@ -206,6 +206,8 @@ Phase 5 的产出标准。报告面向**产品/安全决策者 + 研发团队**�
 
 完整值写入 `50-secrets.local`，不随报告分发。**报告中任何一条都不能让人直接拿去登录。**
 
+**自动检查**：`report_lint.py` 会扫描整份报告（含代码块、表格、附录和 HTML 注释），发现明文凭据即报 `CREDENTIAL_PLAINTEXT`（error，Phase 5 会阻断）。可接受的脱敏写法包括 `<...>`、`***`、`…` / `...`、`REDACTED`、`已脱敏`、`指纹`、`SHA256:<hex>…`、`<前 4 位>…（N 字符）`、`MD5-crypt` / `SHA512-crypt` 等算法名、`$VAR`、`{{...}}`；`request.args.get(...)`、`os.environ[...]`、`nvram_get(...)` 等非字面量表达式不会按明文凭据命中。
+
 ---
 
 ## 3. IoT 语境评分表（可复制到报告）
@@ -363,7 +365,7 @@ DKTSS = min(10, Base − Friction + Weapon + Ver)
 - [ ] 覆盖率数字是否来自 [`coverage_gate.py`](../scripts/coverage_gate.py)，而不是估的？
 - [ ] 审阅清单是否逐项打勾，且与结论一致（无 G1/G2/G3）？
 - [ ] 未覆盖项有没有写明理由？（写「未覆盖」但不写理由 = 不合格）
-- [ ] 凭据是否全部脱敏？
+- [ ] 凭据是否全部脱敏？（`report_lint.py` 会自动检查 `CREDENTIAL_PLAINTEXT`）
 - [ ] 修复建议是否可执行（具体到函数/行/配置项，而不是「加强输入校验」）？
 - [ ] 有没有 DoS 被写成 RCE？
 - [ ] 优先级是否以 DKTSS 排序（而非 CVSS）？CVSS 高但 DKTSS 低的条目有没有说明原因？

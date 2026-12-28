@@ -7,7 +7,7 @@
 
 | 工具 | 负责 | 不负责 |
 |---|---|---|
-| [`scripts/report_lint.py`](../scripts/report_lint.py) | 简报五区块结构、状态词、证据定位形式、模糊/绝对化/推测表述、not_run 标记 | 覆盖门禁、漏洞 9 字段、CVE 纪律、漏洞真实性 |
+| [`scripts/report_lint.py`](../scripts/report_lint.py) | 简报五区块结构、状态词、证据定位形式、模糊/绝对化/推测表述、not_run 标记、明文凭据扫描 | 覆盖门禁、漏洞 9 字段、CVE 纪律、漏洞真实性、凭据有效性 |
 | [`scripts/coverage_gate.py`](../scripts/coverage_gate.py) | 覆盖阈值、漏洞字段、证据门禁（既有规则不变） | 报告结构与表述质量 |
 
 两者分别记录、互不替代：report-lint 通过不代表覆盖达标或漏洞真实；coverage_gate 通过也不代表报告可读、状态词正确。
@@ -104,6 +104,21 @@ python scripts/report_lint.py --report assets/report-lint-sample.md --status-pro
 
 只给提示，不判断漏洞真实性；warning 在非 strict 下不影响 passed，strict 下才失败。
 
+## 凭据规则
+
+对整份报告逐行扫描（含代码块、表格、附录与 HTML 注释），命中任一明文凭据即报 `CREDENTIAL_PLAINTEXT`（error；正式档与 reporting-style 档均失败，非 strict 也不放行）。每条 issue 的 `location.excerpt` 固定为 `[已省略凭据]`，message / suggestion 不回显命中值。
+
+| 类型 | 触发条件 |
+|---|---|
+| 赋值式 | `password` / `passwd` / `pwd` / `secret` / `token` / `api_key` / `apikey` / `access_key` / `private_key` / `credential` 后接 `:` 或 `=`，右侧为字面量 |
+| 自然语言式 | 可选的「默认」前缀 + `口令` / `密码`，后接 `:` / `：` / `=` / `为` / `是`（或空白）与 ≥3 位 ASCII 字面量 |
+| PEM 私钥 | `-----BEGIN ... PRIVATE KEY-----` |
+| 已知 token | `AKIA` 访问密钥、`ghp_` / `github_pat_`、JWT `eyJ...`、`Authorization: Bearer <字面量>` |
+
+扫描前会把 `<...>` 占位符替换为不可匹配哨兵；HTML 注释只去掉 `<!--` / `-->` 分隔符，注释正文仍参与扫描。以下安全写法不命中：`<...>`、`***`、`…` / `...`、`REDACTED`、`已脱敏`、`指纹`、`SHA256:<hex>…`、`<前 4 位>…（N 字符）`、`MD5-crypt` / `SHA512-crypt` 等算法名、`$VAR`、`{{...}}`，以及 `request.args.get(...)` / `os.environ[...]` / `nvram_get(...)` 这类非字面量表达式。不提供报告内 ignore 标记，也不读取外部配置。
+
+建议改为「指纹 + 位置索引」，完整值仅写入 `50-secrets.local`，格式见 [reporting.md](reporting.md#脱敏规范)。
+
 ## JSON 契约
 
 顶层字段：
@@ -167,6 +182,6 @@ uv run scripts/delivery_gate.py \
 ## 未验证项
 
 - 本次只在 Windows + 本机 Python 3.14.3 上实跑；CI 的 Python 3.10 / 3.12 未在本轮验证（本机 [selftest.py](../scripts/selftest.py) 存在与本次改动无关、由并行改动 / 环境导致的失败项，详见汇报）。
-- 证据定位与模糊词规则是启发式：可能对非模板报告产生漏报 / 误报；语义层面的「推测当事实」无法完全自动识别，只给 warning / info。
+- 证据定位、模糊词与凭据规则都是启发式：可能对非模板报告产生漏报 / 误报；凭据检测不验证命中值是否真实有效。
 - 未对真实审计报告跑完整交付链；接入测试使用临时夹具与合成报告。
 - 未修改 [references/reporting-style.md](reporting-style.md)；两档状态词并存的冲突尚未裁决。

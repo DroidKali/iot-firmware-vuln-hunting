@@ -4831,6 +4831,133 @@ sys.exit(0)
           rr_m29.returncode == 2 and "REPORT_NOT_FOUND" in mcodes29,
           f"rc={rr_m29.returncode} codes={sorted(mcodes29)}")
 
+    with open(sample_report, encoding="utf-8") as fh:
+        sample_text = fh.read().rstrip()
+    cred_suffix = [
+        "## 2. 凭据与脱敏探针",
+        "",
+        "- password=admin123",
+        "- `token = \"ghp_1234567890abcdefghijklmnopqrstuvwxyz\"`",
+        "```text",
+        "token = \"abc123\"",
+        "-----BEGIN RSA PRIVATE KEY-----",
+        "```",
+        "- AKIAIOSFODNN7EXAMPLE",
+        "- github_pat_1234567890abcdefghijklmnopqrstuvwxyz",
+        "- eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+        "eyJzdWIiOiIxMjM0NTY3ODkwIn0."
+        "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+        "- Authorization: Bearer abcdef123456",
+        "- <!-- 默认口令 root/root -->",
+        "- 密码：hunter2",
+        "",
+        "| 字段 | 值 |",
+        "|---|---|",
+        "| F-002 | password=table123 |",
+        "",
+    ]
+    cred29 = os.path.join(t29, "credentials.md")
+    with open(cred29, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(sample_text + "\n\n" + "\n".join(cred_suffix))
+    rr_c29 = run([report_lint, "--report", cred29, "--format", "json"])
+    d_c29 = _pj(rr_c29.stdout) if rr_c29.stdout.strip() else {}
+    cred_issues29 = [
+        i for i in d_c29.get("issues") or []
+        if isinstance(i, dict) and i.get("code") == "CREDENTIAL_PLAINTEXT"
+    ]
+    check("report_lint：整篇扫描明文凭据并统一报 error，输出不回显值",
+          rr_c29.returncode == 1 and d_c29.get("passed") is False
+          and len(cred_issues29) == 11
+          and (d_c29.get("summary") or {}).get("issues_by_code", {}).get(
+              "CREDENTIAL_PLAINTEXT") == 11
+          and all(
+              i.get("severity") == "error"
+              and (i.get("location") or {}).get("excerpt") in ("", "[已省略凭据]")
+              for i in cred_issues29
+          ),
+          f"rc={rr_c29.returncode} cred={len(cred_issues29)}")
+    secret_values29 = (
+        "admin123", "abc123", "root/root", "hunter2", "table123",
+        "ghp_1234567890abcdefghijklmnopqrstuvwxyz",
+        "AKIAIOSFODNN7EXAMPLE",
+        "github_pat_1234567890abcdefghijklmnopqrstuvwxyz",
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
+        "Bearer abcdef123456",
+    )
+    leaked29 = [v for v in secret_values29 if v in rr_c29.stdout]
+    check("report_lint：凭据命中的 JSON 不泄露原始值",
+          not leaked29, f"leaked={leaked29}")
+
+    rr_cps29 = run([report_lint, "--report", cred29, "--format", "json",
+                    "--status-profile", "reporting-style"])
+    d_cps29 = _pj(rr_cps29.stdout) if rr_cps29.stdout.strip() else {}
+    cps_codes29 = {
+        i.get("code") for i in d_cps29.get("issues") or [] if isinstance(i, dict)
+    }
+    check("report_lint：reporting-style 档同样拒绝明文凭据",
+          rr_cps29.returncode == 1
+          and "CREDENTIAL_PLAINTEXT" in cps_codes29,
+          f"rc={rr_cps29.returncode} codes={sorted(cps_codes29)}")
+
+    safe_suffix = [
+        "## 2. 脱敏白名单探针",
+        "",
+        "- password = request.args.get(\"password\")",
+        "- token = os.environ[\"API_TOKEN\"]",
+        "- password = nvram_get(\"password\")",
+        "- password = config.password",
+        "- password = <例：admin123>",
+        "- token = ***",
+        "- password = ...",
+        "- password = …",
+        "- password = REDACTED",
+        "- password = 已脱敏",
+        "- password = 指纹",
+        "- password = SHA256:ab12cd34…",
+        "- password = SHA256:<hash>",
+        "- password = MD5-crypt",
+        "- 密码：SHA512-crypt",
+        "- token: 无",
+        "- password: 未设置",
+        "- token = AKIA…（20 字符）",
+        "- token = <前 4 位>…（20 字符）",
+        "- token = $API_TOKEN",
+        "- token = ${API_TOKEN}",
+        "- token = {{token}}",
+        "- token = {{ token }}",
+        "- Authorization: Bearer <token>",
+        "- Authorization: Bearer ***",
+        "- Authorization: Bearer $TOKEN",
+        "- Authorization: Bearer REDACTED",
+        "- 默认口令 <admin123>",
+        "- 密码为 <root/root>",
+        "- 密码为空",
+        "- <例：telnetd 默认开启，口令 root/root>",
+        "",
+    ]
+    safe29 = os.path.join(t29, "safe.md")
+    with open(safe29, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(sample_text + "\n\n" + "\n".join(safe_suffix))
+    rr_safe29 = run([report_lint, "--report", safe29, "--format", "json"])
+    d_safe29 = _pj(rr_safe29.stdout) if rr_safe29.stdout.strip() else {}
+    safe_codes29 = {
+        i.get("code") for i in d_safe29.get("issues") or [] if isinstance(i, dict)
+    }
+    check("report_lint：占位符、指纹和非字面量表达式不误报",
+          rr_safe29.returncode == 0 and d_safe29.get("passed") is True
+          and "CREDENTIAL_PLAINTEXT" not in safe_codes29,
+          f"rc={rr_safe29.returncode} codes={sorted(safe_codes29)}")
+
+    tpl_report29 = os.path.join(HERE, "..", "assets", "report-template.md")
+    rr_tpl29 = run([report_lint, "--report", tpl_report29, "--format", "json"])
+    d_tpl29 = _pj(rr_tpl29.stdout) if rr_tpl29.stdout.strip() else {}
+    tpl_codes29 = {
+        i.get("code") for i in d_tpl29.get("issues") or [] if isinstance(i, dict)
+    }
+    check("report_lint：模板中的脱敏占位与指纹不误报凭据",
+          "CREDENTIAL_PLAINTEXT" not in tpl_codes29,
+          f"codes={sorted(tpl_codes29)}")
+
     print("\n[30/39] evidence_verify.py — Schema / Semantic / Artifact 三层验证")
     evidence_test = os.path.join(HERE, "evidence_verify_selftest.py")
     rr_e29 = run([evidence_test])
