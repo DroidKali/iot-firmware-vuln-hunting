@@ -215,9 +215,14 @@ def parse_verified(path: str) -> Dict[str, Any]:
     covered: Set[str] = set()
     headings: List[str] = []
     not_found: Set[str] = set()
+    not_found_no_reason: List[str] = []
     ids: Set[str] = set()
     pending: Set[str] = set()
     cur_files: List[str] = []
+
+    nf_files: List[str] = []
+    nf_has_reason = False
+    nf_pending = False
 
     def collect(val: str) -> List[str]:
         out: List[str] = []
@@ -229,15 +234,31 @@ def parse_verified(path: str) -> Dict[str, Any]:
                 out.append(part)
         return [x for x in out if x]
 
+    def finalize_not_found() -> None:
+        nonlocal nf_files, nf_has_reason, nf_pending
+        if nf_files:
+            if nf_has_reason:
+                not_found.update(nf_files)
+                covered.update(nf_files)
+                if nf_pending:
+                    pending.update(nf_files)
+            else:
+                for f in nf_files:
+                    if f not in not_found_no_reason:
+                        not_found_no_reason.append(f)
+        nf_files = []
+        nf_has_reason = False
+        nf_pending = False
+
     for line in text.splitlines():
         s = line.strip()
         if s.startswith("#"):
+            finalize_not_found()
             hm = NOT_FOUND_HEAD.match(s)
             if hm:
                 headings.append(s)
                 cur_files = collect(hm.group(1))
-                not_found.update(cur_files)
-                covered.update(cur_files)
+                nf_files = list(cur_files)
                 continue
             fm = FINDING_HEAD.match(s)
             if fm:
@@ -246,6 +267,20 @@ def parse_verified(path: str) -> Dict[str, Any]:
             else:
                 headings.append(s)
             cur_files = []
+            continue
+        if nf_files:
+            m = FILE_FIELD.match(s)
+            if m:
+                for c in collect(m.group(1)):
+                    if c not in nf_files:
+                        nf_files.append(c)
+                if any(p in m.group(1) for p in PENDING_MARKS):
+                    nf_pending = True
+                continue
+            if any(p in s for p in PENDING_MARKS):
+                nf_pending = True
+            if s and len(s) >= 4:
+                nf_has_reason = True
             continue
         m = FILE_FIELD.match(s)
         if m:
@@ -257,8 +292,10 @@ def parse_verified(path: str) -> Dict[str, Any]:
             continue
         if any(p in s for p in PENDING_MARKS) and cur_files:
             pending.update(cur_files)
+    finalize_not_found()
     return {"text": text, "covered": covered, "headings": headings,
-            "not_found": not_found, "ids": ids, "pending": pending}
+            "not_found": not_found, "not_found_no_reason": not_found_no_reason,
+            "ids": ids, "pending": pending}
 
 
 def parse_review_list(path: str) -> Dict[str, Any]:
@@ -2005,6 +2042,14 @@ def main() -> int:
         ("无未审文件", not missing, f"缺失 {len(missing)} 个"),
     ]
     warn_checks: List[Tuple[str, str]] = []
+
+    # NOT_FOUND 不能只是一行标题：没有说明的空结果不算结论。
+    if ver["not_found_no_reason"]:
+        bad_nf = ver["not_found_no_reason"]
+        checks.append((
+            "NOT_FOUND 结论附理由", False,
+            f"{len(bad_nf)} 个空结果只有标题、没有说明："
+            + "、".join(bad_nf[:3]) + (" 等" if len(bad_nf) > 3 else "")))
 
     # 扫描完整性（ISSUE-03）：文件缺失/截断/解析失败都不等于「没发现」。
     if scan["checked"]:

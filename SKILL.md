@@ -23,6 +23,11 @@ agent_created: true
 - 要求直接入侵生产设备或在宿主机执行不可信固件；
 - 只想要「一键出 0day」而不接受证据与复核。
 
+### 1.1 运行约定
+
+- 所有脚本都从 skill 根目录运行（示例中的 `scripts/...`、`assets/...` 相对 skill 根）；安装为 skill 后不要把脚本复制进被测项目。
+- 审计产物写到目标项目的 `fw-audit/<target>/`；`$TARGET` 是目标短名（如 `rt-ac1200`），全流程使用同一个目录。
+
 ## 2. 强制规则
 
 ### 2.1 授权与范围
@@ -71,7 +76,7 @@ agent_created: true
 
 ### Phase 0 · 定界与度量
 
-输入：授权、镜像、工作目录。动作：记录 SHA256/范围；tool_index 盘点能力；fw_triage 做文件级度量。输出：00-scope.md、00-tool-index.json、00-metrics.json。退出：三件齐全，工具缺失已记为限制。
+输入：授权、镜像、工作目录。动作：记录 SHA256/范围；tool_index 盘点能力；fw_triage 做文件级度量；按 [data-contracts.md](references/data-contracts.md) 写 `00-manifest.json`（`firmware-manifest/1.0`）。输出：00-scope.md、00-tool-index.json、00-metrics.json、00-manifest.json。退出：上述产物齐全，工具缺失已记为限制。
 
 ### Phase 1 · 侦察与解包
 
@@ -79,7 +84,7 @@ agent_created: true
 
 ### Phase 2 · 分层与预算
 
-输入：rootfs。动作：按 tier-rules 分层；算 EALB；生成计划。输出：02-tiering.json、03-audit-plan.md。退出：每个文件有 Tier，计划覆盖全部文件。
+输入：rootfs。动作：按 tier-rules 分层；算 EALB；生成计划；按 [data-contracts.md](references/data-contracts.md) 写 `20-tasks.json`（`audit-task/1.0`）。输出：02-tiering.json、03-audit-plan.md、20-tasks.json。退出：每个文件有 Tier，计划覆盖全部文件。
 
 ### Phase 2.5 · 覆盖矩阵复核
 
@@ -87,7 +92,7 @@ agent_created: true
 
 ### Phase 3 · 静态审计
 
-输入：计划与复核清单。动作：Layer 1 规则扫描；Layer 2 Track A/B/C 追踪；Layer 3 反编译确认。输出：10-layer1-sinks.json、20-candidates.jsonl、30-findings-verified.md。退出：每文件有 finding 或 NOT_FOUND；T1/T2 覆盖达标。
+输入：计划与复核清单。动作：Layer 1 规则扫描；Layer 2 Track A/B/C 追踪；Layer 3 反编译确认；按需生成 `entrypoints.json`（G4，见 [methodology.md](references/methodology.md)）与 `taint-graph.json`（G7，见 [static-analysis.md](references/static-analysis.md)）。输出：10-layer1-sinks.json、20-findings-candidates.jsonl、30-findings-verified.md；按需 entrypoints.json、taint-graph.json。退出：每文件有 finding 或 NOT_FOUND；T1/T2 覆盖达标。
 
 ### Phase 4 · 动态验证
 
@@ -95,9 +100,9 @@ agent_created: true
 
 ### Phase 5 · 门禁、沉淀与报告
 
-输入：报告初稿与全部产物。动作：只从 [phase5_gate.py](scripts/phase5_gate.py) 进入，依次 Report Lint、Coverage、Delivery；沉淀规则。输出：report.md、40-report-lint.json、40-coverage.md、41-delivery.json。退出：退出码 0。
+输入：报告初稿与全部产物。动作：只从 [phase5_gate.py](scripts/phase5_gate.py) 进入，依次 Report Lint、Coverage、Delivery；沉淀规则。输出：report.md、40-report-lint.json、40-coverage.md、40-coverage.gate-config.json、41-delivery.json。退出：退出码 0。
 
-阶段细节按需加载 [references/phase-workflow.md](references/phase-workflow.md)。
+阶段状态 `30-stages.json`（`audit-stages/1.0`）随阶段推进维护，Phase 5 消费。阶段细节按需加载 [references/phase-workflow.md](references/phase-workflow.md)。
 
 ## 4. 四道门禁
 
@@ -118,13 +123,25 @@ Phase 5 唯一入口：
 python scripts/phase5_gate.py \
     --report fw-audit/$TARGET/report.md \
     --out-dir fw-audit/$TARGET \
+    --require-evidence \
+    --evidence fw-audit/$TARGET/evidence/E-001.json \
+    --artifact-root fw-audit/$TARGET/evidence \
     -- \
     --plan fw-audit/$TARGET/03-audit-plan.md \
     --verified fw-audit/$TARGET/30-findings-verified.md \
-    --candidates fw-audit/$TARGET/20-findings-candidates.jsonl
+    --candidates fw-audit/$TARGET/20-findings-candidates.jsonl \
+    --review-list fw-audit/$TARGET/25-review-list.md \
+    --tiering fw-audit/$TARGET/02-tiering.json \
+    --entrypoints fw-audit/$TARGET/entrypoints.json \
+    --taint-graph fw-audit/$TARGET/taint-graph.json \
+    --layer1 fw-audit/$TARGET/10-layer1-sinks.json \
+    --stages fw-audit/$TARGET/30-stages.json \
+    --manifest fw-audit/$TARGET/00-manifest.json \
+    --audit-task fw-audit/$TARGET/20-tasks.json \
+    --require-structural
 ```
 
-先冻结报告 SHA256，再 strict Lint；lint 失败不跑 Coverage，但仍写 BLOCKED 的 41-delivery.json 保留现场。
+缺任一 strict 必需输入都会被门禁阻断，不会静默跳过。先冻结报告 SHA256，再 strict Lint；lint 失败不跑 Coverage，但仍写 BLOCKED 的 41-delivery.json 保留现场。
 
 ## 5. 黑板与调度不变量
 
@@ -178,6 +195,8 @@ python scripts/phase5_gate.py \
 4. 不默认读取 references/ 全部文件；
 5. 结束记录实际使用了哪些 Reference。
 
+**最小阅读集**：开始一次新审计先读本文件 + [phase-workflow.md](references/phase-workflow.md) + [firmware-ingestion.md](references/firmware-ingestion.md)；进入 Phase 3 再加 [static-analysis.md](references/static-analysis.md)；进入 Phase 4 再加 [dynamic-analysis.md](references/dynamic-analysis.md)；进入 Phase 5 再加 [coverage-gate.md](references/coverage-gate.md) 与 [report-lint.md](references/report-lint.md)。
+
 ## 8. 执行工作流
 
 1. **开工检查**：授权、镜像哈希、工作目录、工具可用性。
@@ -227,7 +246,7 @@ python scripts/phase5_gate.py \
 python scripts/selftest.py
 ```
 
-当前 39 组、482 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）。
+当前 39 组、486 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）。
 
 常用入口：
 

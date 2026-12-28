@@ -6,15 +6,17 @@
 
 | 阶段 | 目标 | 主要产物 | 退出条件 |
 |---|---|---|---|
-| 0 | 定界与度量 | 00-scope.md、00-tool-index.json、00-metrics.json | 镜像哈希、范围、工具可用性明确 |
+| 0 | 定界与度量 | 00-scope.md、00-tool-index.json、00-metrics.json、00-manifest.json | 镜像哈希、范围、工具可用性明确 |
 | 1 | 侦察与解包 | 01-extract/、01-manifest.json | rootfs_ok 为真或记录加密/内核失败 |
-| 2 | 分层与预算 | 02-tiering.json、03-audit-plan.md | 每个文件有 Tier，计划覆盖全部文件 |
+| 2 | 分层与预算 | 02-tiering.json、03-audit-plan.md、20-tasks.json | 每个文件有 Tier，计划覆盖全部文件 |
 | 2.5 | 覆盖矩阵复核 | 25-review-list.md | 计划/声明/结论三方对齐 |
-| 3 | 静态审计 | 10-layer1-sinks.json、20-candidates.jsonl、30-findings-verified.md | 每文件有结论或 NOT_FOUND |
+| 3 | 静态审计 | 10-layer1-sinks.json、20-findings-candidates.jsonl、30-findings-verified.md；按需 entrypoints.json、taint-graph.json | 每文件有结论或 NOT_FOUND |
 | 4 | 动态验证 | evidence/、仿真记录、30-findings-verified.md 更新 | 候选有结论；失败有原因 |
-| 5 | 门禁与报告 | report.md、40-coverage.md、41-delivery.json | Lint、Coverage、Delivery 全过 |
+| 5 | 门禁与报告 | report.md、40-report-lint.json、40-coverage.md、40-coverage.gate-config.json、41-delivery.json | Lint、Coverage、Delivery 全过 |
 
 阶段未达标时回退：Phase 3 覆盖不足回 Phase 2.5；Phase 4 需要更多静态线索回 Phase 3；Phase 5 门禁失败回对应阶段补审。回退必须显式记录，不得静默降级。
+
+阶段状态 `30-stages.json`（`audit-stages/1.0`，契约见 [data-contracts.md](data-contracts.md)）随阶段推进维护，Phase 5 消费。
 
 ## Phase 0 · 定界与度量
 
@@ -36,9 +38,11 @@ python scripts/fw_triage.py fw-audit/$TARGET/firmware.bin \
     --out fw-audit/$TARGET/00-metrics.json
 ```
 
+4. 按 [data-contracts.md](data-contracts.md) 写 `00-manifest.json`（`firmware-manifest/1.0`）：镜像路径、SHA256、架构、文件系统与来源；Phase 5 的 `--manifest` 消费它。
+
 **判据**：镜像哈希为 64 位十六进制；范围外的目录/文件写明理由；工具缺失记为限制，不假装可用。工具索引是 fail-closed 的：registry 损坏时不返回空清单。
 
-**退出**：00-scope.md、00-tool-index.json、00-metrics.json 三件齐全。
+**退出**：00-scope.md、00-tool-index.json、00-metrics.json、00-manifest.json 齐全。
 
 ## Phase 1 · 侦察与解包
 
@@ -76,9 +80,11 @@ python scripts/fw_triage.py --rootfs fw-audit/$TARGET/rootfs \
     --plan fw-audit/$TARGET/03-audit-plan.md
 ```
 
+4. 依据 `02-tiering.json` 写 `20-tasks.json`（`audit-task/1.0`，见 [data-contracts.md](data-contracts.md)），Phase 5 的 `--audit-task` 消费它。
+
 **判据**：每个文件恰好一个 Tier；计划声明的范围不少于实际文件；EALB 只作预算，不是工期承诺。
 
-**退出**：02-tiering.json 与 03-audit-plan.md 一致。
+**退出**：02-tiering.json、03-audit-plan.md 与 20-tasks.json 一致。
 
 ## Phase 2.5 · 覆盖矩阵复核
 
@@ -112,10 +118,11 @@ python scripts/sink_scan.py fw-audit/$TARGET/rootfs \
 3. Layer 2：Track A 从 sink 向上追输入，Track B 从入口向下追 sink，Track C 处理跨请求持久化污点。
 4. Layer 3：对重点函数做反编译/反汇编确认，伪代码不能单独作证据。
 5. 每个文件写一条结论：finding ID 或 NOT_FOUND。
+6. 按需生成 G4 的 `entrypoints.json` 与 G7 的 `taint-graph.json`（见 [methodology.md](methodology.md) §5.1.2、[static-analysis.md](static-analysis.md)）。
 
 **判据**：T1 覆盖率 100%，T2 ≥95%；候选必须有结构化状态；promotions 有后续分析。
 
-**退出**：30-findings-verified.md 覆盖全部计划文件；候选清单可被 Coverage Gate 解析。
+**退出**：30-findings-verified.md 覆盖全部计划文件；`20-findings-candidates.jsonl` 可被 Coverage Gate 解析；需要 G4/G7 审计时 `entrypoints.json` / `taint-graph.json` 已就绪。
 
 ## Phase 4 · 动态验证
 

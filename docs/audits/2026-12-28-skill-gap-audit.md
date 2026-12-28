@@ -1,0 +1,153 @@
+# 2026-12-28 Skill 缺口审计
+
+- 审计日期：2026-12-28
+- 基线提交：`660c804`（fix: 修复 binwalk-ng 替换的复审发现）
+- 范围：仓库根 [SKILL.md](../../SKILL.md)、[README.md](../../README.md)、[references/](../../references)、[scripts/](../../scripts) 与 [ROADMAP.md](../../ROADMAP.md)
+- 说明：本次是文档/契约/门禁层面审计，没有对真实固件执行端到端审计；真实基准与能力缺口以 ROADMAP 自述为证据。
+- 文中的 `path:line` 以基线提交 `660c804` 为准；本轮修复后的位置请看当前文件。
+- 记录方式：按 [issue-tracker.md](../agents/issue-tracker.md) 的写前检查，沙箱内 DNS 被拦截，`gh auth status`（2.45.0）把连接失败误报为 token 无效；联网复核后 token 有效（账号 DroidKali）。剩余缺口已同步到 GitHub Issues（见下节）。
+
+## 方法与复现
+
+1. 通读 [SKILL.md](../../SKILL.md)、[README.md](../../README.md)、[references/phase-workflow.md](../../references/phase-workflow.md)、`coverage_gate.py`、`phase5_gate.py`、`delivery_gate.py`、`report_lint.py` 与 [ROADMAP.md](../../ROADMAP.md) 的边界说明。
+2. `python scripts/selftest.py`：39 组 / 482 条断言全部通过——以下问题都不在现有断言覆盖范围内。
+3. 探针 A：仅给 `--plan`/`--verified` 运行 `python scripts/coverage_gate.py --profile strict`，退出码 1（缺 `--layer1` 触发「必需检查未执行」，G4 也因缺 `--entrypoints` 失败）。
+4. 探针 B：`30-findings-verified.md` 只写 `### NOT_FOUND: bin/busybox`（无语义正文）时，T1 覆盖率报 100% PASS。
+
+## 发现总览
+
+| ID | 级别 | 结论 | 状态 |
+|---|---|---|---|
+| G-01 | P0 | `SKILL.md`/`README.md` 的 Phase 5 命令无法通过自身 `strict` 门禁 | 已修 |
+| G-02 | P0 | Phase 3 产物名 `20-candidates.jsonl` 与门禁消费的 `20-findings-candidates.jsonl` 不一致 | 已修 |
+| G-03 | P0 | Phase 5 的必需输入（`00-manifest.json`、`20-tasks.json`、`30-stages.json`、`entrypoints.json`、`taint-graph.json`）在 Phase 0–4 产物清单中没有产出归属 | 已修 |
+| G-04 | P1 | `NOT_FOUND` 标题无理由也能满足覆盖门禁 | 已修 |
+| G-05 | P1 | 报告引用的 `E-###` 不与 `evidence_verify` 结果交叉绑定 | 已修 |
+| G-06 | P1 | 凭据脱敏无自动门禁，仅靠 checklist | 待办 |
+| G-07 | P1 | `--require-evidence` 在 `phase5_gate` 中为 opt-in；省略 `--require-manifest`/`--audit-task` 时不强制 | 部分修（文档命令已带 `--require-evidence`） |
+| G-08 | P2 | `$TARGET`、`fw-audit/` 与脚本运行目录（cwd）约定未定义 | 已修 |
+| G-09 | P2 | 缺少「新审计最小阅读集」，references 共 7,660 行 | 已修 |
+| G-10 | P2 | 文档命令校验只查 flag 存在性，不查命令可运行性与产物名一致性 | 已修 |
+| G-11 | P2 | 停止条件、阶段表在 `SKILL.md` 与 `phase-workflow.md` 重复维护，已出现漂移（见 G-02） | 待办 |
+| G-12 | P2 | 未建立 `GLOSSARY.md`/ADR；仓库约定允许缺失，但术语密度高 | 待办 |
+| G-13 | P2 | 无 skill 级端到端评测（只有脚本/文档契约断言） | 待办 |
+| G-14 | P3 | 真实固件基准未建立；Phase 5 未在真实审计报告上运行 | 待办 |
+| G-15 | P3 | 动态验证只证到 Qiling 单 applet / L2–L3；L4–L7 无真实记录 | 待办 |
+| G-16 | P3 | fuzz 仅有方法论文档，没有 runner / 结果契约 / adapter | 待办 |
+| G-17 | P3 | 沙箱未覆盖全部执行路径（解包工具、Qiling/QEMU 尚未全部接入） | 待办 |
+| G-18 | P3 | 多 Agent 并发编排未实现 | 待办 |
+
+## GitHub Issues
+
+跟踪 issue：[#1](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/1)（10 个剩余项为其原生 sub-issue，均带 `needs-triage`）。
+
+| 项 | Issue |
+|---|---|
+| G-06 | [#2](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/2) |
+| G-07（剩余） | [#3](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/3) |
+| G-11 | [#4](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/4) |
+| G-12 | [#5](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/5) |
+| G-13 | [#6](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/6) |
+| G-14 | [#7](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/7) |
+| G-15 | [#8](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/8) |
+| G-16 | [#9](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/9) |
+| G-17 | [#10](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/10) |
+| G-18 | [#11](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/11) |
+
+## 本轮修复（2026-12-28）
+
+- **G-01/G-02/G-03**：[SKILL.md](../../SKILL.md) 与 [README.md](../../README.md) 的 Phase 5 命令对齐 [phase-workflow.md](../../references/phase-workflow.md) 的完整 strict 形式（含 `--require-evidence` 与全部必需输入）；统一产物名为 `20-findings-candidates.jsonl`；[phase-workflow.md](../../references/phase-workflow.md) 补齐 `00-manifest.json`、`20-tasks.json`、`entrypoints.json`、`taint-graph.json`、`30-stages.json` 的产出归属与 `40-coverage.gate-config.json` 输出。
+- **G-04**：[coverage_gate.py](../../scripts/coverage_gate.py) 的 `parse_verified` 只在 `NOT_FOUND` 段落带说明正文时计入覆盖；否则列 `not_found_no_reason` 并新增失败检查项「NOT_FOUND 结论附理由」。`selftest` 增加空标题拒绝用例。
+- **G-05**：[delivery_gate.py](../../scripts/delivery_gate.py) 新增 `REPORT_EVIDENCE_UNVERIFIED`：提供 `--evidence` 时，报告里每个 Evidence ID 必须能解析到通过 `evidence_verify` 的记录（`E-###` 与 `[E###]` 归一化匹配）；[delivery_gate_selftest.py](../../scripts/delivery_gate_selftest.py) 增加正/负用例（独立脚本断言 70 → 75）。
+- **G-07（文档侧）**：正式审计命令统一带 `--require-evidence`；`--require-manifest`/`--audit-task` 仍为可选，后续是否设默认值待在 G-07 后续项决定。
+- **G-08/G-09**：[SKILL.md](../../SKILL.md) 新增 §1.1 运行约定（skill 根运行、产物写 `fw-audit/<target>/`、`$TARGET` 定义）与 §7 最小阅读集；[README.md](../../README.md) 快速开始补充 cwd/`$TARGET` 说明。
+- **G-10**：[selftest.py](../../scripts/selftest.py) 第 14 组现在也扫描 README 的缩进代码块，并新增「Phase 5 文档命令包含 strict 必需输入」「文档不再使用旧产物名 20-candidates.jsonl」两项断言；断言总数 482 → 486。
+
+## P0：文档与门禁不可对齐
+
+### G-01 Phase 5 命令照抄会失败
+
+- 证据：`SKILL.md` §4（118–124 行）与 `README.md` 快速开始（129–135 行）只传 `--plan`/`--verified`/`--candidates`；`scripts/phase5_gate.py:283` 强制向 coverage 注入 `--profile strict`；`scripts/coverage_gate.py:2177-2193` 在 strict 下把缺 `--layer1`/`--review-list`/`--candidates` 等记为必需检查未执行；`:2228-2234` 将其并入失败。
+- 复现：探针 A 退出码 1。
+- 验收：文档里的 Phase 5 命令与 `references/phase-workflow.md:144-166` 的完整命令一致（或明确引用该命令），且 `selftest` 能拦住不合规的命令。
+
+### G-02 产物名不一致
+
+- 证据：`SKILL.md:90` 与 `references/phase-workflow.md:13` 写 `20-candidates.jsonl`；门禁与其余文档用 `20-findings-candidates.jsonl`（`SKILL.md:124`、`references/phase-workflow.md:153`、`scripts/coverage_gate.py:11`）。
+- 验收：全仓库统一为 `20-findings-candidates.jsonl`，并加回归检查。
+
+### G-03 Phase 5 输入无产出归属
+
+- 证据：`references/phase-workflow.md:144-166` 传入了 `00-manifest.json`、`20-tasks.json`、`30-stages.json`、`entrypoints.json`、`taint-graph.json`；`SKILL.md` 的 Phase 0–4 产物清单里没有它们。产出方式散落在 `references/data-contracts.md:401-405`、`references/methodology.md:414`、`references/static-analysis.md:114`。
+- 验收：主流程（SKILL + phase-workflow）明确这些文件的产出阶段与契约，不再需要 agent 猜。
+
+## P1：硬规则与门禁的落差
+
+### G-04 `NOT_FOUND` 无语义正文也能通过
+
+- 证据：`scripts/coverage_gate.py:235-242` 只要标题匹配 `NOT_FOUND` 就把路径加入 `covered`；不检查正文。
+- 复现：探针 B 得到 T1 100% PASS。
+- 验收：`NOT_FOUND` 标题下必须有理由正文（至少不是空的/不是仅文件字段）；否则阻断并给出可读失败项。
+
+### G-05 报告 Evidence ID 不绑定证据记录
+
+- 证据：`scripts/report_lint.py:610-641` 只要求出现 `E-###` 形态；`scripts/phase5_gate.py:336` 的 `--require-evidence` 为可选项。报告可以引用不存在的 `E-999`。
+- 验收：`delivery_gate` 提供证据文件时，报告引用的每个 Evidence ID 必须能解析到通过 `evidence_verify` 的记录；未提供证据文件时，至少不得把引用当"已验证证据"。
+
+### G-06 凭据脱敏无自动门禁
+
+- 证据：`scripts/report_lint.py` 无口令/密钥模式检查；规则只在 `references/reporting.md:366` 的 checklist 与 `SKILL.md` §2.6。
+- 验收：`report_lint` 增加明文凭据模式扫描（带安全白名单/误报处理），交付前检查 `50-secrets.local` 不在交付包内。
+
+### G-07 严格输入仍可被"少传参数"绕过
+
+- 证据：`scripts/phase5_gate.py:336` 的 `--require-evidence` 默认为假；`scripts/coverage_gate.py:2181-2187` 中 `--manifest`/`--audit-task` 在未传 `--require-manifest` 时不是必需项。`SKILL.md` 的简版命令连 `--require-evidence` 也没有。
+- 验收：正式审计的规范命令包含 `--require-evidence`；是否默认 `--require-manifest` 需在文档中给出明确口径。
+
+## P2：作为 Agent Skill 的工程化
+
+### G-08 运行目录与 `$TARGET` 未定义
+
+- 证据：全仓库只在示例中出现 `fw-audit/$TARGET/...`（`SKILL.md:118-124`、`README.md:104-135`），没有说明 `$TARGET` 如何命名、`fw-audit/` 相对谁、通过 `npx skills add` 安装后 `python scripts/...` 的 cwd 应该是哪。脚本按相对路径示例（`scripts/sink_scan.py --rules assets/sink-rules.json`）。
+- 验收：`SKILL.md` 增加一段运行约定：脚本从 skill 根运行；产物写到目标项目根 `fw-audit/<target>/`；`<target>` 规则固定。
+
+### G-09 缺最小阅读路径
+
+- 证据：`SKILL.md` §7 给了按任务路由表，但没有"从零开始一次审计最少读哪几个 reference"。7,660 行 references 全部读不现实。
+- 验收：给出最小阅读集（开始：本文件 + phase-workflow + firmware-ingestion；Phase 3：static-analysis；Phase 4：dynamic-analysis；Phase 5：coverage-gate + report-lint）。
+
+### G-10 文档校验只查 flag
+
+- 证据：`scripts/selftest.py:879-902` 只校验文档命令中的 `--flag` 在脚本 CLI 中存在，不校验命令是否可运行、缺必需参数、产物名是否一致。
+- 验收：增加"Phase 5 文档命令包含 strict 必需输入"与"旧产物名不得出现"的断言；后续可扩展成 golden fixture 实跑。
+
+### G-11 重复维护
+
+- 证据：`SKILL.md:204-212` 与 `references/phase-workflow.md:171-181` 各写一份停止条件；`SKILL.md` §11（219 行）声称"不复制 Reference 全文"。
+- 验收：二者择一保留正文，另一处只留链接；或加同步检查。
+
+### G-12 未建立 GLOSSARY / ADR
+
+- 证据：根目录没有 `GLOSSARY.md`，没有 `docs/adr/`；`docs/agents/domain.md` 允许缺失时静默继续，但 Fact/Candidate/Intent/EALB/G1–G7 等术语散在长文里。
+- 验收：至少建立 `GLOSSARY.md` 收录高频领域术语；关键架构决策补 ADR。
+
+### G-13 无 skill 级评测
+
+- 证据：482 条断言测脚本与文档契约，不测"一个干净 agent 只读 SKILL.md 能否走完 Phase 0–5"。
+- 验收：选一个真实固件做端到端 dry-run，记录命令、产物与失败点。
+
+## P3：能力闭环（ROADMAP 已承认）
+
+- G-14 真实固件基准未建立（`ROADMAP.md:440`、`:446`、`:464`）；Phase 5 未在真实审计报告上运行（`ROADMAP.md:499`）。
+- G-15 Qiling 只验证了一个 applet（`ROADMAP.md:318`）；L4–L7 服务/网络/多进程无真实记录（`ROADMAP.md:464`）。
+- G-16 fuzz 无 runner/结果契约：`references/emulation-fuzzing.md:55`、`:280` 是手写 `afl-fuzz` 命令，`scripts/` 下无 fuzz 执行器。
+- G-17 沙箱未覆盖全部执行路径（`ROADMAP.md:16`、`:256`）。
+- G-18 多 Agent 并发编排未实现（`ROADMAP.md:14`）。
+
+## 修复顺序
+
+1. G-01、G-02、G-10：先让文档命令可运行，并加回归断言，避免后续改文档再漂移。
+2. G-03、G-07、G-08、G-09：补齐主流程的输入产出归属、运行约定与最小阅读路径。
+3. G-04、G-05、G-06：把靠自觉的硬规则机械化。
+4. G-11、G-12、G-13：治理与评测。
+5. G-14 至 G-18：能力建设，按 ROADMAP 里程碑推进。

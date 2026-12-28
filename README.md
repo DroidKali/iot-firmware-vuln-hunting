@@ -1,7 +1,7 @@
 # IoT 固件漏洞审计 Skill
 
 ![package](https://img.shields.io/badge/package-162%20files%20%C2%B7%2064288%20lines-blue)
-![selftest](https://img.shields.io/badge/selftest-482%20assertions%20passing-brightgreen)
+![selftest](https://img.shields.io/badge/selftest-486%20assertions%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 
 把资深固件审计员的工作骨架装进大模型：从镜像提取、攻击面建模，到静态追踪、隔离仿真、证据验证和可复现报告。
@@ -97,7 +97,7 @@
 
     python scripts/selftest.py
 
-当前 39 组、482 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。
+当前 39 组、486 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。
 
 ### 2. 盘点工具
 
@@ -106,6 +106,8 @@
 输出 41 个工具、54 项能力。缺能力时退出 3，不返回空清单。
 
 ### 3. 一次完整审计
+
+以下命令都在 skill 根目录执行；`$TARGET` 是目标短名（如 `rt-ac1200`），产物统一写到目标项目的 `fw-audit/$TARGET/`。`00-manifest.json`、`20-tasks.json`、`30-stages.json`、`entrypoints.json`、`taint-graph.json` 的契约见 [references/data-contracts.md](references/data-contracts.md) 与 [references/phase-workflow.md](references/phase-workflow.md)。
 
     # Phase 0：文件级度量与初步攻击面
     python scripts/fw_triage.py fw-audit/$TARGET/firmware.bin \
@@ -129,9 +131,22 @@
     python scripts/phase5_gate.py \
         --report fw-audit/$TARGET/report.md \
         --out-dir fw-audit/$TARGET \
+        --require-evidence \
+        --evidence fw-audit/$TARGET/evidence/E-001.json \
+        --artifact-root fw-audit/$TARGET/evidence \
         -- \
         --plan fw-audit/$TARGET/03-audit-plan.md \
-        --verified fw-audit/$TARGET/30-findings-verified.md
+        --verified fw-audit/$TARGET/30-findings-verified.md \
+        --candidates fw-audit/$TARGET/20-findings-candidates.jsonl \
+        --review-list fw-audit/$TARGET/25-review-list.md \
+        --tiering fw-audit/$TARGET/02-tiering.json \
+        --entrypoints fw-audit/$TARGET/entrypoints.json \
+        --taint-graph fw-audit/$TARGET/taint-graph.json \
+        --layer1 fw-audit/$TARGET/10-layer1-sinks.json \
+        --stages fw-audit/$TARGET/30-stages.json \
+        --manifest fw-audit/$TARGET/00-manifest.json \
+        --audit-task fw-audit/$TARGET/20-tasks.json \
+        --require-structural
 
 phase5_gate 先冻结报告 SHA256，再跑 strict Lint；lint 通过才跑 Coverage，最后跑 Delivery。退出码 0 全部通过，1 阻断，2 用法错误。
 

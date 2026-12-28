@@ -157,18 +157,32 @@ VERIFIED_FULL = """# 审计结论
 - 文件: www/cgi-bin/ping.cgi:3
 - 置信度: confirmed
 ## NOT_FOUND · usr/sbin/httpd
+- 已审计全量入口，未发现可利用 sink
 ## NOT_FOUND · usr/sbin/upnpd
+- 已审计全量入口，未发现可利用 sink
 ## NOT_FOUND · bin/busybox
+- 已审计全量入口，未发现可利用 sink
 ## NOT_FOUND · usr/lib/libnvram.so
+- 已审计全量入口，未发现可利用 sink
 ## NOT_FOUND · etc/init.d/rcS
+- 已审计全量入口，未发现可利用 sink
 ## NOT_FOUND · etc/passwd
+- 已审计全量入口，未发现可利用 sink
 ## NOT_FOUND · etc/shadow
+- 已审计全量入口，未发现可利用 sink
 ## NOT_FOUND · etc/config/network.conf
+- 已审计全量入口，未发现可利用 sink
 ## NOT_FOUND · var/etc/nvram.default
+- 已审计全量入口，未发现可利用 sink
 ## NOT_FOUND · www/goform/setup.cgi
+- 已审计全量入口，未发现可利用 sink
 ## NOT_FOUND · www/index.html
+- 已审计全量入口，未发现可利用 sink
 ## NOT_FOUND · www/js/jquery.min.js
+- 已审计全量入口，未发现可利用 sink
 """
+
+VERIFIED_BARE = re.sub(r"\n- 已审计[^\n]*", "", VERIFIED_FULL)
 
 VERIFIED_PARTIAL = """# 审计结论
 ## F-001 · CGI 未认证命令注入
@@ -249,7 +263,10 @@ def bool_flags(script: str) -> set:
 
 
 def doc_commands() -> list:
-    """抽出所有文档里 invoke scripts/*.py 的行（续行符已拼接）。"""
+    """抽出所有文档里 invoke scripts/*.py 的行（续行符已拼接）。
+
+    同时覆盖 ```bash 围栏与 4 空格缩进代码块（README 快速开始用后者）。
+    """
     root = os.path.dirname(HERE)
     paths = [os.path.join(root, "README.md"), os.path.join(root, "SKILL.md")]
     for sub in ("references", "assets"):
@@ -257,12 +274,27 @@ def doc_commands() -> list:
         if os.path.isdir(d):
             paths += [os.path.join(d, f) for f in sorted(os.listdir(d))
                       if f.endswith(".md")]
+
+    def indented_blocks(text: str) -> list:
+        blocks, cur = [], []
+        for line in text.splitlines():
+            if line.startswith("    ") or line.startswith("\t"):
+                cur.append(line)
+            elif cur:
+                blocks.append("\n".join(cur))
+                cur = []
+        if cur:
+            blocks.append("\n".join(cur))
+        return blocks
+
     out = []
     for p in paths:
         if not os.path.isfile(p):
             continue
         text = open(p, encoding="utf-8").read()
-        for block in re.findall(r"```bash\n(.*?)```", text, re.S):
+        blocks = re.findall(r"```bash\n(.*?)```", text, re.S)
+        blocks += indented_blocks(text)
+        for block in blocks:
             for line in re.sub(r"\\\n\s*", " ", block).splitlines():
                 m = re.search(r"scripts/([A-Za-z0-9_]+\.py)", line)
                 if m:
@@ -377,6 +409,16 @@ def main() -> int:
              "--verified", vfull, "--tiering", tiering, "--out", out])
     check("完整输入 → 退出码 0", r.returncode == 0, r.stdout.strip()[-160:])
     check("门禁报告已生成", os.path.isfile(out))
+
+    vbare = os.path.join(base, "30-verified-bare.md")
+    with open(vbare, "w", encoding="utf-8", newline="\n") as f:
+        f.write(VERIFIED_BARE)
+    out_bare = os.path.join(base, "40-coverage-bare.md")
+    r = run([os.path.join(HERE, "coverage_gate.py"), "--plan", plan,
+             "--verified", vbare, "--tiering", tiering, "--out", out_bare])
+    check("NOT_FOUND 只有标题 → 退出码 1", r.returncode == 1, f"rc={r.returncode}")
+    check("报告指出 NOT_FOUND 缺理由",
+          "NOT_FOUND 结论附理由" in open(out_bare, encoding="utf-8").read())
 
     print("\n[5/39] coverage_gate.py — CVE 纪律检查（版本命中 ≠ 可利用漏洞）")
     bad_rep = os.path.join(base, "report-bad.md")
@@ -807,7 +849,8 @@ def main() -> int:
                            "| [ ] | `usr/sbin/httpd` | T1 |\n"
                            "| [ ] | `etc/init.d/rcS` | T1 |\n")
     gver = _gw("verified.md", "# 结论\n\n## F-001 · x\n\n- 文件: `usr/sbin/httpd`\n\n"
-                             "## NOT_FOUND · y\n\n- 文件: `etc/init.d/rcS`\n")
+                             "## NOT_FOUND · y\n\n- 文件: `etc/init.d/rcS`\n"
+                             "- 已审计配置解析路径，无外部输入入口\n")
     gbase = ["--plan", gplan, "--verified", gver]
 
     ok_cand = _gw("ok.jsonl", json.dumps(
@@ -928,6 +971,31 @@ def main() -> int:
           "--profile strict" in doc_corpus)
     check("入口文档或路由 Reference：分层示例同时给出 --rootfs / --tier / --plan",
           all(k in doc_corpus for k in ("--rootfs", "--tier", "--plan")))
+
+    p5_required = ("--report", "--plan", "--verified", "--candidates",
+                   "--review-list", "--layer1", "--entrypoints")
+    p5_missing = []
+    for doc, script, line in cmds:
+        if script != "phase5_gate.py":
+            continue
+        toks = line.split()
+        missing = [f for f in p5_required if f not in toks]
+        if missing:
+            p5_missing.append(f"{doc}: {sorted(missing)}")
+    check("Phase 5 文档命令包含 strict 必需输入", not p5_missing,
+          "" if not p5_missing else "; ".join(p5_missing[:3]))
+
+    stale_name = []
+    for rel in ["README.md", "SKILL.md"] + [
+            os.path.join("references", f)
+            for f in sorted(os.listdir(os.path.join(root, "references")))
+            if f.endswith(".md")]:
+        p = os.path.join(root, rel)
+        if os.path.isfile(p) and re.search(r"\b20-candidates\.jsonl\b",
+                                           open(p, encoding="utf-8").read()):
+            stale_name.append(rel)
+    check("文档不再使用旧产物名 20-candidates.jsonl", not stale_name,
+          "" if not stale_name else ", ".join(stale_name[:3]))
 
     n_hdr = len(re.findall(r'print\(\s*f?"\\n\[', open(__file__, encoding="utf-8").read()))
     check("组数常量与表头数量一致", n_hdr == NGROUPS, f"表头 {n_hdr} / 常量 {NGROUPS}")
@@ -4846,8 +4914,8 @@ sys.exit(0)
     delivery_test = os.path.join(HERE, "delivery_gate_selftest.py")
     rr_m36 = run([delivery_test])
     check("delivery_gate：Lint/Coverage/Evidence 组合门禁独立测试全通过",
-          rr_m36.returncode == 0 and "通过: 70   失败: 0" in rr_m36.stdout
-          and "总断言: 70" in rr_m36.stdout,
+          rr_m36.returncode == 0 and "通过: 75   失败: 0" in rr_m36.stdout
+          and "总断言: 75" in rr_m36.stdout,
           f"rc={rr_m36.returncode} tail={rr_m36.stdout.strip()[-160:]}")
     check("delivery_gate：失败记录为 BLOCKED、无 Traceback",
           "Traceback" not in (rr_m36.stdout + rr_m36.stderr)

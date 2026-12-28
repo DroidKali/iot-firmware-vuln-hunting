@@ -25,6 +25,8 @@ HERE = Path(__file__).resolve().parent
 GATE = HERE / "delivery_gate.py"
 CONTRACTS = HERE / "contracts.py"
 SAMPLE = HERE.parent / "assets" / "report-lint-sample.md"
+EVIDENCE_SAMPLE = (HERE.parent / "assets" / "qiling" / "real-run-busybox-sink"
+                   / "inputs" / "evidence-busybox.json")
 PY = sys.executable
 TOTAL = 0
 FAILED: List[str] = []
@@ -391,6 +393,33 @@ def case_evidence_fail() -> None:
         check("contract PASS", contract_ok(out))
 
 
+def case_report_evidence_refs() -> None:
+    print("[14b] 报告 Evidence ID 必须绑定到通过验证的记录")
+    with tempfile.TemporaryDirectory(prefix="dg-selftest-") as raw:
+        root = Path(raw)
+        # 负例：样例报告引用 E-001，给出的证据记录 ID 是 E-BUSYBOX-STATIC-001
+        report, cfg, report_sha = fixture(root)
+        out = root / "delivery.json"
+        rc, stdout, stderr = run_gate(["--report", str(report), "--coverage-config", str(cfg),
+                                       "--out", str(out), "--evidence", str(EVIDENCE_SAMPLE)])
+        record = read_json(out)
+        check("rc=1", rc == 1, stderr)
+        check("reason REPORT_EVIDENCE_UNVERIFIED",
+              has_reason(record, "REPORT_EVIDENCE_UNVERIFIED"))
+
+        # 正例：报告引用与证据记录一致的 ID
+        text = SAMPLE.read_text(encoding="utf-8").replace(
+            "E-001", "E-BUSYBOX-STATIC-001")
+        report2, cfg2, _ = fixture(root / "ok", text)
+        out2 = root / "ok" / "delivery.json"
+        rc, stdout, stderr = run_gate(["--report", str(report2), "--coverage-config", str(cfg2),
+                                       "--out", str(out2), "--evidence", str(EVIDENCE_SAMPLE)])
+        record2 = read_json(out2)
+        check("rc=0", rc == 0, (stdout + stderr)[-300:])
+        check("status PASS", record2.get("status") == "PASS")
+        check("no reasons", record2.get("blocked_reasons") == [])
+
+
 def case_forged_pass() -> None:
     print("[15] 报告伪造 PASS 文本")
     with tempfile.TemporaryDirectory(prefix="dg-selftest-") as raw:
@@ -452,7 +481,8 @@ def main() -> int:
                case_lint_crash, case_lint_malformed, case_missing_hash, case_wrong_hash,
                case_changed_during_lint, case_coverage_fail, case_coverage_mismatch,
                case_coverage_missing, case_evidence_required, case_evidence_fail,
-               case_forged_pass, case_repeat, case_input_missing, case_help):
+               case_report_evidence_refs, case_forged_pass, case_repeat,
+               case_input_missing, case_help):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

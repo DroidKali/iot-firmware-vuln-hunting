@@ -53,6 +53,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -70,6 +71,7 @@ EXIT_USAGE = 2
 COVERAGE_SCHEMA = "gate-config/1.1"
 LINT_SCHEMA_PREFIX = "report-lint/"
 EVIDENCE_SCHEMA_PREFIX = "evidence-verify/"
+REPORT_EVIDENCE_ID_RE = re.compile(r"\[E\d+\]|\bE-[A-Z0-9][A-Za-z0-9_-]*")
 
 STATUS_PASS = "PASS"
 STATUS_BLOCKED = "BLOCKED"
@@ -449,6 +451,42 @@ def _run_evidence(paths: List[str], args: argparse.Namespace) -> Dict[str, Any]:
     return {"info": info, "reasons": reasons}
 
 
+def _norm_evidence_id(value: str) -> str:
+    return value.strip().strip("[]").replace(" ", "").upper().replace("-", "")
+
+
+def _report_evidence_ids(text: str) -> List[str]:
+    out: List[str] = []
+    for match in REPORT_EVIDENCE_ID_RE.finditer(text or ""):
+        raw = match.group(0).strip("[]")
+        if raw not in out:
+            out.append(raw)
+    return out
+
+
+def _check_report_evidence_refs(report_text: str, evidence_paths: List[str],
+                                evidence_info: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """报告引用的 Evidence ID 必须解析到通过 evidence_verify 的记录。"""
+    if not evidence_paths:
+        return []
+    cited = _report_evidence_ids(report_text)
+    if not cited:
+        return []
+    verified = set()
+    for item in evidence_info.get("results") or []:
+        result = item.get("result") if isinstance(item, dict) else None
+        if item.get("ok") is True and isinstance(result, dict):
+            eid = result.get("evidence_id")
+            if isinstance(eid, str) and eid:
+                verified.add(_norm_evidence_id(eid))
+    missing = [cid for cid in cited if _norm_evidence_id(cid) not in verified]
+    if not missing:
+        return []
+    return [_reason("REPORT_EVIDENCE_UNVERIFIED",
+                    "报告引用的 Evidence ID 没有通过 evidence_verify 的记录："
+                    + "、".join(missing[:5]))]
+
+
 def _build_record(report: str, report_sha256: str, report_size: int,
                   lint: Dict[str, Any], coverage: Dict[str, Any],
                   evidence: Dict[str, Any], reasons: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -573,6 +611,10 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     evidence = _run_evidence([os.path.abspath(p) for p in (args.evidence or [])], args)
     reasons.extend(evidence["reasons"])
+    reasons.extend(_check_report_evidence_refs(
+        raw.decode("utf-8", errors="replace"),
+        [os.path.abspath(p) for p in (args.evidence or [])],
+        evidence["info"]))
 
     record = _build_record(report, report_sha256, report_size,
                            lint["info"], coverage["info"], evidence["info"], reasons)

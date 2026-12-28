@@ -202,13 +202,15 @@ G1–G7 必须是代码校验器，而不是 Prompt、README 或报告模板。�
 记录命令、版本、退出码与结果。重点确认 Strict、Coverage、沙箱和结构化证据的真实调用路径。
 
 **现状**：2026-10 已完成一轮门禁、契约、沙箱入口与合成基准整改；M3/M4/M7 落地后
-selftest 覆盖 39 组 / 482 条断言，[`exec_paths.py`](scripts/exec_paths.py) 已给出 45 个脚本 / 29 条子进程调用的
+selftest 覆盖 39 组 / 486 条断言，[`exec_paths.py`](scripts/exec_paths.py) 已给出 45 个脚本 / 29 条子进程调用的
 分类清单（`host-static-analyzer` 2 条，结构分析器另有 sandbox-client 路径）。2026-11-06 增加 Phase 0 前置的 [`scripts/tool_index.py`](scripts/tool_index.py)：工具与能力清单外置在
 [`assets/tool-registry.json`](assets/tool-registry.json)（`tool-registry/1.0`，41 个工具 / 54 项能力），探测这些实现的版本与
 可用性，输出 `00-tool-index.json`；缺失工具给出官方文档、固定安装配方与 fallback，不让 Agent
 在 Phase 1/4 才撞 `command not found`。注册表加载失败即退出 2，`--registry` 可替换。沙箱已在无运行时、Python 桩运行时与 **Ubuntu 24.04.5 + Docker 29.9.2** 下验证
 fail-closed、资源准入、超时清理与容器内权限；[`sink_scan.py`](scripts/sink_scan.py) 的 ast-grep / semgrep
 仍属宿主机静态解析。
+
+2026-12-28 的 skill 缺口审计见 [`docs/audits/2026-12-28-skill-gap-audit.md`](docs/audits/2026-12-28-skill-gap-audit.md)：P0 文档/门禁不一致与 G-04 `NOT_FOUND` 空理由绕过已修复，其余项按该文档的修复顺序推进。
 
 **验收**：盘点结果以命令、版本、退出码记录并可复算；每条能力声明都能对应到源码或
 测试，而不是只引用 README。记录随审计交付物保存，不在仓库里堆能力声明式文档。
