@@ -291,7 +291,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 [`scripts/exec_paths.py`](../scripts/exec_paths.py) 用 AST 扫描 `scripts/*.py` 的子进程调用，防止新增执行路径绕过统一入口。字段：`schema` / `tool` / `version` / `generated_at` / `root` / `files_scanned` / `total_paths` / `counts` / `ok` / `paths` / `unclassified`。每条 path 记录 `file` / `line` / `api` / `scope` / `call` / `classification` / `input_trust` / `note`。
 
-分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 45 个脚本共 29 条调用；`sink_scan.py:131` / `sink_scan.py:148` 的 ast-grep / semgrep 仍是 `host-static-analyzer`，是已知残留风险（只解析、不执行）。
+分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 46 个脚本共 29 条调用；`sink_scan.py:131` / `sink_scan.py:148` 的 ast-grep / semgrep 仍是 `host-static-analyzer`，是已知残留风险（只解析、不执行）。
 
 ## 9. BenchManifest / BenchResult（`bench-manifest/1.0` / `bench-result/1.0`）
 

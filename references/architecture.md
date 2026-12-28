@@ -76,6 +76,7 @@
 | [SKILL.md](../SKILL.md) | Agent | 全局规则、阶段骨架、任务路由、交付要求 |
 | [GLOSSARY.md](../GLOSSARY.md) | 人类与 Agent | 领域术语、边界与权威来源 |
 | [docs/adr/](../docs/adr/) | 人类与 Agent | 关键架构决策及其取舍 |
+| [docs/audits/](../docs/audits/) | 人类与维护者 | 真实固件 dry-run、缺口审计与整改证据 |
 | [references/phase-workflow.md](phase-workflow.md) | Agent | 每阶段输入、动作、退出条件 |
 | [references/firmware-ingestion.md](firmware-ingestion.md) | Agent | Phase 0–2.5 操作细节 |
 | [references/static-analysis.md](static-analysis.md) | Agent | Phase 3 三层审计 |
@@ -103,6 +104,7 @@
 - [SKILL.md](../SKILL.md)：全局规则与路由。
 - [GLOSSARY.md](../GLOSSARY.md)：领域术语与权威来源。
 - [docs/adr/](../docs/adr/)：架构决策记录。
+- [docs/audits/2026-12-28-skill-e2e-dryrun.md](../docs/audits/2026-12-28-skill-e2e-dryrun.md)：真实固件 dry-run 评测与成功标准。
 - [references/data-contracts.md](data-contracts.md)：26 种 schema 的字段与约束。
 - [ROADMAP.md](../ROADMAP.md)：里程碑与当前能力边界。
 - [references/atomic-capabilities.md](atomic-capabilities.md)：54 项原子能力与缺失替代路径。

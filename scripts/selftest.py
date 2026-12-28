@@ -34,7 +34,7 @@ PY = sys.executable
 FAILS: list = []
 SKIPS: list = []
 TOTAL = 0          # 实际执行的断言数：由脚本自己报，避免文档里的数字靠数日志漂移
-NGROUPS = 39       # 组数：与各处 [N/39] 表头一致，末尾会自校验，防止数字漂移
+NGROUPS = 40       # 组数：与各处 [N/40] 表头一致，末尾会自校验，防止数字漂移
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
@@ -356,7 +356,7 @@ def main() -> int:
         with open(p, "w", encoding="utf-8", newline="\n") as f:
             f.write(txt)
 
-    print("\n[1/39] fw_triage.py — 度量 / 加固画像 / 分层")
+    print("\n[1/40] fw_triage.py — 度量 / 加固画像 / 分层")
     r = run([os.path.join(HERE, "fw_triage.py"), img, "--rootfs", root, "--tier",
              "--budget", "800", "--out", metrics, "--plan", plan, "--pretty"])
     check("fw_triage 退出码 0", r.returncode == 0, r.stderr.strip()[:200])
@@ -384,7 +384,7 @@ def main() -> int:
     check("T3 含 www/index.html", "www/index.html" in set(t["t3_list"]))
     check("EALB > 0", t["ealoc_total"] > 0, str(t["ealoc_total"]))
 
-    print("\n[2/39] sink_scan.py — Layer 1 危险模式扫描")
+    print("\n[2/40] sink_scan.py — Layer 1 危险模式扫描")
     r = run([os.path.join(HERE, "sink_scan.py"), root, "--json", sinks])
     check("sink_scan 退出码 0", r.returncode == 0, r.stderr.strip()[:200])
     if r.returncode != 0:
@@ -398,12 +398,12 @@ def main() -> int:
     check("etc/passwd 不再误报 P1-S-020", ("P1-S-020", "etc/passwd") not in key)
     check("文档目录被跳过", not any(f["file"].startswith("usr/share/doc") for f in sd["findings"]))
 
-    print("\n[3/39] coverage_gate.py — 覆盖率门禁（不完整应拒绝）")
+    print("\n[3/40] coverage_gate.py — 覆盖率门禁（不完整应拒绝）")
     r = run([os.path.join(HERE, "coverage_gate.py"), "--plan", plan,
              "--verified", vpart, "--tiering", tiering])
     check("不完整输入 → 退出码 1", r.returncode == 1, f"rc={r.returncode}")
 
-    print("\n[4/39] coverage_gate.py — 覆盖率门禁（完整应通过）")
+    print("\n[4/40] coverage_gate.py — 覆盖率门禁（完整应通过）")
     out = os.path.join(base, "40-coverage.md")
     r = run([os.path.join(HERE, "coverage_gate.py"), "--plan", plan,
              "--verified", vfull, "--tiering", tiering, "--out", out])
@@ -420,7 +420,7 @@ def main() -> int:
     check("报告指出 NOT_FOUND 缺理由",
           "NOT_FOUND 结论附理由" in open(out_bare, encoding="utf-8").read())
 
-    print("\n[5/39] coverage_gate.py — CVE 纪律检查（版本命中 ≠ 可利用漏洞）")
+    print("\n[5/40] coverage_gate.py — CVE 纪律检查（版本命中 ≠ 可利用漏洞）")
     bad_rep = os.path.join(base, "report-bad.md")
     with open(bad_rep, "w", encoding="utf-8") as fh:
         fh.write(
@@ -508,7 +508,7 @@ def main() -> int:
     check("⑥ 保留指针行（移动语义）→ 退出码 0", r.returncode == 0,
           r.stdout.strip()[-200:])
 
-    print("\n[6/39] coverage_gate.py — 审阅清单三方对齐（计划 ↔ 声明 ↔ 结论）")
+    print("\n[6/40] coverage_gate.py — 审阅清单三方对齐（计划 ↔ 声明 ↔ 结论）")
     review_bad = os.path.join(base, "25-review-list.md")
     with open(review_bad, "w", encoding="utf-8") as fh:
         fh.write("- [x] `www/cgi-bin/ping.cgi`\n"     # 有结论 → OK
@@ -540,7 +540,7 @@ def main() -> int:
     check("审阅清单一致 → 退出码 0", r.returncode == 0,
           r.stdout.strip()[-160:])
 
-    print("\n[7/39] coverage_gate.py — 报告 9 必填字段校验")
+    print("\n[7/40] coverage_gate.py — 报告 9 必填字段校验")
     f_bad = os.path.join(base, "report-fields-bad.md")
     with open(f_bad, "w", encoding="utf-8") as fh:
         fh.write(
@@ -576,7 +576,7 @@ def main() -> int:
     check("9 字段齐全 → 退出码 0", r.returncode == 0, r.stdout.strip()[-160:])
     check("报告模板字段不误报", _template_fields_clean())
 
-    print("\n[8/39] coverage_gate.py — G4 入口级覆盖（文件级 100% ≠ 入口级 100%）")
+    print("\n[8/40] coverage_gate.py — G4 入口级覆盖（文件级 100% ≠ 入口级 100%）")
     tj_g4 = os.path.join(base, "02-tiering-g4.json")
     with open(tj_g4, "w", encoding="utf-8") as fh:
         json.dump({"rootfs_analysis": {"tiering": {"shards": [{"items": [
@@ -618,7 +618,7 @@ def main() -> int:
              "--entrypoints", ep_ok, "--out", os.path.join(base, "40-g4c.md")])
     check("入口枚举 + 全部处置 → 退出码 0", r.returncode == 0, r.stdout.strip()[-160:])
 
-    print("\n[9/39] coverage_gate.py — G5 绕过矩阵（「有防护」≠「防护有效」）")
+    print("\n[9/40] coverage_gate.py — G5 绕过矩阵（「有防护」≠「防护有效」）")
     vp_bad = os.path.join(base, "30-claim-bad.md")
     with open(vp_bad, "w", encoding="utf-8") as fh:
         fh.write("# 结论\n\n## F-001 · x\n\n- 影响: 已鉴权，不可利用\n")
@@ -648,7 +648,7 @@ def main() -> int:
     check("G5 端到端接入 → 退出码 1", r.returncode == 1, f"rc={r.returncode}")
     check("检出绕过矩阵缺失", "绕过矩阵完备（G5）" in open(out_g5, encoding="utf-8").read())
 
-    print("\n[10/39] coverage_gate.py — G6 跨请求污点溯源（持久化来源须声明写入面）")
+    print("\n[10/40] coverage_gate.py — G6 跨请求污点溯源（持久化来源须声明写入面）")
     _F = ("- **类型**：命令注入\n- **位置**：`usr/sbin/httpd:0x1`\n- **优先级**：P1\n"
           "- **置信度**：CONFIRMED\n- **CVSS 3.1**：`AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H` = 9.8\n"
           "{src}- **Sink**：system()\n- **完整调用链**：1. a @0x1\n- **证据**：`[E1]` disasm\n")
@@ -683,7 +683,7 @@ def main() -> int:
              os.path.join(base, "40-g6b.md")])
     check("声明写入面端到端 → 退出码 0", r.returncode == 0, r.stdout.strip()[-160:])
 
-    print("\n[11/39] coverage_gate.py — G1/G2/G3 自动修复 + 类型→Base 命中")
+    print("\n[11/40] coverage_gate.py — G1/G2/G3 自动修复 + 类型→Base 命中")
     out_rec = os.path.join(base, "40-recover.md")
     r = run([os.path.join(HERE, "coverage_gate.py"), "--plan", plan,
              "--verified", vpart, "--tiering", tiering,
@@ -717,7 +717,7 @@ def main() -> int:
     check("可映射类型 → 不报",
           not _cg.check_type_base(rep_mapped, base_md)["unmapped"])
 
-    print("\n[12/39] sink_scan.py — 结构级二次过滤（正则初筛 → 结构确认 / 否定 / 回退）")
+    print("\n[12/40] sink_scan.py — 结构级二次过滤（正则初筛 → 结构确认 / 否定 / 回退）")
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     import sink_scan as _ss  # noqa
@@ -803,7 +803,7 @@ def main() -> int:
           _ss.astgrep_exit_result(2, "") is None)
 
     # ── 13. 扫描完整性 + 门禁严格性（改进计划 §3 / §4 / §6 的回归）──────────
-    print("\n[13/39] 扫描完整性与门禁严格性")
+    print("\n[13/40] 扫描完整性与门禁严格性")
 
     sz = os.path.join(base, "scanint")
     os.makedirs(sz, exist_ok=True)
@@ -1107,7 +1107,7 @@ def main() -> int:
     check("组数常量与表头数量一致", n_hdr == NGROUPS, f"表头 {n_hdr} / 常量 {NGROUPS}")
 
     # ── 15. 高阶污点图：写面/读面必须分属不同 action ──────────────────────────
-    print("\n[15/39] taint_graph.py — 跨请求污点图（BDG/ADG）与 G7 门禁")
+    print("\n[15/40] taint_graph.py — 跨请求污点图（BDG/ADG）与 G7 门禁")
     tg = os.path.join(base, "tg")
     os.makedirs(tg, exist_ok=True)
     TG = os.path.join(HERE, "taint_graph.py")
@@ -1289,7 +1289,7 @@ def main() -> int:
           and r.returncode != 0, f"{row.get('status')}/{row.get('required')}")
 
     # ── 16. 候选输入契约：解析失败必须可见，strict 只吃版本化输入 ─────────────
-    print("\n[16/39] 候选输入契约：解析失败可见 / strict 只接受版本化输入")
+    print("\n[16/40] 候选输入契约：解析失败可见 / strict 只接受版本化输入")
     cd16 = os.path.join(base, "cand")
     os.makedirs(cd16, exist_ok=True)
 
@@ -1389,7 +1389,7 @@ def main() -> int:
           f"rc={rr.returncode}")
 
     # ── 17. 扫描完整性 / 阶段状态 / 结构引擎：降级可见，且 strict 能阻断 ─────
-    print("\n[17/39] 扫描完整性与阶段状态：降级可见、可阻断")
+    print("\n[17/40] 扫描完整性与阶段状态：降级可见、可阻断")
     sd17 = os.path.join(base, "scangate")
     os.makedirs(sd17, exist_ok=True)
     layer1_partial = os.path.join(sz, "out2.json")
@@ -1500,7 +1500,7 @@ def main() -> int:
           f"{row.get('status')}/{row.get('required')} rc={rr.returncode}")
 
     # ── 18. 结构化契约 / 固件清单 / EALB 校准 ────────────────────────────────
-    print("\n[18/39] 契约校验（contracts.py）、FirmwareManifest、EALB 校准")
+    print("\n[18/40] 契约校验（contracts.py）、FirmwareManifest、EALB 校准")
     cd18 = os.path.join(base, "contracts")
     os.makedirs(cd18, exist_ok=True)
     CONTRACTS = os.path.join(HERE, "contracts.py")
@@ -1625,7 +1625,7 @@ def main() -> int:
           json.dumps((ee.get("targets") or {}).get("minutes") or {},
                      ensure_ascii=False))
 
-    print("\n[19/39] sandbox_run.py — 不可信固件的隔离边界（fail-closed）")
+    print("\n[19/40] sandbox_run.py — 不可信固件的隔离边界（fail-closed）")
     SANDBOX = os.path.join(HERE, "sandbox_run.py")
     sb_dir = os.path.join(base, "sandbox")
     os.makedirs(sb_dir, exist_ok=True)
@@ -1691,7 +1691,7 @@ def main() -> int:
           rr.returncode == 4, f"rc={rr.returncode}")
 
     # ── 20. 基准评估：指标可复算、严格模式不吞未复核标签、回归可阻断 ──────────
-    print("\n[20/39] bench_eval.py — 基准评估（precision/recall/回归阻断）")
+    print("\n[20/40] bench_eval.py — 基准评估（precision/recall/回归阻断）")
     BENCH = os.path.join(HERE, "bench_eval.py")
     bench_manifest = os.path.join(os.path.dirname(HERE), "assets", "bench", "manifest.json")
     bd = os.path.join(base, "bench")
@@ -1989,7 +1989,7 @@ def main() -> int:
               and "自报元数据" in p103_md_text,
               p103_md_text[:160])
     # ── 21. 黑板：契约 / 事件日志 / 快照恢复 / 状态机 ────────────────────────
-    print("\n[21/39] board_* — 黑板契约、事件日志、快照恢复与状态转换")
+    print("\n[21/40] board_* — 黑板契约、事件日志、快照恢复与状态转换")
     BOARD = os.path.join(HERE, "board_store.py")
     BEV = os.path.join(HERE, "board_events.py")
     BTR = os.path.join(HERE, "board_transitions.py")
@@ -2667,7 +2667,7 @@ def main() -> int:
               for e in st21.get("emulation_results") or [])
           and run([BOARD, "verify", "--workspace", ws21]).returncode == 0)
 
-    print("\n[22/39] resource_manager.py — 资源准入、并发排队与执行路径清单")
+    print("\n[22/40] resource_manager.py — 资源准入、并发排队与执行路径清单")
     RM = os.path.join(HERE, "resource_manager.py")
     EXECP = os.path.join(HERE, "exec_paths.py")
     q22 = os.path.join(base, "resource22")
@@ -2888,7 +2888,7 @@ def main() -> int:
           rr.returncode == 1 and _r22(bad_out).get("ok") is False,
           f"rc={rr.returncode}")
 
-    print("\n[23/39] adapter_emba.py — 离线解析 EMBA 产物、三类观察与黑板导入")
+    print("\n[23/40] adapter_emba.py — 离线解析 EMBA 产物、三类观察与黑板导入")
     ADAPTER = os.path.join(HERE, "adapter_emba.py")
     q23 = os.path.join(base, "emba23")
     src23 = os.path.join(os.path.dirname(HERE), "assets", "emba-sample")
@@ -3174,7 +3174,7 @@ def main() -> int:
           and "REQUIREMENTS_INCONSISTENT" in rr_br.stdout,
           f"rc={rr_br.returncode}")
 
-    print("\n[24/39] emu_plan.py / emu_run.py — M4 计划、沙箱执行与结果分类")
+    print("\n[24/40] emu_plan.py / emu_run.py — M4 计划、沙箱执行与结果分类")
     EMUPLAN = os.path.join(HERE, "emu_plan.py")
     EMURUN = os.path.join(HERE, "emu_run.py")
     q24 = os.path.join(base, "m4")
@@ -3409,7 +3409,7 @@ sys.exit(0)
           and (res_panic.get("emulation_id") != res_part.get("emulation_id")),
           f"{res_ok.get('emulation_id')} / {res_panic.get('emulation_id')}")
 
-    print("\n[25/39] adapter_qiling.py — 计划、事件过滤、证据归一化与黑板导入")
+    print("\n[25/40] adapter_qiling.py — 计划、事件过滤、证据归一化与黑板导入")
     ADAPTERQ = os.path.join(HERE, "adapter_qiling.py")
     q25 = os.path.join(base, "qiling25")
     fw25 = os.path.join(q25, "fw")
@@ -3686,7 +3686,7 @@ sys.exit(0)
     check("contracts.py：qiling-import 禁止 host_fallback=true",
           rr_bh.returncode == 1 and "宿主机" in rr_bh.stdout,
           f"rc={rr_bh.returncode}")
-    print("\n[26/39] board_scheduler.py — Fact→Intent、准入、重试、回写与阶段回退")
+    print("\n[26/40] board_scheduler.py — Fact→Intent、准入、重试、回写与阶段回退")
     SCHED = os.path.join(HERE, "board_scheduler.py")
     s26 = os.path.join(base, "scheduler26")
     os.makedirs(s26, exist_ok=True)
@@ -4310,7 +4310,7 @@ sys.exit(0)
     check("黑板：M7 全流程后 verify 通过（事件链与快照一致）",
           rr_v26.returncode == 0, rr_v26.stdout.strip()[:200])
 
-    print("\n[27/39] tool_index.py — Phase 0 工具盘点、缺口路径与安装策略")
+    print("\n[27/40] tool_index.py — Phase 0 工具盘点、缺口路径与安装策略")
     TOOL_INDEX = os.path.join(HERE, "tool_index.py")
     t27 = os.path.join(base, "toolindex27")
     os.makedirs(t27, exist_ok=True)
@@ -4503,7 +4503,7 @@ sys.exit(0)
           rr_strict.returncode == 0, f"rc={rr_strict.returncode}")
 
 
-    print("\n[28/39] 故障注入 — 并发写、CAS、原子回写、崩溃恢复与隔离默认值")
+    print("\n[28/40] 故障注入 — 并发写、CAS、原子回写、崩溃恢复与隔离默认值")
     t28 = os.path.join(base, "fault28")
     SINK28 = os.path.join(HERE, "sink_scan.py")
     os.makedirs(t28, exist_ok=True)
@@ -4834,7 +4834,7 @@ sys.exit(0)
           f"rc={rr_br.returncode}")
 
 
-    print("\n[29/39] report_lint.py — 审计简报结构、状态词与证据定位")
+    print("\n[29/40] report_lint.py — 审计简报结构、状态词与证据定位")
     t29 = os.path.join(base, "reportlint29")
     os.makedirs(t29, exist_ok=True)
     report_lint = os.path.join(HERE, "report_lint.py")
@@ -5065,7 +5065,7 @@ sys.exit(0)
           "CREDENTIAL_PLAINTEXT" not in tpl_codes29,
           f"codes={sorted(tpl_codes29)}")
 
-    print("\n[30/39] evidence_verify.py — Schema / Semantic / Artifact 三层验证")
+    print("\n[30/40] evidence_verify.py — Schema / Semantic / Artifact 三层验证")
     evidence_test = os.path.join(HERE, "evidence_verify_selftest.py")
     rr_e29 = run([evidence_test])
     check("evidence_verify：三层验证独立测试全通过",
@@ -5078,7 +5078,7 @@ sys.exit(0)
           f"stdout={len(rr_e29.stdout)} bytes")
 
 
-    print("\n[31/39] bench_real_manifest.py — 真实基准 manifest 组装（准入/哈希/分区）")
+    print("\n[31/40] bench_real_manifest.py — 真实基准 manifest 组装（准入/哈希/分区）")
     manifest_test = os.path.join(HERE, "bench_real_manifest_selftest.py")
     rr_m31 = run([manifest_test])
     check("bench_real_manifest：准入样本组装独立测试全通过",
@@ -5089,7 +5089,7 @@ sys.exit(0)
           and "[bench_real_manifest_selftest]" in rr_m31.stdout,
           f"stdout={len(rr_m31.stdout)} bytes")
 
-    print("\n[32/39] bench_firmware_ingest.py / bench_admission.py — 采集、哈希与 A–F 门禁")
+    print("\n[32/40] bench_firmware_ingest.py / bench_admission.py — 采集、哈希与 A–F 门禁")
     ingest_test = os.path.join(HERE, "bench_ingest_selftest.py")
     rr_m32 = run([ingest_test])
     m32 = re.search(r"通过:\s*(\d+)\s+失败:\s*(\d+)\s+总断言:\s*(\d+)\s+跳过:\s*(\d+)",
@@ -5110,7 +5110,7 @@ sys.exit(0)
           "Traceback" not in (rr_m32.stdout + rr_m32.stderr) and m32_ok,
           f"stdout={len(rr_m32.stdout)} bytes skip={m32_skip}")
 
-    print("\n[33/39] bench_label_review.py / bench_split_guard.py — 复核独立性与 Holdout 隔离")
+    print("\n[33/40] bench_label_review.py / bench_split_guard.py — 复核独立性与 Holdout 隔离")
     review_test = os.path.join(HERE, "bench_review_selftest.py")
     rr_m33 = run([review_test])
     check("bench_review：标签复核与 split 审计独立测试全通过",
@@ -5121,7 +5121,7 @@ sys.exit(0)
           and "PASS  audit 输出 split-audit/1.0" in rr_m33.stdout,
           f"stdout={len(rr_m33.stdout)} bytes")
 
-    print("\n[34/39] bench_real_pipeline.py — ingest → 复核 → 准入 → manifest → split → 评测")
+    print("\n[34/40] bench_real_pipeline.py — ingest → 复核 → 准入 → manifest → split → 评测")
     pipeline_test = os.path.join(HERE, "bench_real_pipeline_selftest.py")
     rr_m34 = run([pipeline_test])
     check("bench_pipeline：真实基准端到端夹具全通过",
@@ -5132,7 +5132,7 @@ sys.exit(0)
           and "[bench_real_pipeline_selftest]" in rr_m34.stdout,
           f"stdout={len(rr_m34.stdout)} bytes")
 
-    print("\n[35/39] bench_source_common.py / adapter_iotvulbench.py / adapter_iot_vulhub.py — 来源适配器")
+    print("\n[35/40] bench_source_common.py / adapter_iotvulbench.py / adapter_iot_vulhub.py — 来源适配器")
     source_test = os.path.join(HERE, "bench_source_selftest.py")
     rr_m35 = run([source_test])
     check("bench_source：两个来源适配器独立测试全通过",
@@ -5144,7 +5144,7 @@ sys.exit(0)
           and "不联网" in rr_m35.stdout,
           f"stdout={len(rr_m35.stdout)} bytes")
 
-    print("\n[36/39] delivery_gate.py — Phase 5 最终交付门禁")
+    print("\n[36/40] delivery_gate.py — Phase 5 最终交付门禁")
     delivery_test = os.path.join(HERE, "delivery_gate_selftest.py")
     rr_m36 = run([delivery_test])
     check("delivery_gate：Lint/Coverage/Evidence 组合门禁独立测试全通过",
@@ -5156,7 +5156,7 @@ sys.exit(0)
           and "[delivery_gate_selftest]" in rr_m36.stdout,
           f"stdout={len(rr_m36.stdout)} bytes")
 
-    print("\n[37/39] phase5_gate.py — Phase 5 正式入口（报告生成后自动 strict Lint）")
+    print("\n[37/40] phase5_gate.py — Phase 5 正式入口（报告生成后自动 strict Lint）")
     phase5_test = os.path.join(HERE, "phase5_gate_selftest.py")
     rr_m37 = run([phase5_test])
     check("phase5_gate：自动 Lint + Coverage + Delivery 编排独立测试全通过",
@@ -5168,7 +5168,7 @@ sys.exit(0)
           and "[phase5_gate_selftest]" in rr_m37.stdout,
           f"stdout={len(rr_m37.stdout)} bytes")
 
-    print("\n[38/39] check_docs.py — 文档链接、路由与围栏检查")
+    print("\n[38/40] check_docs.py — 文档链接、路由与围栏检查")
     doc_json = os.path.join(base, "doc-check.json")
     rr_m38 = run([os.path.join(HERE, "check_docs.py"),
                   "--root", os.path.dirname(HERE), "--json", doc_json])
@@ -5578,6 +5578,162 @@ sys.exit(0)
     check("issue_contract：预检只调用 gh 只读命令",
           bool(calls) and not non_read,
           f"calls={len(calls)} non_read={non_read[:2]}")
+
+    # ── 40. e2e dry-run 成功标准 ───────────────────────────────────────────────
+    print(f"\n[40/{NGROUPS}] e2e_dryrun_check.py — 真实固件 dry-run 产物与成功标准")
+    e2e_base = os.path.join(base, "e2e")
+    e2e_work = os.path.join(e2e_base, "fw-audit", "demo")
+    e2e_rootfs = os.path.join(e2e_work, "01-extract", "rootfs")
+    os.makedirs(e2e_rootfs, exist_ok=True)
+    fixture_files = {
+        "bin/busybox": b"\x7fELF" + b"\x00" * 60,
+        "etc/init.d/rcS": b"#!/bin/sh\n",
+        "etc/config/network": b"config interface 'lan'\n",
+        "www/index.html": b"<html></html>\n",
+    }
+    for rel, data in fixture_files.items():
+        full = os.path.join(e2e_rootfs, rel)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "wb") as fh:
+            fh.write(data)
+    firmware = os.path.join(e2e_work, "firmware.bin")
+    with open(firmware, "wb") as fh:
+        fh.write(b"e2e-fixture-firmware\n")
+    fw_sha = hashlib.sha256(open(firmware, "rb").read()).hexdigest()
+    fw_size = os.path.getsize(firmware)
+
+    def _e2e_write_json(name, obj):
+        path = os.path.join(e2e_work, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, ensure_ascii=False, indent=2)
+
+    manifest_ok = {
+        "schema": "firmware-manifest/1.0",
+        "id": "FW-E2E-DEMO",
+        "vendor": "Fixture",
+        "product": "Demo",
+        "version": "1",
+        "arch": "x86_64",
+        "image": {"path": "firmware.bin", "sha256": fw_sha, "size": fw_size},
+        "unpack": {"rootfs": "01-extract/rootfs", "tool": "fixture"},
+    }
+    tool_index = {
+        "schema": "tool-index/1.0",
+        "tool": "tool_index.py",
+        "tool_version": "1.0",
+        "generated_at": "2026-01-01T00:00:00Z",
+        "profile": "all",
+        "notes": "fixture",
+        "host": {"os": "test", "release": "1", "machine": "x86_64",
+                 "python": "3", "is_windows": False},
+        "registry": {"version": "1.0", "tools": 0, "source": "fixture"},
+        "tools": [],
+        "phases": [],
+        "summary": {"total": 0, "available": 0, "degraded": 0, "missing": 0},
+    }
+    t1 = ["bin/busybox", "etc/init.d/rcS", "etc/config/network"]
+    t3 = ["www/index.html"]
+    _e2e_write_json("00-manifest.json", manifest_ok)
+    _e2e_write_json("00-metrics.json", {
+        "image": {"path": "firmware.bin", "sha256": fw_sha, "size": fw_size}
+    })
+    _e2e_write_json("00-tool-index.json", tool_index)
+    with open(os.path.join(e2e_work, "00-scope.md"), "w", encoding="utf-8") as fh:
+        fh.write("# scope\n\nSHA256: `" + fw_sha + "`\n")
+    _e2e_write_json("01-manifest.json", {
+        "rootfs_ok": True,
+        "attempts": [{"tool": "fixture", "verdict": "success"}],
+        "final": {"rootfs_dir": "01-extract/rootfs"},
+    })
+    _e2e_write_json("02-tiering.json", {
+        "rootfs_analysis": {
+            "file_count": 4,
+            "tiering": {
+                "t1_list": t1,
+                "t2_list": [],
+                "t3_list": t3,
+                "skip_list": [],
+                "ealoc_total": 10,
+                "agents": 1,
+            },
+        }
+    })
+    plan_rows = "\n".join(
+        f"| [ ] | `{name}` | {tier} | 1 |"
+        for name, tier in [(x, "T1") for x in t1] + [(x, "T3") for x in t3]
+    )
+    with open(os.path.join(e2e_work, "03-audit-plan.md"), "w", encoding="utf-8") as fh:
+        fh.write("# plan\n\n| 完成 | 文件 | Tier | text_kb |\n|---|---|---|---|\n"
+                 + plan_rows + "\n")
+    _e2e_write_json("20-tasks.json", {
+        "schema": "audit-task/1.0",
+        "task_id": "AT-E2E-DEMO",
+        "manifest_id": "FW-E2E-DEMO",
+        "profile": "strict",
+        "scope": {"t1_count": 3, "t2_count": 0, "skip_count": 0,
+                  "ealb_total": 10},
+        "agents": 1,
+        "created_at": "2026-01-01T00:00:00Z",
+    })
+    _e2e_write_json("10-layer1-sinks.json", {
+        "findings": [],
+        "scan_integrity": {
+            "complete": True,
+            "verdict": "complete",
+            "files_scanned": 4,
+            "files_partial": 0,
+            "walk_errors": [],
+        },
+        "engine_status": {"verdict": "skipped"},
+    })
+
+    e2e_out = os.path.join(e2e_base, "e2e.json")
+    e2e_cmd = [os.path.join(HERE, "e2e_dryrun_check.py"),
+               "--workspace", e2e_work, "--firmware", firmware, "--json", e2e_out]
+    e2e_run = run(e2e_cmd)
+    e2e_doc = json.load(open(e2e_out, encoding="utf-8")) if os.path.isfile(e2e_out) else {}
+    check("e2e_dryrun_check：合法 Phase 0–2/Layer 1 产物通过",
+          e2e_run.returncode == 0 and e2e_doc.get("ok") is True
+          and e2e_doc.get("verdict") == "pass"
+          and (e2e_doc.get("summary") or {}).get("failed") == 0,
+          f"rc={e2e_run.returncode} verdict={e2e_doc.get('verdict')} "
+          f"failed={(e2e_doc.get('summary') or {}).get('failed')}")
+
+    bad_manifest = dict(manifest_ok)
+    bad_manifest["image"] = dict(manifest_ok["image"])
+    bad_manifest["image"]["sha256"] = "0" * 64
+    _e2e_write_json("00-manifest.json", bad_manifest)
+    e2e_bad_out = os.path.join(e2e_base, "e2e-bad.json")
+    e2e_bad = run([
+        os.path.join(HERE, "e2e_dryrun_check.py"),
+        "--workspace", e2e_work, "--firmware", firmware, "--json", e2e_bad_out,
+    ])
+    bad_doc = json.load(open(e2e_bad_out, encoding="utf-8")) if os.path.isfile(e2e_bad_out) else {}
+    bad_hash = next(
+        (c for c in bad_doc.get("checks", []) if c.get("id") == "firmware-hash-size"),
+        {},
+    )
+    check("e2e_dryrun_check：固件哈希不符时拒绝",
+          e2e_bad.returncode == 1 and bad_doc.get("ok") is False
+          and bad_hash.get("ok") is False,
+          f"rc={e2e_bad.returncode} hash_check={bad_hash.get('ok')}")
+    _e2e_write_json("00-manifest.json", manifest_ok)
+
+    os.makedirs(os.path.join(e2e_rootfs, "usr/lib/pkg_extract"), exist_ok=True)
+    e2e_nested_out = os.path.join(e2e_base, "e2e-nested.json")
+    e2e_nested = run([
+        os.path.join(HERE, "e2e_dryrun_check.py"),
+        "--workspace", e2e_work, "--firmware", firmware, "--json", e2e_nested_out,
+    ])
+    nested_doc = json.load(open(e2e_nested_out, encoding="utf-8")) if os.path.isfile(e2e_nested_out) else {}
+    clean_check = next(
+        (c for c in nested_doc.get("checks", []) if c.get("id") == "rootfs-clean"),
+        {},
+    )
+    check("e2e_dryrun_check：递归展开的 *_extract 目录被拒绝",
+          e2e_nested.returncode == 1 and clean_check.get("ok") is False,
+          f"rc={e2e_nested.returncode} rootfs_clean={clean_check.get('ok')}")
 
     print()
     if FAILS:

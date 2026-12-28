@@ -10,6 +10,7 @@
 | [README.md](../README.md) | 人类入口 |
 | [GLOSSARY.md](../GLOSSARY.md) | 领域术语与权威来源 |
 | [ROADMAP.md](../ROADMAP.md) | 里程碑与能力边界 |
+| docs/audits/ | 真实固件 dry-run、缺口审计与整改证据 |
 | docs/adr/ | 关键架构决策记录 |
 | references/ | 按任务加载的专业文档 |
 | scripts/ | 全部可执行工具（Python 标准库为主） |
@@ -27,6 +28,7 @@
 | 证据 | [evidence_verify.py](../scripts/evidence_verify.py) | confirmed 前验证 |
 | 门禁 | [coverage_gate.py](../scripts/coverage_gate.py)、[report_lint.py](../scripts/report_lint.py)、[delivery_gate.py](../scripts/delivery_gate.py)、[phase5_gate.py](../scripts/phase5_gate.py) | Phase 5 |
 | 基准 | [bench_eval.py](../scripts/bench_eval.py) 与 bench_* 工具链 | 评测 |
+| 评测 | [e2e_dryrun_check.py](../scripts/e2e_dryrun_check.py) | 真实固件 Phase 0–2/Layer 1 dry-run 产物校验 |
 | 自检 | [selftest.py](../scripts/selftest.py)、[exec_paths.py](../scripts/exec_paths.py) | 开发验证 |
 
 ## 3. 契约
@@ -48,13 +50,13 @@ python scripts/selftest.py
 python scripts/exec_paths.py --root scripts --json /tmp/exec-paths.json
 ```
 
-selftest 当前 39 组、503 条断言。每组独立目录，失败会保留现场。新增脚本若调用子进程，必须在 [exec_paths.py](../scripts/exec_paths.py) 的 KNOWN 登记分类，否则 unclassified 会失败。Windows 没有文件 symlink 权限时，文件 symlink 子项会显式打印 SKIP，不算作通过。
+selftest 当前 40 组、506 条断言。每组独立目录，失败会保留现场。新增脚本若调用子进程，必须在 [exec_paths.py](../scripts/exec_paths.py) 的 KNOWN 登记分类，否则 unclassified 会失败。Windows 没有文件 symlink 权限时，文件 symlink 子项会显式打印 SKIP，不算作通过。第 40 组用合成固件夹具验证 [e2e_dryrun_check.py](../scripts/e2e_dryrun_check.py) 的正例、哈希不符和递归 `*_extract` 污染负例。
 
 独立测试：[evidence_verify_selftest.py](../scripts/evidence_verify_selftest.py)（179）、[bench_ingest_selftest.py](../scripts/bench_ingest_selftest.py)（153）、[bench_review_selftest.py](../scripts/bench_review_selftest.py)（49）、[bench_real_pipeline_selftest.py](../scripts/bench_real_pipeline_selftest.py)（24）、[bench_source_selftest.py](../scripts/bench_source_selftest.py)（18）、[delivery_gate_selftest.py](../scripts/delivery_gate_selftest.py)（70）、[phase5_gate_selftest.py](../scripts/phase5_gate_selftest.py)（41）。它们由主 selftest 调用。
 
 ## 5. 文档检查
 
-`python scripts/check_docs.py` 检查仓库内全部 Markdown（跳过以 . 开头的目录和文件）的本地链接与真实路径边界（symlink/junction 越界报 LINK_ESCAPE，包括未被链接引用的目录）、references 引用、12 篇必需 Reference、代码围栏和 SKILL 关键不变量；输出 doc-check/1.0，退出 0/1/2。主 selftest 第 38 组同时验证通过路径、新增文档范围、GLOSSARY/ADR 防漂移与坏链接/越界负例。第 39 组运行 issue tracker 离线契约：manifest 校验、issue-tracker.md 命令双向同步，以及 fake gh 的预检/权限/回读测试。
+`python scripts/check_docs.py` 检查仓库内全部 Markdown（跳过以 . 开头的目录和文件）的本地链接与真实路径边界（symlink/junction 越界报 LINK_ESCAPE，包括未被链接引用的目录）、references 引用、12 篇必需 Reference、代码围栏和 SKILL 关键不变量；输出 doc-check/1.0，退出 0/1/2。主 selftest 第 38 组同时验证通过路径、新增文档范围、GLOSSARY/ADR 防漂移与坏链接/越界负例。第 39 组运行 issue tracker 离线契约：manifest 校验、issue-tracker.md 命令双向同步，以及 fake gh 的预检/权限/回读测试。第 40 组校验真实固件 dry-run 的 Phase 0–2/Layer 1 成功标准。
 
 selftest 第 14 组解析文档中带 bash 标记的命令块，核对脚本与 --flag 是否存在。写文档时：
 

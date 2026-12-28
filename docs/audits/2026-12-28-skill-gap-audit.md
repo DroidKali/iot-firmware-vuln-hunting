@@ -10,7 +10,7 @@
 ## 方法与复现
 
 1. 通读 [SKILL.md](../../SKILL.md)、[README.md](../../README.md)、[references/phase-workflow.md](../../references/phase-workflow.md)、`coverage_gate.py`、`phase5_gate.py`、`delivery_gate.py`、`report_lint.py` 与 [ROADMAP.md](../../ROADMAP.md) 的边界说明。
-2. `python scripts/selftest.py`：39 组 / 482 条断言全部通过——以下问题都不在现有断言覆盖范围内。
+2. 审计开始时 `python scripts/selftest.py`：39 组 / 482 条断言全部通过；完成本轮修复后为 40 组 / 506 条——以下问题均不在审计开始时的断言覆盖范围内。
 3. 探针 A：仅给 `--plan`/`--verified` 运行 `python scripts/coverage_gate.py --profile strict`，退出码 1（缺 `--layer1` 触发「必需检查未执行」，G4 也因缺 `--entrypoints` 失败）。
 4. 探针 B：`30-findings-verified.md` 只写 `### NOT_FOUND: bin/busybox`（无语义正文）时，T1 覆盖率报 100% PASS。
 
@@ -30,7 +30,7 @@
 | G-10 | P2 | 文档命令校验只查 flag 存在性，不查命令可运行性与产物名一致性 | 已修 |
 | G-11 | P2 | 停止条件、阶段表在 `SKILL.md` 与 `phase-workflow.md` 重复维护，已出现漂移（见 G-02） | 已修 |
 | G-12 | P2 | 未建立 `GLOSSARY.md`/ADR；仓库约定允许缺失，但术语密度高 | 已修 |
-| G-13 | P2 | 无 skill 级端到端评测（只有脚本/文档契约断言） | 待办 |
+| G-13 | P2 | 无 skill 级端到端评测（只有脚本/文档契约断言） | 已修 |
 | G-14 | P3 | 真实固件基准未建立；Phase 5 未在真实审计报告上运行 | 待办 |
 | G-15 | P3 | 动态验证只证到 Qiling 单 applet / L2–L3；L4–L7 无真实记录 | 待办 |
 | G-16 | P3 | fuzz 仅有方法论文档，没有 runner / 结果契约 / adapter | 待办 |
@@ -66,6 +66,7 @@
 - **G-10**：[selftest.py](../../scripts/selftest.py) 第 14 组现在也扫描 README 的缩进代码块，并新增「Phase 5 文档命令包含 strict 必需输入」「文档不再使用旧产物名 20-candidates.jsonl」两项断言；断言总数 482 → 486。
 - **G-11**：阶段目标/动作/产物/退出条件只在 [phase-workflow.md](../../references/phase-workflow.md) 维护，[SKILL.md](../../SKILL.md) §3 只保留阶段边界与运行硬规则并链接过去；停止条件只在 SKILL §10 维护，phase-workflow 改为链接；[selftest.py](../../scripts/selftest.py) 第 14 组增加 2 条防漂移断言（498 → 500）。
 - **G-12**：新增 [GLOSSARY.md](../../GLOSSARY.md) 收录高频领域术语并为每条绑定权威来源，补 4 篇 [ADR](../adr/) 记录证据强绑定、strict fail-closed、真实基准边界与事件日志/租约隔离；[selftest.py](../../scripts/selftest.py) 第 38 组增加 3 条防漂移断言（500 → 503）。
+- **G-13**：用 OpenWrt 25.12.6 x86-64 官方镜像完成 Phase 0–2、Layer 1 与 Phase 5 fail-closed dry-run，记录真实命令、产物、失败点与人工介入点；新增 [2026-12-28-skill-e2e-dryrun.md](2026-12-28-skill-e2e-dryrun.md) 和 [e2e_dryrun_check.py](../../scripts/e2e_dryrun_check.py)，并在 [selftest.py](../../scripts/selftest.py) 第 40 组增加 3 条正负例断言（503 → 506）。
 
 ## P0：文档与门禁不可对齐
 
@@ -143,6 +144,7 @@
 
 - 证据：482 条断言测脚本与文档契约，不测"一个干净 agent 只读 SKILL.md 能否走完 Phase 0–5"。
 - 验收：选一个真实固件做端到端 dry-run，记录命令、产物与失败点。
+- 实现（2026-12-28）：选用 OpenWrt 25.12.6 x86-64 generic squashfs combined EFI 官方镜像（SHA256 `61a55050…`，无漏洞标签），执行 Phase 0–2 与 Layer 1，记录 `unblob` 递归污染、`unsquashfs` 设备节点失败、`sasquatch` 干净提取和工具缺失；Phase 5 在未完成人工审计时以 9 项 Coverage 检查失败和 `EVIDENCE_REQUIRED` 阻断，未伪造 Finding/NOT_FOUND。可重复校验脚本验证 manifest/audit-task 契约、哈希、rootfs 清洁度、tier/计划覆盖、Layer 1 完整性与阶段契约；详细记录见 [dry-run 评测](2026-12-28-skill-e2e-dryrun.md)。
 
 ## P3：能力闭环（ROADMAP 已承认）
 
