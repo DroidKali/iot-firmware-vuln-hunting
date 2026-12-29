@@ -143,6 +143,15 @@ def _mtime_iso(path: str) -> str:
         .isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
+def _stable_mtime(path: Optional[str]) -> str:
+    if isinstance(path, str) and path and os.path.isfile(path):
+        try:
+            return _mtime_iso(path)
+        except OSError:
+            pass
+    return "1970-01-01T00:00:00Z"
+
+
 def _artifact(path: str) -> Dict[str, Any]:
     return {"path": os.path.abspath(path), "sha256": file_sha256(path),
             "size": os.path.getsize(path)}
@@ -610,7 +619,8 @@ def _evidence_run(plan: Dict[str, Any], source_path: str,
             "artifact": (artifact or {}).get("sha256")}),
         "run_id": plan.get("run_id"),
         "firmware_sha256": plan.get("firmware_sha256"),
-        "type": "fuzzing", "observed_at": utc_now(), "status": ev_status,
+        "type": "fuzzing", "observed_at": _stable_mtime(source_path),
+        "status": ev_status,
         "source": src, "artifact": artifact,
         "event": {"type": "run", "trigger": False,
                   "args": {"outcome": outcome, "status": status,
@@ -626,7 +636,8 @@ def _evidence_crash(plan: Dict[str, Any], crash: Dict[str, Any]) -> Dict[str, An
             "run": plan.get("run_id"), "crash": crash.get("crash_id")}),
         "run_id": plan.get("run_id"),
         "firmware_sha256": plan.get("firmware_sha256"),
-        "type": "fuzzing", "observed_at": utc_now(), "status": "parsed",
+        "type": "fuzzing", "observed_at": _stable_mtime(crash.get("path")),
+        "status": "parsed",
         "source": {"type": "dynamic", "tool": "afl++",
                    "path": crash.get("path")},
         "artifact": {
@@ -656,7 +667,8 @@ def _evidence_failure(plan: Dict[str, Any], failure: Dict[str, Any],
             "run": plan.get("run_id"), "failure": failure}),
         "run_id": plan.get("run_id"),
         "firmware_sha256": plan.get("firmware_sha256"),
-        "type": "fuzzing", "observed_at": utc_now(), "status": "parsed",
+        "type": "fuzzing", "observed_at": _stable_mtime(source_path),
+        "status": "parsed",
         "source": src,
         "artifact": _artifact(source_path)
         if source_path and os.path.isfile(source_path) else None,
@@ -675,7 +687,7 @@ def _fact_target(plan: Dict[str, Any], evidence_id: str) -> Dict[str, Any]:
             "run": plan.get("run_id"), "sha": target.get("sha256")}),
         "run_id": plan.get("run_id"),
         "firmware_sha256": plan.get("firmware_sha256"),
-        "type": "file", "observed_at": utc_now(),
+        "type": "file", "observed_at": _stable_mtime(target.get("host_path")),
         "value": {"path": target.get("host_path"),
                   "container_path": target.get("container_path"),
                   "sha256": target.get("sha256")},
@@ -687,7 +699,8 @@ def _fact_target(plan: Dict[str, Any], evidence_id: str) -> Dict[str, Any]:
 
 def _fact_run(plan: Dict[str, Any], evidence_refs: List[str], outcome: str,
               status: str, crash_count: int, rc: Optional[int],
-              failure: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+              failure: Optional[Dict[str, Any]],
+              observed_at: str) -> Dict[str, Any]:
     value: Dict[str, Any] = {
         "outcome": outcome, "status": status, "backend": "afl++",
         "crash_count": crash_count, "sandbox_exit_code": rc,
@@ -701,7 +714,7 @@ def _fact_run(plan: Dict[str, Any], evidence_refs: List[str], outcome: str,
             "outcome": outcome, "status": status}),
         "run_id": plan.get("run_id"),
         "firmware_sha256": plan.get("firmware_sha256"),
-        "type": "stage", "observed_at": utc_now(), "value": value,
+        "type": "stage", "observed_at": observed_at, "value": value,
         "evidence_refs": evidence_refs,
         "source": {"type": "dynamic", "tool": "afl++",
                    "path": (plan.get("execution") or {}).get("target")},
@@ -709,14 +722,14 @@ def _fact_run(plan: Dict[str, Any], evidence_refs: List[str], outcome: str,
 
 
 def _fact_crash(plan: Dict[str, Any], crash: Dict[str, Any],
-                evidence_id: str) -> Dict[str, Any]:
+                evidence_id: str, observed_at: str) -> Dict[str, Any]:
     return {
         "schema": "fact/1.0",
         "fact_id": "F-FZ-CRASH-" + short_hash({
             "run": plan.get("run_id"), "crash": crash.get("crash_id")}),
         "run_id": plan.get("run_id"),
         "firmware_sha256": plan.get("firmware_sha256"),
-        "type": "other", "observed_at": utc_now(),
+        "type": "other", "observed_at": observed_at,
         "value": {"observation": "fuzz-crash",
                   "crash_id": crash.get("crash_id"),
                   "sha256": crash.get("sha256"),
@@ -899,8 +912,11 @@ def build_import(plan: Dict[str, Any], runner: Dict[str, Any],
         outcome = "no-crash-observed"
         status = "SUCCESS"
 
-    started = sandbox.get("started_at") or runner.get("started_at") or utc_now()
-    finished = sandbox.get("finished_at") or runner.get("finished_at") or utc_now()
+    fallback_time = _stable_mtime(runner_path or sandbox_path or crash_dir)
+    started = (sandbox.get("started_at") or runner.get("started_at")
+               or fallback_time)
+    finished = (sandbox.get("finished_at") or runner.get("finished_at")
+                or fallback_time)
     image = (sandbox.get("image")
              or (plan.get("runtime") or {}).get("image")
              or DEFAULT_IMAGE)
@@ -931,14 +947,15 @@ def build_import(plan: Dict[str, Any], runner: Dict[str, Any],
     for crash in crashes:
         crash_ev = _evidence_crash(plan, crash)
         evidence.append(crash_ev)
-        facts.append(_fact_crash(plan, crash, crash_ev["evidence_id"]))
+        facts.append(_fact_crash(plan, crash, crash_ev["evidence_id"],
+                                 crash_ev["observed_at"]))
         run_refs.append(crash_ev["evidence_id"])
     if failure:
         failure_ev = _evidence_failure(plan, failure, runner_path or sandbox_path)
         evidence.append(failure_ev)
         run_refs.append(failure_ev["evidence_id"])
     facts.append(_fact_run(plan, run_refs, outcome, status, len(crashes),
-                           rc, failure))
+                           rc, failure, run_ev["observed_at"]))
 
     limitations = list(plan.get("limitations") or [])
     limitations.extend([

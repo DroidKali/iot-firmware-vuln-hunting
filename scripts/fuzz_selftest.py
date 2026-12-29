@@ -154,6 +154,7 @@ def main() -> int:
         target = os.path.join(target_dir, "parser")
         with open(target, "wb") as fh:
             fh.write(b"SYNTHETIC")
+        os.utime(target, (1700000000, 1700000000))
         with open(os.path.join(seeds, "a"), "wb") as fh:
             fh.write(b"seed-a")
         with open(os.path.join(seeds, "b"), "wb") as fh:
@@ -306,6 +307,19 @@ def main() -> int:
               and ((import_bl.get("result") or {}).get("failure") or {}).get("category")
               == "tool-unavailable",
               f"rc={rr_bl.returncode} doc={import_bl.get('status')}")
+        target_ev = next(
+            (row for row in import_bl.get("evidence") or []
+             if str(row.get("evidence_id") or "").startswith("E-FZ-TGT-")),
+            {})
+        target_fact = next(
+            (row for row in import_bl.get("facts") or []
+             if str(row.get("fact_id") or "").startswith("F-FZ-TGT-")),
+            {})
+        check("adapter_fuzz：静态目标 Fact 取文件 mtime，重复解析不漂移",
+              target_ev.get("observed_at") == "2023-11-14T22:13:20Z"
+              and target_fact.get("observed_at") == "2023-11-14T22:13:20Z",
+              f"ev={target_ev.get('observed_at')} "
+              f"fact={target_fact.get('observed_at')}")
 
         timeout_sandbox = os.path.join(base, "sandbox-timeout.json")
         write_json(timeout_sandbox, {
