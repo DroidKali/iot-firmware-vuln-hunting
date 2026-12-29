@@ -6,6 +6,10 @@
 
 ## Agent 约定
 
+### Git 推送
+
+`git push` 失败时先做一次只读诊断；仍无法连接 GitHub，就保留本地提交并说明情况，由用户手动推送。GitHub API 用于 issue 操作，不用于重建或改写 Git 提交。
+
 ### Issue tracker
 
 GitHub Issues（`DroidKali/iot-firmware-vuln-hunting`），默认使用 `gh` CLI 操作；没有 CLI 时的授权替代通道与前置检查见 [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)。

@@ -27,7 +27,7 @@
 - **统计未关闭的 blocker**：`gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by`（只计 open 的 blocker；0 表示可以开工）。`gh issue view <n> --json blockedBy` 也会列出已关闭的 blocker，需要过滤：`--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'`。
 - **评论 issue**：`gh issue comment <number> --body "..."`。
 - **加 / 删标签**：`gh issue edit <number> --add-label "..."` / `gh issue edit <number> --remove-label "..."`。
-- **关闭**：先用 `gh issue comment <number> --body "..."` 发说明，再 `gh issue close <number>`。对已关闭的 issue，`gh issue close --comment` 会丢掉评论但依然退出 0。
+- **关闭**：先用 `gh issue comment <number> --body "..."` 发说明，再 `gh issue close <number>`。对已关闭的 issue，`gh issue close --comment` 会丢掉评论但依然退出 0。若该 issue 对应审计表中的条目，关闭后同步审计文档状态与父跟踪 issue，并按写后回读确认；不能只关闭 issue。
 
 `gh` 会根据 `git remote -v` 推断仓库；在 clone 里运行时它会自动这么做。写操作前仍必须显式确认目标仓库，不能依赖默认推断。
 

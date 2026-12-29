@@ -85,6 +85,7 @@ selftest 第 14 组解析文档中带 bash 标记的命令块，核对脚本与 
 - 没有临时日志、build/、__pycache__；
 - git diff 不含无意改动；
 - CHANGELOG/ROADMAP 的能力状态与实际一致。
+- 高风险或多文件 diff 在提交前做一次独立复核：Spec（是否完整实现 issue/spec）与 Standards（是否符合仓库约定）；环境提供 `/code-review` 时直接运行它。
 
 ## 9. 禁止事项
 
