@@ -36,7 +36,7 @@
 执行分两层：
 
 - **宏观流水线 Phase 0–5**：定界 → 解包 → 分层 → 复核 → 静态 → 动态 → 门禁。
-- **黑板调度**：Fact 触发 Intent，按规则排序、准入、执行、回写；不能跳过阶段或绕过门禁。
+- **黑板调度**：Fact 触发 Intent，按规则排序、准入、执行、回写；多个 worker 可并发处理不同 Intent，同一 Intent 由租约与 fence 互斥；不能跳过阶段或绕过门禁。
 
     Phase 0  范围 / 工具 / 度量
     Phase 1  侦察 / 解包 / rootfs_ok
@@ -97,7 +97,7 @@
 
     python scripts/selftest.py
 
-当前 40 组、515 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。Phase 0–2/Layer 1 产物可用 `python scripts/e2e_dryrun_check.py --workspace <dir> --firmware <image>` 复核。
+当前 40 组、516 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。Phase 0–2/Layer 1 产物可用 `python scripts/e2e_dryrun_check.py --workspace <dir> --firmware <image>` 复核。
 
 ### 2. 盘点工具
 
@@ -174,6 +174,7 @@ Coverage 的 strict 档位默认要求 `--manifest` 与 `--audit-task`。phase5_
 |---|---|---|
 | 黑板 | Fact/Candidate/Intent 事件、快照、哈希链 | [references/blackboard.md](references/blackboard.md) |
 | 调度 | 规则生成 Intent、租约、重试、回溯 | [references/scheduler.md](references/scheduler.md) |
+| 多 Agent 协同 | 咨询式派单、分片候选合并、覆盖汇总 | [references/multi-agent.md](references/multi-agent.md) |
 | 沙箱 | 不可信固件唯一执行入口，fail-closed | [references/dynamic-analysis.md](references/dynamic-analysis.md) |
 | 仿真 | QEMU 整机、Qiling 单二进制、能力 L1–L7 | [references/emulation-capability.md](references/emulation-capability.md) |
 | 证据 | supports 判据、产物三层验证 | [references/evidence-contracts.md](references/evidence-contracts.md) |
@@ -207,6 +208,7 @@ Agent 执行者：
 | 动态验证 | [references/dynamic-analysis.md](references/dynamic-analysis.md) |
 | 覆盖与门禁 | [references/coverage-gate.md](references/coverage-gate.md) |
 | 黑板/调度 | [references/blackboard.md](references/blackboard.md)、[references/scheduler.md](references/scheduler.md) |
+| 多 Agent 协同 | [references/multi-agent.md](references/multi-agent.md) |
 | 证据/报告 | [references/evidence-contracts.md](references/evidence-contracts.md)、[references/report-lint.md](references/report-lint.md) |
 | 基准 | [references/benchmark.md](references/benchmark.md) |
 | 排错 | [references/troubleshooting.md](references/troubleshooting.md) |
@@ -234,7 +236,7 @@ Agent 执行者：
 - 仿真 L1–L4 有真实记录；L3/L4 目前只覆盖 Malta 通用内核下的真实 nginx 服务，
   不等于任意服务或厂商原机可接管，L5–L7 仍未验证。
 - Qiling 对 musl 动态加载器、多线程、信号支持有限，失败要分类记录。
-- Scheduler 是单 Agent 串行，无并发 Planner 或跨进程心跳守护。
+- Scheduler 支持多 worker 并发处理不同 Intent；同一 Intent 同时只有一个租约持有者。没有跨机队列、抢占式调度或分布式锁。
 - fsync 故障注入是模拟，不是真实断电测试。
 - Windows 原生只保证 Python 脚本；固件工具链建议 Docker/WSL/Linux。
 

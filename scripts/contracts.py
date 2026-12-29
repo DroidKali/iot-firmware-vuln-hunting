@@ -75,6 +75,10 @@ SUPPORTED: Dict[str, List[str]] = {
     # ── M7 动态调度：确定性规则与执行结果 ────────────────────────────────
     "scheduler-rules": ["scheduler-rules/1.0"],
     "scheduler-result": ["scheduler-result/1.1", "scheduler-result/1.0"],
+    # ── G-18 多 Agent 协同：咨询式派单、分片合并与覆盖汇总 ────────────────
+    "multiagent-dispatch": ["multiagent-dispatch/1.0"],
+    "multiagent-merge": ["multiagent-merge/1.0"],
+    "multiagent-coverage": ["multiagent-coverage/1.0"],
     # ── Phase 0 工具索引：版本探测、能力缺口与安装/降级路径 ────────────────
     "tool-index": ["tool-index/1.0"],
     # ── Phase 5 最终交付：Report Lint + Coverage + Evidence 综合记录 ────────
@@ -1378,6 +1382,201 @@ def validate_scheduler_result(obj: Any) -> List[Dict[str, str]]:
     if status in ("SUCCESS", "PARTIAL") and not evidence and not facts:
         _err(out, "result", "RESULT_NO_OUTPUT",
              "成功/部分成功的结果必须至少产生一条 Evidence 或 Fact")
+    return out
+
+
+def validate_multiagent_dispatch(obj: Any) -> List[Dict[str, str]]:
+    """MultiAgentDispatch：建议分配不是租约，必须明确 claim_required。"""
+    out: List[Dict[str, str]] = []
+    if not _schema(out, obj, "dispatch", "multiagent-dispatch"):
+        return out
+    for key in ("advisory", "claim_required"):
+        if obj.get(key) is not True:
+            _err(out, f"dispatch.{key}", "BAD_VALUE",
+                 f"{key} 必须为 true；派单不能冒充执行权")
+    _req(out, obj, "dispatch", "run_id", str)
+    _hex(out, obj, "dispatch", "firmware_sha256")
+    _req(out, obj, "dispatch", "generated_at", str)
+    workers = _str_list(out, obj, "dispatch", "workers")
+    worker_set = set(workers)
+    for key in ("ready_total", "assigned", "unassigned"):
+        value = obj.get(key)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            _err(out, f"dispatch.{key}", "BAD_VALUE", "必须是非负整数")
+    assigned = 0
+    rows = _list_of_dicts(out, obj, "dispatch", "assignments")
+    assigned_workers = set()
+    for index, row in enumerate(rows):
+        sub = f"dispatch.assignments[{index}]"
+        _req(out, row, sub, "worker", str)
+        worker = row.get("worker")
+        if isinstance(worker, str):
+            if worker not in worker_set:
+                _err(out, f"{sub}.worker", "UNKNOWN_WORKER",
+                     f"分配里的 worker 未在 workers 中声明：{worker!r}")
+            if worker in assigned_workers:
+                _err(out, f"{sub}.worker", "DUPLICATE_ID",
+                     f"同一 worker 出现多个分配项：{worker!r}")
+            assigned_workers.add(worker)
+        intents = _list_of_dicts(out, row, sub, "intents")
+        if not intents:
+            _err(out, f"{sub}.intents", "EMPTY", "分配项必须至少含一个 Intent")
+        for j, intent in enumerate(intents):
+            intent_sub = f"{sub}.intents[{j}]"
+            _req(out, intent, intent_sub, "intent_id", str)
+            _req(out, intent, intent_sub, "type", str)
+            _req(out, intent, intent_sub, "state", str)
+            assigned += 1
+    if isinstance(obj.get("assigned"), int) \
+            and not isinstance(obj.get("assigned"), bool) \
+            and assigned != obj.get("assigned"):
+        _err(out, "dispatch.assigned", "COUNT_MISMATCH",
+             "assigned 必须等于 assignments 中的 Intent 总数")
+    ready_total = obj.get("ready_total")
+    unassigned = obj.get("unassigned")
+    if isinstance(ready_total, int) and not isinstance(ready_total, bool) \
+            and isinstance(unassigned, int) and not isinstance(unassigned, bool) \
+            and isinstance(obj.get("assigned"), int) \
+            and not isinstance(obj.get("assigned"), bool) \
+            and ready_total != obj.get("assigned") + unassigned:
+        _err(out, "dispatch.ready_total", "COUNT_MISMATCH",
+             "ready_total 必须等于 assigned + unassigned")
+    return out
+
+
+def validate_multiagent_merge(obj: Any) -> List[Dict[str, str]]:
+    """MultiAgentMerge：分片缺失/冲突必须在报告里显式可见。"""
+    out: List[Dict[str, str]] = []
+    if not _schema(out, obj, "merge", "multiagent-merge"):
+        return out
+    if not isinstance(obj.get("ok"), bool):
+        _err(out, "merge.ok", "BAD_TYPE", "ok 必须是布尔值")
+    _enum(out, obj, "merge", "status", ("complete", "incomplete", "conflict"))
+    _req(out, obj, "merge", "generated_at", str)
+    tiering = obj.get("tiering")
+    if not isinstance(tiering, dict):
+        _err(out, "merge.tiering", "MISSING", "tiering 必须是对象")
+    else:
+        _req(out, tiering, "merge.tiering", "path", str)
+        _hex(out, tiering, "merge.tiering", "sha256")
+        _opt_int(out, tiering, "merge.tiering", "shards", minimum=1)
+    inputs = _list_of_dicts(out, obj, "merge", "inputs")
+    if not inputs:
+        _err(out, "merge.inputs", "EMPTY", "inputs 不能为空")
+    for index, row in enumerate(inputs):
+        sub = f"merge.inputs[{index}]"
+        _req(out, row, sub, "shard_id", str)
+        _enum(out, row, sub, "status", ("complete", "missing", "invalid"))
+        if row.get("path") is not None:
+            _opt_str(out, row, sub, "path")
+        if row.get("sha256") is not None:
+            _opt_hex(out, row, sub, "sha256")
+        _opt_int(out, row, sub, "candidates", minimum=0)
+        if not isinstance(row.get("errors"), list):
+            _err(out, f"{sub}.errors", "BAD_TYPE", "errors 必须是数组")
+    coverage = obj.get("coverage")
+    if not isinstance(coverage, dict):
+        _err(out, "merge.coverage", "MISSING", "coverage 必须是对象")
+    else:
+        _enum(out, coverage, "merge.coverage", "status",
+              ("complete", "incomplete"))
+        for key in ("total_shards", "complete_shards", "missing_shards",
+                    "invalid_shards", "expected_files"):
+            _opt_int(out, coverage, "merge.coverage", key, minimum=0)
+        rate = coverage.get("complete_rate")
+        if not isinstance(rate, (int, float)) or isinstance(rate, bool) \
+                or rate < 0 or rate > 1:
+            _err(out, "merge.coverage.complete_rate", "BAD_VALUE",
+                 "complete_rate 必须在 0..1")
+    if not isinstance(obj.get("conflicts"), list):
+        _err(out, "merge.conflicts", "BAD_TYPE", "conflicts 必须是数组")
+    _opt_int(out, obj, "merge", "duplicates", minimum=0)
+    counts = obj.get("candidates")
+    if not isinstance(counts, dict):
+        _err(out, "merge.candidates", "MISSING", "candidates 必须是对象")
+    else:
+        for key in ("input", "output", "collapsed"):
+            _opt_int(out, counts, "merge.candidates", key, minimum=0)
+    if obj.get("ok") is True:
+        if obj.get("status") != "complete":
+            _err(out, "merge.status", "STATUS_MISMATCH",
+                 "ok=true 时 status 必须为 complete")
+        output = obj.get("output")
+        if not isinstance(output, dict):
+            _err(out, "merge.output", "MISSING", "成功合并必须记录输出")
+        else:
+            _req(out, output, "merge.output", "path", str)
+            _hex(out, output, "merge.output", "sha256")
+            _opt_int(out, output, "merge.output", "candidates", minimum=0)
+    if obj.get("ok") is False and not obj.get("errors"):
+        _err(out, "merge.errors", "MISSING",
+             "失败报告必须给出 errors，不能只写 ok=false")
+    return out
+
+
+def validate_multiagent_coverage(obj: Any) -> List[Dict[str, str]]:
+    """MultiAgentCoverage：调度覆盖与分片覆盖分开，不能冒充最终审计覆盖。"""
+    out: List[Dict[str, str]] = []
+    if not _schema(out, obj, "coverage", "multiagent-coverage"):
+        return out
+    if not isinstance(obj.get("ok"), bool):
+        _err(out, "coverage.ok", "BAD_TYPE", "ok 必须是布尔值")
+    _req(out, obj, "coverage", "generated_at", str)
+    _req(out, obj, "coverage", "run_id", str)
+    _hex(out, obj, "coverage", "firmware_sha256")
+    _enum(out, obj, "coverage", "status",
+          ("complete", "partial", "incomplete"))
+    tasks = obj.get("tasks")
+    if not isinstance(tasks, dict):
+        _err(out, "coverage.tasks", "MISSING", "tasks 必须是对象")
+    else:
+        _enum(out, tasks, "coverage.tasks", "status",
+              ("empty", "in-progress", "partial", "complete"))
+        for key in ("total", "terminal", "ready", "waiting", "blocked"):
+            _opt_int(out, tasks, "coverage.tasks", key, minimum=0)
+        for key in ("completion_rate", "success_rate"):
+            rate = tasks.get(key)
+            if not isinstance(rate, (int, float)) or isinstance(rate, bool) \
+                    or rate < 0 or rate > 1:
+                _err(out, f"coverage.tasks.{key}", "BAD_VALUE",
+                     f"{key} 必须在 0..1")
+        if not isinstance(tasks.get("by_status"), dict):
+            _err(out, "coverage.tasks.by_status", "BAD_TYPE",
+                 "by_status 必须是对象")
+        if not isinstance(tasks.get("by_outcome"), dict):
+            _err(out, "coverage.tasks.by_outcome", "BAD_TYPE",
+                 "by_outcome 必须是对象")
+        if not isinstance(tasks.get("unfinished"), list):
+            _err(out, "coverage.tasks.unfinished", "BAD_TYPE",
+                 "unfinished 必须是数组")
+    workers = obj.get("workers")
+    if not isinstance(workers, dict):
+        _err(out, "coverage.workers", "BAD_TYPE", "workers 必须是对象")
+    else:
+        for worker, counts in workers.items():
+            if not isinstance(worker, str) or not worker.strip():
+                _err(out, "coverage.workers", "BAD_KEY",
+                     "worker 键必须是非空字符串")
+            if not isinstance(counts, dict):
+                _err(out, f"coverage.workers.{worker}", "BAD_TYPE",
+                     "worker 计数必须是对象")
+                continue
+            for key, value in counts.items():
+                if isinstance(value, bool) or not isinstance(value, int) \
+                        or value < 0:
+                    _err(out, f"coverage.workers.{worker}.{key}", "BAD_VALUE",
+                         "计数必须是非负整数")
+    shards = obj.get("shards")
+    if shards is not None:
+        if not isinstance(shards, dict):
+            _err(out, "coverage.shards", "BAD_TYPE", "shards 必须是对象或 null")
+        else:
+            _enum(out, shards, "coverage.shards", "status",
+                  ("complete", "incomplete"))
+            for key in ("total_shards", "complete_shards",
+                        "missing_shards", "invalid_shards", "expected_files"):
+                _opt_int(out, shards, "coverage.shards", key, minimum=0)
+    _req(out, obj, "coverage", "boundary", str)
     return out
 
 
@@ -3651,6 +3850,9 @@ VALIDATORS = {
     "fuzz-import": validate_fuzz_import,
     "scheduler-rules": validate_scheduler_rules,
     "scheduler-result": validate_scheduler_result,
+    "multiagent-dispatch": validate_multiagent_dispatch,
+    "multiagent-merge": validate_multiagent_merge,
+    "multiagent-coverage": validate_multiagent_coverage,
     "tool-index": validate_tool_index,
     "delivery-record": validate_delivery_record,
     "report-lint-run": validate_report_lint_run,

@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态基线：2026-12-29（M1–M4 已落地；M5 已建立 R03 READY 的 v0.1.0 初始真实基准，仍只有 curated 片段；M6 证据强绑定、M7 动态调度、M8 可靠性整改、M9 复查整改、M10 审计整改、M11 Phase 5 自动 Lint 与交付门禁、M12 文档模块化与渐进加载已落地；Qiling 适配器、契约、黑板导入、1.4.6 静态受控目标与 1.4.11 动态 busybox 真实执行已落地；fuzz runner、结果契约、adapter 与黑板导入已落地但尚无固定 AFL++ 镜像真实 campaign；仿真 L1–L4 已验证，其中 L3/L4 为 Malta 通用内核下的真实 nginx 服务，L5–L7 未验证）。当前仓库已交付 Phase 0–5 确定性流水线、覆盖率/Strict 门禁、
+> 状态基线：2026-12-29（M1–M4 已落地；M5 已建立 R03 READY 的 v0.1.0 初始真实基准，仍只有 curated 片段；M6 证据强绑定、M7 动态调度、M8 可靠性整改、M9 复查整改、M10 审计整改、M11 Phase 5 自动 Lint 与交付门禁、M12 文档模块化与渐进加载已落地；Qiling 适配器、契约、黑板导入、1.4.6 静态受控目标与 1.4.11 动态 busybox 真实执行已落地；fuzz runner、结果契约、adapter 与黑板导入已落地但尚无固定 AFL++ 镜像真实 campaign；G-18 多 Agent 协同层已落地咨询式派单、租约 fencing、分片合并与覆盖汇总；仿真 L1–L4 已验证，其中 L3/L4 为 Malta 通用内核下的真实 nginx 服务，L5–L7 未验证）。当前仓库已交付 Phase 0–5 确定性流水线、覆盖率/Strict 门禁、
 > 结构化契约、fail-closed 沙箱入口与合成基准；本文件描述在此之上的 **V2 渐进式架构**。
 >
 > 这是实施计划，不代表下列能力已经全部实现或通过测试。每个里程碑落地前都必须
@@ -11,8 +11,8 @@
 | 层次 | 当前状态（2026-11） | 目标状态 |
 |---|---|---|
 | 确定性流水线 | Phase 0–5 已落地；门禁可阻断 | 保持不变，作为控制平面与最终裁决者 |
-| 黑板 / 动态探索 | M1 已落地：事实/候选/意图/提示持久化，事件日志 + 快照 + 去重 + 状态机；M7 已落地单 Agent 确定性调度（规则、去重、依赖、准入、重试、回写、阶段前进/回退）；多 Agent 并发编排未实现 | Fact / Candidate / Intent / Hint 持久化，可回放、可去重、可预算 |
-| 数据契约 | 33 种 schema，含 Fact / Intent / Hint / EmulationPlan / ServiceEmulationCase / EmulationRunRecord / EmulationServiceImport / EmulationResult / BoardState / BoardEvent、QilingPlan / QilingEvent / QilingImport、FuzzPlan / FuzzResult / FuzzImport、SchedulerRules / SchedulerResult、ToolIndex、ReportLintRun、DeliveryRecord、DeliveryPackageCheck、`evidence/1.1` 与 `emba-import/1.0`；状态转换由 [`board_transitions.py`](scripts/board_transitions.py) 校验，M6 起强制候选自带 run/固件、证据同 run/同固件/同目标并检查生命周期 | 随适配器扩展 `EmulationResult` 后端字段，保持向后兼容 |
+| 黑板 / 动态探索 | M1 已落地：事实/候选/意图/提示持久化，事件日志 + 快照 + 去重 + 状态机；M7 已落地确定性调度（规则、去重、依赖、准入、重试、回写、阶段前进/回退）；G-18 已落地多 worker 协同（咨询式派单、CAS/租约 fencing、分片候选合并与覆盖汇总），不提供跨机队列或抢占 | Fact / Candidate / Intent / Hint 持久化，可回放、可去重、可预算 |
+| 数据契约 | 36 种 schema，含 Fact / Intent / Hint / EmulationPlan / ServiceEmulationCase / EmulationRunRecord / EmulationServiceImport / EmulationResult / BoardState / BoardEvent、QilingPlan / QilingEvent / QilingImport、FuzzPlan / FuzzResult / FuzzImport、SchedulerRules / SchedulerResult、MultiAgentDispatch / MultiAgentMerge / MultiAgentCoverage、ToolIndex、ReportLintRun、DeliveryRecord、DeliveryPackageCheck、`evidence/1.1` 与 `emba-import/1.0`；状态转换由 [`board_transitions.py`](scripts/board_transitions.py) 校验，M6 起强制候选自带 run/固件、证据同 run/同固件/同目标并检查生命周期 | 随适配器扩展 `EmulationResult` 后端字段，保持向后兼容 |
 | 沙箱 | [`sandbox_run.py`](scripts/sandbox_run.py) 已 fail-closed；目录与单文件输入、QEMU、Qiling 和解包均经该入口，`exec_paths.py` 清单无未分类调用；宿主机静态分析器仍是显式 opt-in 且触发 Coverage 硬缺口 | 所有不可信输入执行统一入口；隔离失败不回落宿主机 |
 | EMBA / Qiling / QEMU / Fuzz | M3 的 EMBA 适配仅用于导入既有日志；M4 的 [`emu_plan.py`](scripts/emu_plan.py) / [`emu_run.py`](scripts/emu_run.py) 已落地并经沙箱执行 QEMU；[`emu_service.py`](scripts/emu_service.py) 已用真实 nginx 达到 L3/L4；Qiling 适配器已落地，静态受控目标已在 Qiling 1.4.6 下执行、动态 `busybox` 已在 Qiling 1.4.11 下执行并产出 Evidence；fuzz 适配器可经沙箱启动 AFL++ 并把 crash/未发现/阻断结果回写黑板 | 适配器只消费既有产物；整机仿真按架构/内核/init/网络判据执行，输出统一 `EmulationResult` |
 | 检测质量评估 | 合成基准 + 回归门禁；真实基准 v0.1.0 已通过 `--require-real-ready`（3 个 curated 片段、3 个 reviewed 标签、真实基线 P/R/FPR）；仍有复核与覆盖边界 | 扩大独立设备 family、完整镜像与双人人工复核 |
@@ -30,6 +30,14 @@ Precision / Recall / FPR 与本地成本；真实报告上的 Phase 5 strict 实
 no-crash-observed、blocked 与 incomplete；crash 必须对应适配器重新哈希的普通文件，
 runner 自报不能升级。当前只有合成目标、假 sandbox 与假 AFL++ 自检，尚缺固定版本
 AFL++ 镜像上的真实 campaign。
+
+2026-12-29：**G-18 多 Agent 协同层**已落地
+[`board_multiagent.py`](scripts/board_multiagent.py)：`dispatch` 只给 READY Intent 的
+咨询性分配，执行权仍由 `board_scheduler.py claim` 的黑板锁、CAS、`lease_id` 与 `fence`
+授予；`merge` 合并独立分片候选，按位置保留高置信度并写入 `dupes`，同 ID 内容冲突
+及缺分片 fail-closed；`coverage` 汇总调度任务与分片完成度，不替代 Coverage Gate。
+新增 `multiagent-dispatch/1.0`、`multiagent-merge/1.0`、`multiagent-coverage/1.0`
+契约和 `multiagent_selftest.py`；当前仅在单机本地文件系统验证，不是分布式队列。
 
 2026-12-29：**G-15 服务级仿真**已落地真实 L3/L4 记录。`emu_service.py` 经
 `sandbox_run.py` 启动真实 OpenWrt rootfs 与 nginx，保存服务启动、guest 监听、
@@ -221,7 +229,7 @@ G1–G7 必须是代码校验器，而不是 Prompt、README 或报告模板。�
 记录命令、版本、退出码与结果。重点确认 Strict、Coverage、沙箱和结构化证据的真实调用路径。
 
 **现状**：2026-10 已完成一轮门禁、契约、沙箱入口与合成基准整改；M3/M4/M7 落地后
-selftest 覆盖 40 组 / 515 条断言，[`exec_paths.py`](scripts/exec_paths.py) 已给出 55 个脚本 / 37 条子进程调用的
+selftest 覆盖 40 组 / 516 条断言，[`exec_paths.py`](scripts/exec_paths.py) 已给出 57 个脚本 / 39 条子进程调用的
 分类清单（`host-static-analyzer` 2 条，结构分析器另有 sandbox-client 路径；解包客户端归为 sandbox-client）。2026-11-06 增加 Phase 0 前置的 [`scripts/tool_index.py`](scripts/tool_index.py)：工具与能力清单外置在
 [`assets/tool-registry.json`](assets/tool-registry.json)（`tool-registry/1.0`，41 个工具 / 54 项能力），探测这些实现的版本与
 可用性，输出 `00-tool-index.json`；缺失工具给出官方文档、固定安装配方与 fallback，不让 Agent
@@ -246,12 +254,11 @@ fail-closed、资源准入、超时清理与容器内权限；[`sink_scan.py`](s
 - `validate_transition` 与结构化失败原因；
 - Phase 0–5 的产物可以导入黑板，门禁仍只读原有结构化产物。
 
-**现状（2026-10-27，已落地；2026-11-05 补 M7；2026-11-06 补 ToolIndex）**：[`contracts.py`](scripts/contracts.py) 当时扩到 16 种 schema（含六个黑板对象与 `evidence/1.1`；M3 后为 17 种，M4 后为 21 种，M7 后为 23 种，含 QilingPlan / QilingEvent / QilingImport 与 SchedulerRules / SchedulerResult；增加 Phase 0 工具索引后为 24 种，含 `tool-index/1.0`；M11 后先为 25 种，含 `delivery-record/1.0`；Phase 5 自动 Lint 后为 26 种，增加 `report-lint-run/1.0`；新增交付包检查后为 27 种，含 `delivery-package-check/1.0`；G-15 增加服务 case、运行记录与导入包后为 30 种；G-16 增加 fuzz 计划、结果与导入包后为 33 种）；
+**现状（2026-10-27，已落地；2026-11-05 补 M7；2026-11-06 补 ToolIndex）**：[`contracts.py`](scripts/contracts.py) 当时扩到 16 种 schema（含六个黑板对象与 `evidence/1.1`；M3 后为 17 种，M4 后为 21 种，M7 后为 23 种，含 QilingPlan / QilingEvent / QilingImport 与 SchedulerRules / SchedulerResult；增加 Phase 0 工具索引后为 24 种，含 `tool-index/1.0`；M11 后先为 25 种，含 `delivery-record/1.0`；Phase 5 自动 Lint 后为 26 种，增加 `report-lint-run/1.0`；新增交付包检查后为 27 种，含 `delivery-package-check/1.0`；G-15 增加服务 case、运行记录与导入包后为 30 种；G-16 增加 fuzz 计划、结果与导入包后为 33 种；G-18 增加多 Agent 派单、合并与覆盖后为 36 种）；
 [`board_events.py`](scripts/board_events.py) 提供 append-only 日志、`seq` 校验与回放；[`board_store.py`](scripts/board_store.py) 提供快照、去重、
 导入与状态转换；[`board_transitions.py`](scripts/board_transitions.py) 提供候选状态机与类型化证据校验。selftest 第 21 组
 覆盖重复事件幂等、非法转换拒绝、跨 run 证据拒绝、快照删除后恢复、坏事件行报错和
-Phase 0–5 产物导入。M7 已补单 Agent 确定性调度（[`board_scheduler.py`](scripts/board_scheduler.py)）；**未实现**：多 Agent
-并发派单、跨进程 claim / heartbeat、Intent 预算执行器。
+Phase 0–5 产物导入。M7 已补确定性调度（[`board_scheduler.py`](scripts/board_scheduler.py)），G-18 已补多 Agent 咨询式派单、租约 fencing、分片合并与覆盖汇总；**未实现**：跨机队列、抢占式调度与 Intent 预算执行器。
 
 **验收**：重复事件可去重；非法状态转换被拒绝；快照可恢复；事件日志可回放；
 新增单测不改变现有 selftest 的门禁断言。
@@ -412,7 +419,7 @@ run、固件不一致、缺目标哈希、缺 schema、contracts 不可导入、
 
 **已落地**
 
-- [`scripts/board_scheduler.py`](scripts/board_scheduler.py)：单 Agent 确定性调度器，子命令 `plan` / `next` / `claim` /
+- [`scripts/board_scheduler.py`](scripts/board_scheduler.py)：确定性调度器（单 Intent 单租约，可由多个 worker 并发消费），子命令 `plan` / `next` / `claim` /
   `complete` / `backtrack` / `status` / `rules`；规则从 JSON 读取，不把调度策略写死在代码里。
 - `scheduler-rules/1.0`：`when` 支持 `fact_type` / `value_present` / `value_truthy` /
   `value_equals`，未知键直接拒绝；模板只允许 `{value.path}` 这类占位符，不执行表达式。
@@ -441,9 +448,7 @@ claim attempts 递增、可重试失败回 open、超过 max_retries 转 failed 
 M7 落地时 26 组 / 331 条断言；加入工具索引第 27 组后 27 组 / 344 条；M8 加入第 28 组后
 28 组 / 369 条；2026-11-11 复查整改后 28 组 / 397 条。
 
-**边界**：当前是单 Agent 串行闭环，没有并发 Planner 或抢占；M8 用 `audit.lock` +
-`expected_status` 让跨进程 claim 只有一个成功；2026-11-11 复查又加入 Intent 租约、
-`heartbeat` 续租与 `reclaim` 过期回收，但 WorkspaceLock 本身仍是阻塞文件锁，不参与租约。
+**边界**：同一 Intent 同一时刻只有一个租约持有者，不同 Intent 可由多个 worker 并发处理；G-18 的 dispatch 只是咨询性分配，执行权由 `audit.lock` + CAS + 租约 fencing 决定，合并与覆盖汇总见 [`references/multi-agent.md`](references/multi-agent.md)。没有并发抢占、跨机队列或分布式锁；WorkspaceLock 本身仍是本地阻塞文件锁，不参与租约，`heartbeat` / `reclaim` 只保护 Intent 代际。
 `stop_conditions` 作为 Intent 的执行契约记录，由执行器遵守，调度器只强制 `max_retries` 与
 状态机；`claim` 的资源检查是预检，不代替 [`sandbox_run.py`](scripts/sandbox_run.py) 的真实槽位与预算；这层不判断漏洞，
 只保证「谁在什么证据下做了什么、失败如何分类、下一步为什么这样走」可审计。

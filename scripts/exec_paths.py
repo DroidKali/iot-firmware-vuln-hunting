@@ -99,6 +99,17 @@ KNOWN = {
         "note": "fuzz 计划、runner、adapter 与黑板回写的临时夹具测试；只调用本仓 CLI、"
                 "假 sandbox 与假 AFL++",
     },
+    "board_multiagent.py": {
+        "classification": "trusted-metadata",
+        "input_trust": "trusted-local",
+        "note": "只读黑板、tiering 与本地候选文件并输出派单/合并/覆盖汇总，"
+                "不执行固件、不联网",
+    },
+    "multiagent_selftest.py": {
+        "classification": "test-harness",
+        "input_trust": "test-only",
+        "note": "多 Agent 协同的临时夹具测试；只调用本仓 CLI 并并发验证黑板租约",
+    },
     "bench_eval.py": {
         "classification": "trusted-metadata",
         "input_trust": "trusted-local",

@@ -3753,6 +3753,7 @@ sys.exit(0)
           f"rc={rr_fuzz.returncode} out={rr_fuzz.stdout[-180:]}")
     print("\n[26/40] board_scheduler.py — Fact→Intent、准入、重试、回写与阶段回退")
     SCHED = os.path.join(HERE, "board_scheduler.py")
+    MA_SELFTEST = os.path.join(HERE, "multiagent_selftest.py")
     s26 = os.path.join(base, "scheduler26")
     os.makedirs(s26, exist_ok=True)
     RUN26 = "RUN-M7-26"
@@ -4374,6 +4375,10 @@ sys.exit(0)
     rr_v26 = run([BOARD, "verify", "--workspace", ws26])
     check("黑板：M7 全流程后 verify 通过（事件链与快照一致）",
           rr_v26.returncode == 0, rr_v26.stdout.strip()[:200])
+    rr_ma = run([MA_SELFTEST])
+    check("multiagent_selftest：并发领取、迟到拒绝、分片合并与覆盖汇总",
+          rr_ma.returncode == 0 and "[multiagent_selftest]" in rr_ma.stdout,
+          f"rc={rr_ma.returncode} out={rr_ma.stdout[-180:]}")
 
     print("\n[27/40] tool_index.py — Phase 0 工具盘点、缺口路径与安装策略")
     TOOL_INDEX = os.path.join(HERE, "tool_index.py")

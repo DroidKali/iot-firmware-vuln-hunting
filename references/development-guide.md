@@ -23,7 +23,7 @@
 |---|---|---|
 | 采集/解包 | [fw_triage.py](../scripts/fw_triage.py)、[tool_index.py](../scripts/tool_index.py)、[sandbox_extract.py](../scripts/sandbox_extract.py) | Phase 0–2 |
 | 静态扫描 | [sink_scan.py](../scripts/sink_scan.py)、[taint_graph.py](../scripts/taint_graph.py)、[entrypoints_init.py](../scripts/entrypoints_init.py) | Phase 3 |
-| 黑板/调度 | [board_events.py](../scripts/board_events.py)、[board_store.py](../scripts/board_store.py)、[board_transitions.py](../scripts/board_transitions.py)、[board_scheduler.py](../scripts/board_scheduler.py) | 状态与调度 |
+| 黑板/调度 | [board_events.py](../scripts/board_events.py)、[board_store.py](../scripts/board_store.py)、[board_transitions.py](../scripts/board_transitions.py)、[board_scheduler.py](../scripts/board_scheduler.py)、[board_multiagent.py](../scripts/board_multiagent.py) | 状态、调度与多 Agent 协同 |
 | 沙箱/仿真 | [sandbox_run.py](../scripts/sandbox_run.py)、[resource_manager.py](../scripts/resource_manager.py)、[emu_plan.py](../scripts/emu_plan.py)、[emu_run.py](../scripts/emu_run.py)、[adapter_qiling.py](../scripts/adapter_qiling.py)、[adapter_emba.py](../scripts/adapter_emba.py) | Phase 4 |
 | 证据 | [evidence_verify.py](../scripts/evidence_verify.py) | confirmed 前验证 |
 | 门禁 | [coverage_gate.py](../scripts/coverage_gate.py)、[report_lint.py](../scripts/report_lint.py)、[delivery_gate.py](../scripts/delivery_gate.py)、[phase5_gate.py](../scripts/phase5_gate.py)、[delivery_package_check.py](../scripts/delivery_package_check.py) | Phase 5 / 交付包 |
@@ -33,7 +33,7 @@
 
 ## 3. 契约
 
-[contracts.py](../scripts/contracts.py) 是 schema 权威，当前 30 种。新增字段或对象时：
+[contracts.py](../scripts/contracts.py) 是 schema 权威，当前 36 种。新增字段或对象时：
 
 1. 先改 [contracts.py](../scripts/contracts.py) 的 VALIDATORS 与 validate_*；
 2. 更新 [data-contracts.md](data-contracts.md)；
@@ -50,9 +50,9 @@ python scripts/selftest.py
 python scripts/exec_paths.py --root scripts --json /tmp/exec-paths.json
 ```
 
-selftest 当前 40 组、515 条断言。每组独立目录，失败会保留现场。新增脚本若调用子进程，必须在 [exec_paths.py](../scripts/exec_paths.py) 的 KNOWN 登记分类，否则 unclassified 会失败。Windows 没有文件 symlink 权限时，文件 symlink 子项会显式打印 SKIP，不算作通过。第 40 组用合成固件夹具验证 [e2e_dryrun_check.py](../scripts/e2e_dryrun_check.py) 的正例、哈希不符和递归 `*_extract` 污染负例。
+selftest 当前 40 组、516 条断言。每组独立目录，失败会保留现场。新增脚本若调用子进程，必须在 [exec_paths.py](../scripts/exec_paths.py) 的 KNOWN 登记分类，否则 unclassified 会失败。Windows 没有文件 symlink 权限时，文件 symlink 子项会显式打印 SKIP，不算作通过。第 40 组用合成固件夹具验证 [e2e_dryrun_check.py](../scripts/e2e_dryrun_check.py) 的正例、哈希不符和递归 `*_extract` 污染负例。
 
-独立测试：[evidence_verify_selftest.py](../scripts/evidence_verify_selftest.py)（179）、[bench_ingest_selftest.py](../scripts/bench_ingest_selftest.py)（156，POSIX 跳过 junction 1 项）、[bench_review_selftest.py](../scripts/bench_review_selftest.py)（49）、[bench_real_pipeline_selftest.py](../scripts/bench_real_pipeline_selftest.py)（25）、[bench_source_selftest.py](../scripts/bench_source_selftest.py)（18）、[delivery_gate_selftest.py](../scripts/delivery_gate_selftest.py)（75）、[delivery_package_check_selftest.py](../scripts/delivery_package_check_selftest.py)（12）、[emu_service_selftest.py](../scripts/emu_service_selftest.py)（32）、[phase5_gate_selftest.py](../scripts/phase5_gate_selftest.py)（41）。它们由主 selftest 调用。
+独立测试：[evidence_verify_selftest.py](../scripts/evidence_verify_selftest.py)（179）、[bench_ingest_selftest.py](../scripts/bench_ingest_selftest.py)（156，POSIX 跳过 junction 1 项）、[bench_review_selftest.py](../scripts/bench_review_selftest.py)（49）、[bench_real_pipeline_selftest.py](../scripts/bench_real_pipeline_selftest.py)（25）、[bench_source_selftest.py](../scripts/bench_source_selftest.py)（18）、[delivery_gate_selftest.py](../scripts/delivery_gate_selftest.py)（75）、[delivery_package_check_selftest.py](../scripts/delivery_package_check_selftest.py)（12）、[emu_service_selftest.py](../scripts/emu_service_selftest.py)（32）、[phase5_gate_selftest.py](../scripts/phase5_gate_selftest.py)（41）、[multiagent_selftest.py](../scripts/multiagent_selftest.py)（30）。它们由主 selftest 调用。
 
 ## 5. 文档检查
 

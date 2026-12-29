@@ -36,7 +36,7 @@
     Phase 4  emulation / qiling / fuzz / evidence
     Phase 5  phase5_gate（report lint → coverage → delivery）
 
-黑板是并行台账：board-events.jsonl 是真相源，board-state.json 是加速快照。事件带 seq、dedupe_key 和 SHA256 哈希链。
+黑板是并行台账：board-events.jsonl 是真相源，board-state.json 是加速快照。事件带 seq、dedupe_key 和 SHA256 哈希链。多 worker 通过同一 Intent 的 CAS 与租约 fencing 互斥，不同 Intent 可并行领取；静态分片写独立文件后再由合并器汇总。
 
 ## 4. 权威关系
 
@@ -48,6 +48,7 @@
 | 候选生命周期 | [scripts/board_transitions.py](../scripts/board_transitions.py) |
 | 事件、快照、哈希链 | [scripts/board_events.py](../scripts/board_events.py)、[scripts/board_store.py](../scripts/board_store.py) |
 | 调度规则与租约 | [scripts/board_scheduler.py](../scripts/board_scheduler.py) |
+| 多 Agent 派单、合并与覆盖 | [scripts/board_multiagent.py](../scripts/board_multiagent.py) |
 | 覆盖判定 | [scripts/coverage_gate.py](../scripts/coverage_gate.py) |
 | 证据产物验证 | [scripts/evidence_verify.py](../scripts/evidence_verify.py) |
 | 基准指标 | [scripts/bench_eval.py](../scripts/bench_eval.py) |
@@ -84,6 +85,7 @@
 | [references/coverage-gate.md](coverage-gate.md) | Agent | G1–G7、档位、判据 |
 | [references/blackboard.md](blackboard.md) | Agent | 事件、快照、状态机 |
 | [references/scheduler.md](scheduler.md) | Agent | 规则、租约、重试、回溯 |
+| [references/multi-agent.md](multi-agent.md) | Agent | 并发派单、分片合并、覆盖汇总与边界 |
 | [references/evidence-contracts.md](evidence-contracts.md) | Agent | 证据与产物验证 |
 | [references/benchmark.md](benchmark.md) | Agent | 合成/真实基准 |
 | [references/development-guide.md](development-guide.md) | 维护者 | 脚本、测试、CI、发布 |
@@ -105,6 +107,7 @@
 - [GLOSSARY.md](../GLOSSARY.md)：领域术语与权威来源。
 - [docs/adr/](../docs/adr/)：架构决策记录。
 - [docs/audits/2026-12-28-skill-e2e-dryrun.md](../docs/audits/2026-12-28-skill-e2e-dryrun.md)：真实固件 dry-run 评测与成功标准。
-- [references/data-contracts.md](data-contracts.md)：33 种 schema 的字段与约束。
+- [references/data-contracts.md](data-contracts.md)：36 种 schema 的字段与约束。
+- [references/multi-agent.md](multi-agent.md)：多 Agent 派单、租约、分片合并与覆盖汇总。
 - [ROADMAP.md](../ROADMAP.md)：里程碑与当前能力边界。
 - [references/atomic-capabilities.md](atomic-capabilities.md)：54 项原子能力与缺失替代路径。

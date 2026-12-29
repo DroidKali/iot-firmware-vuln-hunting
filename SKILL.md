@@ -127,7 +127,7 @@ strict 默认要求 `--manifest` 与 `--audit-task`，缺任一必需输入都�
 - 阶段内循环受 EALB 预算与最大重试约束；不得无限重试，也不得用回退掩盖未完成的覆盖。
 - Scheduler 不判断漏洞，不绕过资源准入，不替代门禁。
 
-细节：[references/blackboard.md](references/blackboard.md)、[references/scheduler.md](references/scheduler.md)。
+细节：[references/blackboard.md](references/blackboard.md)、[references/scheduler.md](references/scheduler.md)、[references/multi-agent.md](references/multi-agent.md)。
 
 ## 6. 证据与验证原则
 
@@ -153,6 +153,7 @@ strict 默认要求 `--manifest` 与 `--audit-task`，缺任一必需输入都�
 | 沙箱、QEMU/Qiling、服务级 L3/L4、L1–L7 | [references/dynamic-analysis.md](references/dynamic-analysis.md) |
 | 覆盖判据、G1–G7、档位 | [references/coverage-gate.md](references/coverage-gate.md) |
 | 黑板事件、状态机、租约 | [references/blackboard.md](references/blackboard.md)、[references/scheduler.md](references/scheduler.md) |
+| 多 Agent 派单、分片合并、覆盖汇总 | [references/multi-agent.md](references/multi-agent.md) |
 | 证据判据、产物验证 | [references/evidence-contracts.md](references/evidence-contracts.md) |
 | 报告结构、状态词、Lint | [references/report-lint.md](references/report-lint.md)、[references/reporting-style.md](references/reporting-style.md) |
 | 评分与报告模板 | [references/reporting.md](references/reporting.md) |
@@ -221,7 +222,7 @@ strict 默认要求 `--manifest` 与 `--audit-task`，缺任一必需输入都�
 python scripts/selftest.py
 ```
 
-当前 40 组、515 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查，并验证 GLOSSARY/ADR 防漂移；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）；第 40 组跑真实固件 dry-run 产物的正负例校验。
+当前 40 组、516 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查，并验证 GLOSSARY/ADR 防漂移；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）；第 40 组跑真实固件 dry-run 产物的正负例校验。
 
 常用入口：
 
@@ -233,6 +234,7 @@ python scripts/selftest.py
 | dry-run 评测 | [scripts/e2e_dryrun_check.py](scripts/e2e_dryrun_check.py) |
 | 黑板 | [scripts/board_store.py](scripts/board_store.py) |
 | 调度 | [scripts/board_scheduler.py](scripts/board_scheduler.py) |
+| 多 Agent 协同 | [scripts/board_multiagent.py](scripts/board_multiagent.py) |
 | 沙箱 | [scripts/sandbox_run.py](scripts/sandbox_run.py) |
 | 沙箱解包 | [scripts/sandbox_extract.py](scripts/sandbox_extract.py) |
 | 证据验证 | [scripts/evidence_verify.py](scripts/evidence_verify.py) |

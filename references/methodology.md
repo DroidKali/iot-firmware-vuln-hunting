@@ -460,11 +460,15 @@ G2 的 waiver 落在 `25-review-list.md` 的 `## WAIVER` 段，格式：
 
 ## 6. 多 Agent 编排
 
+完整协议、最小并行场景与边界见 [multi-agent.md](multi-agent.md)。这里只保留分片策略：
+
 ### 分片与合并
 
 - 每个 Agent 产出独立的 `20-findings-candidates.<shard>.jsonl`，避免写冲突
-- 合并时按 `file+offset` 去重，保留**置信度更高**的那条，并在 `dupes` 字段保留另一条的 ID
+- 合并时按 `file` + `offset` / `line` / `function` 去重，保留**置信度更高**的那条，并在 `dupes` 字段保留另一条的 ID
 - 跨片漏洞（如 shard A 的 `httpd` 调用 shard B 的 `libnvram.so`）由**汇总裁剪 agent**单独处理一次，避免两边都以为自己不完整
+- 动态任务由 `board_multiagent.py dispatch` 做咨询性分配；真正的执行权只由 `board_scheduler.py claim` 的 CAS、lease_id 与 fence 授予
+- `board_multiagent.py merge` 在缺分片或同 ID 内容冲突时 fail-closed；`coverage` 只汇总调度任务与分片完成度，不替代 Coverage Gate
 
 ### 状态文件 schema（关键字段）
 

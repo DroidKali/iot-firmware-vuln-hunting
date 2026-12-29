@@ -1,6 +1,6 @@
 # Scheduler：从 Fact 到 Intent
 
-Scheduler 是单 Agent 的确定性调度层。它把 Fact 按规则映射成 Intent，排序、检查依赖、通过资源准入后领取，执行完把结果写回黑板。它不判断漏洞，也不绕过门禁。
+Scheduler 是确定性的单任务调度层。它把 Fact 按规则映射成 Intent，排序、检查依赖、通过资源准入后领取，执行完把结果写回黑板。多个 worker 可并发处理不同 Intent；派单、分片合并与覆盖汇总见 [multi-agent.md](multi-agent.md)。它不判断漏洞，也不绕过门禁。
 
 ## 1. 规则文件
 
@@ -112,7 +112,8 @@ python scripts/board_scheduler.py backtrack --workspace fw-audit/$TARGET/board \
 
 ## 8. 边界
 
-- 单 Agent、串行；没有并发 Planner 或跨进程 heartbeat 守护。
+- 同一 Intent 同一时刻只有一个租约持有者；不同 Intent 可由多个 worker 并发处理，唯一性由黑板锁内 CAS 与 fence 保证。
+- `board_multiagent.py` 的 dispatch 仅是建议分配，不预留任务、不授予租约；没有跨机器队列或抢占式调度。
 - 不判断漏洞；只保证动作可追溯、可重试、可停止。
 - 不替代 Coverage、Evidence、Report Lint、Delivery 任一 Gate。
 - 规则是确定性 JSON，不允许自然语言隐式规则。

@@ -2,9 +2,9 @@
 
 本文件定义跨阶段传递的结构化数据，以及**校验入口、版本规则、兼容模式边界**。目标是消除「同一事实在 plan、报告、gate-config 里三种写法」的漂移：任何下游脚本要消费上游产物时，先看 schema 版本，再按本文件取字段。
 
-配套校验器：[`scripts/contracts.py`](../scripts/contracts.py)（纯标准库）。`--list` 当前列出 33 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
+配套校验器：[`scripts/contracts.py`](../scripts/contracts.py)（纯标准库）。`--list` 当前列出 36 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
 
-> **例外：agent 工作约定 manifest。** [`docs/agents/issue-tracker.contract.json`](../docs/agents/issue-tracker.contract.json) 是 agent 操作 issue tracker 的机器可读契约，不是 Phase 0–5 的审计数据契约，也不进入审计产物；**不在 [`contracts.py`](../scripts/contracts.py) 的 33 种 schema 内**。其权威校验器是 [`scripts/issue_contract.py`](../scripts/issue_contract.py) 的 `validate_manifest()` 与 `doc_sync_errors()`（selftest 第 39 组做正负例），顶层版本键为 `schema_version` 而非 `schema`。与 `SandboxPolicy`（§8.1）等例外同样在此登记。
+> **例外：agent 工作约定 manifest。** [`docs/agents/issue-tracker.contract.json`](../docs/agents/issue-tracker.contract.json) 是 agent 操作 issue tracker 的机器可读契约，不是 Phase 0–5 的审计数据契约，也不进入审计产物；**不在 [`contracts.py`](../scripts/contracts.py) 的 36 种 schema 内**。其权威校验器是 [`scripts/issue_contract.py`](../scripts/issue_contract.py) 的 `validate_manifest()` 与 `doc_sync_errors()`（selftest 第 39 组做正负例），顶层版本键为 `schema_version` 而非 `schema`。与 `SandboxPolicy`（§8.1）等例外同样在此登记。
 
 ```bash
 # 列出支持的所有 schema
@@ -257,7 +257,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 ### 8.1 SandboxPolicy（`sandbox-policy/1.0`）
 
-由 [`scripts/resource_manager.py`](../scripts/resource_manager.py) 校验，**不在 [`contracts.py`](../scripts/contracts.py) 的 33 种 schema 内**。策略是运维配置，不是每次运行的产物；其规范化 JSON 的 sha256 写入 `admission.policy_sha256`，用于证明「这次执行用的是哪份策略」。
+由 [`scripts/resource_manager.py`](../scripts/resource_manager.py) 校验，**不在 [`contracts.py`](../scripts/contracts.py) 的 36 种 schema 内**。策略是运维配置，不是每次运行的产物；其规范化 JSON 的 sha256 写入 `admission.policy_sha256`，用于证明「这次执行用的是哪份策略」。
 
 | 字段 | 默认 | 约束 | 说明 |
 |---|---|---|---|
@@ -291,7 +291,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 [`scripts/exec_paths.py`](../scripts/exec_paths.py) 用 AST 扫描 `scripts/*.py` 的子进程调用，防止新增执行路径绕过统一入口。字段：`schema` / `tool` / `version` / `generated_at` / `root` / `files_scanned` / `total_paths` / `counts` / `ok` / `paths` / `unclassified`。每条 path 记录 `file` / `line` / `api` / `scope` / `call` / `classification` / `input_trust` / `note`。
 
-分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`sandbox-inner-runner`（只允许由适配器在 `sandbox_run.py` 容器内启动的执行器，如 `fuzz_runner.py`）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 55 个脚本共 37 条调用；`sandbox_extract.py`、QEMU、Qiling 与 fuzz 适配器均归为 `sandbox-client`；`fuzz_runner.py` 是容器内执行器，不能作为宿主机入口；`sink_scan.py:155` / `sink_scan.py:170` 的 ast-grep / semgrep 仍是显式 opt-in 的 `host-static-analyzer`，Coverage 门禁会把该模式记为硬缺口。
+分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`sandbox-inner-runner`（只允许由适配器在 `sandbox_run.py` 容器内启动的执行器，如 `fuzz_runner.py`）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 57 个脚本共 39 条调用；`sandbox_extract.py`、QEMU、Qiling 与 fuzz 适配器均归为 `sandbox-client`；`fuzz_runner.py` 是容器内执行器，不能作为宿主机入口；`sink_scan.py:155` / `sink_scan.py:170` 的 ast-grep / semgrep 仍是显式 opt-in 的 `host-static-analyzer`，Coverage 门禁会把该模式记为硬缺口。
 
 ## 9. BenchManifest / BenchResult（`bench-manifest/1.0` / `bench-result/1.0`）
 
@@ -1167,7 +1167,7 @@ Docker 命令，不会自动执行 `cargo install` 装出一个缺提取依赖�
 
 ## 22. 真实基准流水线中间产物（M5）
 
-真实基准工具链的中间文件不在 [`contracts.py`](../scripts/contracts.py) 的 33 种 schema 内，因为它们只存在于采集到组装之间，不进入 Phase 0–5 的审计产物。字段仍按固定 schema 写，跨工具消费。
+真实基准工具链的中间文件不在 [`contracts.py`](../scripts/contracts.py) 的 36 种 schema 内，因为它们只存在于采集到组装之间，不进入 Phase 0–5 的审计产物。字段仍按固定 schema 写，跨工具消费。
 
 ### 22.1 来源候选（bench-source-candidates/1.0）
 
@@ -1415,3 +1415,54 @@ Qiling 或 Unicorn。
 **当前验证边界**：`fuzz_selftest.py` 覆盖合成目标、假 sandbox、假 AFL++、工具/镜像
 阻断、超时、伪造 crash 拒绝、离线解析与黑板回写；仓库尚未记录固定版本 AFL++ 镜像
 上的真实 campaign 结果。该自检不替代真实执行。
+
+## 27. MultiAgentDispatch / MultiAgentMerge / MultiAgentCoverage
+
+多 Agent 协同由 [`scripts/board_multiagent.py`](../scripts/board_multiagent.py) 生成，
+契约校验位于 [`contracts.py`](../scripts/contracts.py)。完整协议与边界见
+[multi-agent.md](multi-agent.md)。这些产物记录协同过程，不是漏洞结论，也不替代
+Coverage Gate 或 Phase 5。
+
+### 27.1 MultiAgentDispatch（`multiagent-dispatch/1.0`）
+
+| 字段 | 类型 | 必需 | 说明 |
+|---|---|---|---|
+| `schema` / `ok` | string / bool | ✅ | 固定版本与成功标志 |
+| `advisory` / `claim_required` | bool | ✅ | 必须都为 true；dispatch 只给建议分配，不授予执行权 |
+| `run_id` / `firmware_sha256` | string | ✅ | 绑定当前黑板 run 与固件 |
+| `workers` | string[] | ✅ | 非空、唯一 worker 名 |
+| `assignments` | object[] | ✅ | `{worker, intents[]}`；Intent 至少带 `intent_id` / `type` / `state` |
+| `ready_total` / `assigned` / `unassigned` | int | ✅ | 非负计数，必须满足 `ready_total = assigned + unassigned` |
+
+### 27.2 MultiAgentMerge（`multiagent-merge/1.0`）
+
+| 字段 | 类型 | 必需 | 说明 |
+|---|---|---|---|
+| `schema` / `ok` / `status` | string / bool / enum | ✅ | `status` 为 `complete` / `incomplete` / `conflict` |
+| `tiering` | object | ✅ | `{path, sha256, shards}`，记录分片计划来源 |
+| `inputs` | object[] | ✅ | 每个 shard 的 `shard_id`、`path`、`sha256`、`status`（`complete` / `missing` / `invalid`）、候选数与错误 |
+| `coverage` | object | ✅ | `status`、总分片数、complete/missing/invalid 数、期望文件数与 `complete_rate` |
+| `conflicts` | object[] | ✅ | 每个冲突的 `location`、winner/loser ID、shard、confidence、score 与 resolution |
+| `duplicates` | int | ✅ | 相同候选 ID/内容或位置折叠的数量 |
+| `candidates` | object | ✅ | 输入、输出与折叠候选数 |
+| `output` | object | 成功时 | 合并输出路径、SHA256 与候选数；`ok=false` 时不生成 |
+| `errors` | array | 失败时 | 缺分片、非法分片或 ID 冲突的结构化原因 |
+
+同一位置保留置信度更高者，其他 ID 追加到胜出候选的 `dupes`；同一候选 ID 内容不同报
+`CANDIDATE_ID_CONFLICT`；缺分片/坏分片退出 3，冲突退出 1，均不生成最终候选文件。
+
+### 27.3 MultiAgentCoverage（`multiagent-coverage/1.0`）
+
+| 字段 | 类型 | 必需 | 说明 |
+|---|---|---|---|
+| `schema` / `ok` | string / bool | ✅ | 固定版本与成功标志 |
+| `run_id` / `firmware_sha256` | string | ✅ | 与当前黑板绑定 |
+| `status` | enum | ✅ | `complete` / `partial` / `incomplete` |
+| `tasks` | object | ✅ | 任务状态、outcome、READY/WAITING/BLOCKED、完成率、成功率与未结束项 |
+| `workers` | object | ✅ | 按 worker 汇总 claimed/done/failed/cancelled 等状态数 |
+| `shards` | object / null | ✅ | 合并报告的分片覆盖；缺分片或非法分片使整体为 `incomplete` |
+| `boundary` | string | ✅ | 明确声明不替代 Coverage Gate 或 Phase 5 |
+
+调度任务覆盖与分片产物覆盖分开报告：任务全部 done 只表示调度闭环完成，分片全部
+complete 只表示每个 shard 产物可解析；最终 T1/T2 文件覆盖率仍由
+[`coverage_gate.py`](../scripts/coverage_gate.py) 判定。

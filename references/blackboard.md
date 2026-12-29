@@ -104,11 +104,12 @@ replay 从事件日志重建状态；verify 校验 seq、dedupe_key、哈希链�
 
 ## 8. 并发与租约
 
-写操作持 board.lock。Intent 的领取带 lease_id 与 fence：lease_id 形如 L-<attempt>-<32hex>，fence 等于 attempts，永不复用。心跳必须带同一 lease_id；回收只处理过期 claimed，旧 token 永久失效。
+写操作持 board.lock。不同 Intent 可由多个 worker 并发领取；同一 Intent 的领取带 lease_id 与 fence：lease_id 形如 L-<attempt>-<32hex>，fence 等于 attempts，永不复用。心跳必须带同一 lease_id；回收只处理过期 claimed，旧 token 永久失效。`board_multiagent.py dispatch` 只是建议分配，不写黑板也不授予租约；协同协议见 [multi-agent.md](multi-agent.md)。
 
 ## 9. 与其他组件的关系
 
 - Scheduler 通过事件改 Intent 状态，不直接改快照。
+- Multi-agent 的派单、分片合并与覆盖汇总只读黑板或运行产物，不绕过 Scheduler 租约。
 - Coverage Gate 读候选文件，不读黑板内存。
 - Evidence 验证独立于黑板；黑板只保存引用。
 - 报告只能引用已验证、可追溯的结论。
