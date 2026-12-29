@@ -338,6 +338,88 @@ afl-tmin -i crash -o min -- ./usr/sbin/httpd @@                # 最小化
 - 目标有状态机的（先握手才进入解析）：需要 harness 里预置握手序列，或直接用 boofuzz
 - 在真实设备上跑模糊：**必须授权且限速**，很多设备会直接砖掉
 
+### 5.6 沙箱化 runner、结果契约与黑板回写
+
+需要把一次 fuzz campaign 留下可复核产物时，不要直接执行手写 `afl-fuzz` 命令，改用
+[`scripts/adapter_fuzz.py`](../scripts/adapter_fuzz.py)。它把计划、容器内 runner、
+结果归一化与黑板导入连成同一条链：
+
+```bash
+python scripts/adapter_fuzz.py plan \
+  --target "$FW_ROOT/rootfs/usr/sbin/parser" \
+  --firmware-root "$FW_ROOT" \
+  --corpus fw-audit/$TARGET/fuzz-seeds \
+  --run-id "$RUN_ID" --intent-id "$INTENT_ID" \
+  --firmware-sha256 "$FIRMWARE_SHA256" \
+  --harness-cmd "/firmware/rootfs/usr/sbin/parser @@" \
+  --image iot-fw/aflplus:1.0 \
+  --timeout 300 \
+  --json fw-audit/$TARGET/47-fuzz/plan.json
+
+python scripts/adapter_fuzz.py run \
+  --plan fw-audit/$TARGET/47-fuzz/plan.json \
+  --out fw-audit/$TARGET/47-fuzz/run \
+  --json fw-audit/$TARGET/47-fuzz/import.json
+
+python scripts/board_store.py import \
+  --workspace fw-audit/$TARGET/board \
+  --fuzz fw-audit/$TARGET/47-fuzz/import.json
+```
+
+计划只描述一次有界运行：目标、种子树哈希、Intent、固件哈希、容器内 harness、
+`timeout_s`、镜像和 crash 取证上限。run 只调用 `sandbox_run.py --mode sandbox`，
+容器网络固定为 `none`，不存在宿主回退。adapter 会把语料复制到 `/out/fuzz-seeds`，
+runner 再在容器内执行 `afl-fuzz`，输出目录固定为 `/out/fuzz-out`。
+
+`harness-cmd` 使用容器内路径（固件挂载在 `/firmware`，输出挂载在 `/out`）。AFL++
+会替换参数中的 `@@`；若命令里没有 `@@`，计划声明 `input_mode=stdin`。跨架构目标不能
+直接执行，需在 harness 内接 QEMU user、Qiling 或 Unicorn；依赖缺失应在自己的镜像里
+解决，不能退回宿主跑目标。
+
+`fuzz-result/1.0` 把结果分成四类，不能互相折叠：
+
+| outcome | 判定条件 | EmulationResult |
+|---|---|---|
+| `crash` | crash 目录中存在 AFL `id:*` 或 runner 暂存的 `crash-*` 普通文件，adapter 已重新哈希 | `SUCCESS`；campaign 不完整时为 `PARTIAL` |
+| `no-crash-observed` | runner 完整结束，且没有可复核 crash 文件 | `SUCCESS`；只表示本次语料/预算内未观察 |
+| `blocked` | 缺 `afl-fuzz`、镜像/运行时不可用、种子不可用、`host_fallback` 或策略阻断 | `BLOCKED` |
+| `incomplete` | 超时、runner 报告缺失、产物不一致或无法安全读取 | `FAILED` / `TIMED_OUT` / `PARTIAL` |
+
+**crash 判定权在 adapter**：runner 自报 `crash_count=1` 但目录没有 crash 文件时，导入
+状态为 `failed`，错误码为 `RUNNER_CRASH_WITHOUT_ARTIFACT`，不会生成 crash 证据。
+runner 先在容器临时目录运行 AFL++，再把 crash 以 Windows 安全的 `crash-*` 文件名
+搬到 `/out`；adapter 同时接受 AFL 原始的 `id:*` 文件。它拒绝符号链接、非普通文件和
+超过上限的 crash 文件，不会信任 runner 或日志中的“崩溃”字符串。每个可复核 crash
+都会生成带 SHA256 的 Evidence 与 Fact，并把 `EmulationResult`、证据和事实一起回写
+黑板。
+
+**离线与降级路径**：
+
+- 已有 runner/sandbox 产物时，用 `adapter_fuzz.py parse` 只做读取、扫描与哈希，
+  不启动 Docker、AFL++、目标或 harness：
+
+  ```bash
+  python scripts/adapter_fuzz.py parse \
+    --plan fw-audit/$TARGET/47-fuzz/plan.json \
+    --runner fw-audit/$TARGET/47-fuzz/run/fuzz-runner.json \
+    --sandbox fw-audit/$TARGET/47-fuzz/run/sandbox-run.json \
+    --crash-dir fw-audit/$TARGET/47-fuzz/run/fuzz-out/default/crashes \
+    --json fw-audit/$TARGET/47-fuzz/offline-import.json
+  ```
+
+- 镜像没有 `afl-fuzz`：runner 写 `status=blocked`、`error.category=tool-unavailable`，
+  adapter 返回 `BLOCKED`；这不是“未发现 crash”。
+- Docker/Podman 不可用或镜像不存在：`sandbox_run.py` fail-closed，adapter 记
+  `BLOCKED` 且不产生成功结果。
+- 预算耗尽：没有可复核 crash 时为 `TIMED_OUT` / `incomplete`；若预算内已经写出真实
+  crash 文件，记为 `crash` + `PARTIAL`，同时保留超时失败原因。
+- 没有外网：计划强制 `network=none`；镜像和种子必须提前准备，不能为拉镜像放开网络。
+
+> **当前验证边界**：现有 `fuzz_selftest.py` 使用合成目标、假 sandbox 与假 AFL++，
+> 验证计划、crash 重算、阻断/超时分流、离线解析、契约和黑板幂等回写；仓库尚未记录
+> 一份固定版本 AFL++ 镜像上的真实 campaign。`no-crash-observed` 不是漏洞不存在，
+> `crash` 也不是可利用结论；仍需离线复现、最小化、栈回溯与静态候选关联。
+
 ---
 
 ## 6. 硬件接口（必须物理接触时）

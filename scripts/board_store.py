@@ -56,6 +56,7 @@ try:
     from contracts import validate_emba_import as _validate_emba_import
     from contracts import validate_emulation_run_record as _validate_emulation_run_record
     from contracts import validate_emulation_service_import as _validate_service_import
+    from contracts import validate_fuzz_import as _validate_fuzz_import
     from contracts import validate_qiling_import as _validate_qiling_import
     import emulation_record as _emulation_record
 except Exception as exc:  # pragma: no cover
@@ -905,6 +906,69 @@ class BoardStore:
                 "by_type": by_type,
                 "status": doc.get("status")}
 
+    # ── Fuzz 适配器产物导入 ────────────────────────────────────────────────
+    def _check_fuzz(self, path: str) -> Dict[str, Any]:
+        doc = _read_json(path)
+        if not isinstance(doc, dict):
+            raise StoreError("FUZZ_INVALID", f"{path}: 顶层必须是对象")
+        errors = _validate_fuzz_import(doc)
+        if errors:
+            raise StoreError("FUZZ_INVALID",
+                             f"{path}: " + _contract_summary(errors))
+        if doc.get("run_id") != self.state["run_id"]:
+            raise StoreError("RUN_MISMATCH",
+                             f"Fuzz run_id={doc.get('run_id')!r} 与黑板 "
+                             f"{self.state['run_id']!r} 不一致")
+        if str(doc.get("firmware_sha256") or "").lower() != \
+                str(self.state["firmware_sha256"]).lower():
+            raise StoreError("FIRMWARE_MISMATCH",
+                             "Fuzz firmware_sha256 与黑板不一致")
+        intent_id = doc.get("intent_id")
+        found = any(isinstance(row, dict) and row.get("intent_id") == intent_id
+                    for row in self.state.get("intents") or [])
+        if not found:
+            raise StoreError("FUZZ_INTENT_MISSING",
+                             f"Fuzz 结果绑定的 Intent 不在黑板：{intent_id}")
+        if not doc.get("evidence"):
+            raise StoreError("FUZZ_NO_EVIDENCE",
+                             "Fuzz 导入包没有证据；不能只导入一个结论")
+        return doc
+
+    def _import_fuzz(self, path: str,
+                     doc: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        doc = doc if doc is not None else self._check_fuzz(path)
+        ev_added = ev_dup = 0
+        for row in doc.get("evidence") or []:
+            res = self.record_evidence(row)
+            if res.get("duplicate"):
+                ev_dup += 1
+            else:
+                ev_added += 1
+        fact_added = fact_dup = 0
+        by_type: Dict[str, int] = {}
+        for row in doc.get("facts") or []:
+            res = self.record_fact(row)
+            typ = str(row.get("type"))
+            by_type[typ] = by_type.get(typ, 0) + 1
+            if res.get("duplicate"):
+                fact_dup += 1
+            else:
+                fact_added += 1
+        result = doc.get("result") or {}
+        emu = self.record_emulation(result)
+        return {"input": {"evidence": len(doc.get("evidence") or []),
+                          "facts": len(doc.get("facts") or []),
+                          "result": 1},
+                "evidence": {"added": ev_added, "duplicates": ev_dup},
+                "facts": {"added": fact_added, "duplicates": fact_dup},
+                "result": {"emulation_id": result.get("emulation_id"),
+                           "status": result.get("status"),
+                           "duplicate": bool(emu.get("duplicate"))},
+                "outcome": (doc.get("fuzz_result") or {}).get("outcome"),
+                "crashes": (doc.get("counts") or {}).get("crashes"),
+                "by_type": by_type,
+                "status": doc.get("status")}
+
     # ── 服务级运行记录回写 ────────────────────────────────────────────────
     def _check_emulation_record(self, path: str) -> Dict[str, Any]:
         doc = _read_json(path)
@@ -1052,13 +1116,15 @@ class BoardStore:
                          candidates: Optional[str] = None,
                          emba: Optional[str] = None,
                          qiling: Optional[str] = None,
-                         emulation_record: Optional[str] = None) -> Dict[str, Any]:
+                         emulation_record: Optional[str] = None,
+                         fuzz: Optional[str] = None) -> Dict[str, Any]:
         report: Dict[str, Any] = {"schema": "board-import/1.0",
                                   "workspace": self.workspace, "items": {}}
         # 先解析最容易出错的输入，避免「导入一半才报错」留下半份状态。
         cand_rows = self._load_candidates(candidates) if candidates else None
         emba_doc = self._check_emba(emba) if emba else None
         qiling_doc = self._check_qiling(qiling) if qiling else None
+        fuzz_doc = self._check_fuzz(fuzz) if fuzz else None
         emulation_bundle = (self._check_emulation_record(emulation_record)
                             if emulation_record else None)
         if manifest:
@@ -1073,6 +1139,8 @@ class BoardStore:
             report["items"]["emba"] = self._import_emba(emba, emba_doc)
         if qiling:
             report["items"]["qiling"] = self._import_qiling(qiling, qiling_doc)
+        if fuzz:
+            report["items"]["fuzz"] = self._import_fuzz(fuzz, fuzz_doc)
         if emulation_record:
             report["items"]["emulation_record"] = self._import_emulation_record(
                 emulation_record, emulation_bundle)
@@ -1106,6 +1174,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--candidates")
     p.add_argument("--emba", help="adapter_emba.py 输出的 emba-import/1.0")
     p.add_argument("--qiling", help="adapter_qiling.py 输出的 qiling-import/1.0")
+    p.add_argument("--fuzz", help="adapter_fuzz.py 输出的 fuzz-import/1.0")
     p.add_argument("--emulation-record",
                    help="emu_service.py 输出的 emulation-run-record/1.0")
 
@@ -1177,7 +1246,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             report = store.import_artifacts(args.manifest, args.layer1,
                                             args.stages, args.candidates,
                                             args.emba, args.qiling,
-                                            args.emulation_record)
+                                            args.emulation_record, args.fuzz)
             print(json.dumps(report, ensure_ascii=False, indent=2))
             return 0
         if args.cmd == "add":

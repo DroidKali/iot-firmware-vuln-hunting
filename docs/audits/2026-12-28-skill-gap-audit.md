@@ -33,7 +33,7 @@
 | G-13 | P2 | 无 skill 级端到端评测（只有脚本/文档契约断言） | 已修 |
 | G-14 | P3 | 真实固件基准未建立；Phase 5 未在真实审计报告上运行 | 已完成（初始 v0.1.0；见 [2026-12-29 记录](2026-12-29-g14-real-benchmark.md)） |
 | G-15 | P3 | 动态验证只证到 Qiling 单 applet / L2–L3；L4–L7 无真实记录 | 待办 |
-| G-16 | P3 | fuzz 仅有方法论文档，没有 runner / 结果契约 / adapter | 待办 |
+| G-16 | P3 | fuzz 仅有方法论文档，没有 runner / 结果契约 / adapter | 已完成（契约/runner/adapter/黑板导入；尚无固定 AFL++ 镜像真实 campaign） |
 | G-17 | P3 | 沙箱未覆盖全部执行路径（解包工具、Qiling/QEMU 尚未全部接入） | 待办 |
 | G-18 | P3 | 多 Agent 并发编排未实现 | 待办 |
 
@@ -68,6 +68,7 @@
 - **G-12**：新增 [GLOSSARY.md](../../GLOSSARY.md) 收录高频领域术语并为每条绑定权威来源，补 4 篇 [ADR](../adr/) 记录证据强绑定、strict fail-closed、真实基准边界与事件日志/租约隔离；[selftest.py](../../scripts/selftest.py) 第 38 组增加 3 条防漂移断言（500 → 503）。
 - **G-13**：用 OpenWrt 25.12.6 x86-64 官方镜像完成 Phase 0–2、Layer 1 与 Phase 5 fail-closed dry-run，记录真实命令、产物、失败点与人工介入点；新增 [2026-12-28-skill-e2e-dryrun.md](2026-12-28-skill-e2e-dryrun.md) 和 [e2e_dryrun_check.py](../../scripts/e2e_dryrun_check.py)，并在 [selftest.py](../../scripts/selftest.py) 第 40 组增加 3 条正负例断言（503 → 506）。
 - **G-14（2026-12-29）**：建立 3 个公开来源的 R03 READY 初始真实基准、固定 `sink_scan` 基线与成本记录，并在真实审计报告上执行 Phase 5 strict 门禁；修复材料锚点、负样本门槛与报告结尾格式问题，主 selftest 增加 hard-negative-only 与换行回归断言（506 → 508）。详见 [2026-12-29-g14-real-benchmark.md](2026-12-29-g14-real-benchmark.md)。
+- **G-16（2026-12-29）**：新增 `FuzzPlan` / `FuzzResult` / `FuzzImport` 契约、仅经 `sandbox_run.py` 启动的 fuzz adapter、容器内 AFL++ runner 与 `board_store.py import --fuzz`；结果区分 `crash`、`no-crash-observed`、`blocked` 与 `incomplete`，crash 必须由 adapter 重新扫描并 SHA256 复核，runner 自报不能升级证据。当前由合成目标、假 sandbox 与假 AFL++ 自检覆盖，尚无固定版本 AFL++ 镜像上的真实 campaign。
 
 ## P0：文档与门禁不可对齐
 

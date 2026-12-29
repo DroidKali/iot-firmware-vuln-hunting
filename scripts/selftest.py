@@ -3745,6 +3745,12 @@ sys.exit(0)
     check("contracts.py：qiling-import 禁止 host_fallback=true",
           rr_bh.returncode == 1 and "宿主机" in rr_bh.stdout,
           f"rc={rr_bh.returncode}")
+
+    FUZZ_SELFTEST = os.path.join(HERE, "fuzz_selftest.py")
+    rr_fuzz = run([FUZZ_SELFTEST])
+    check("fuzz_selftest：fuzz runner、结果契约、降级路径与黑板回写",
+          rr_fuzz.returncode == 0 and "[fuzz_selftest]" in rr_fuzz.stdout,
+          f"rc={rr_fuzz.returncode} out={rr_fuzz.stdout[-180:]}")
     print("\n[26/40] board_scheduler.py — Fact→Intent、准入、重试、回写与阶段回退")
     SCHED = os.path.join(HERE, "board_scheduler.py")
     s26 = os.path.join(base, "scheduler26")

@@ -82,6 +82,23 @@ KNOWN = {
         "input_trust": "untrusted-firmware",
         "note": "只通过 sandbox_run.py 启动 Qiling；宿主机只做离线事件解析，不执行固件",
     },
+    "adapter_fuzz.py": {
+        "classification": "sandbox-client",
+        "input_trust": "untrusted-firmware",
+        "note": "只通过 sandbox_run.py 启动 AFL++ runner；宿主机只复制种子、扫描和哈希 crash 产物",
+    },
+    "fuzz_runner.py": {
+        "classification": "sandbox-inner-runner",
+        "input_trust": "untrusted-firmware",
+        "note": "只允许由 adapter_fuzz.run 在 sandbox_run.py 容器内启动；在容器内调用 "
+                "afl-fuzz 与 harness，不得作为宿主机入口",
+    },
+    "fuzz_selftest.py": {
+        "classification": "test-harness",
+        "input_trust": "test-only",
+        "note": "fuzz 计划、runner、adapter 与黑板回写的临时夹具测试；只调用本仓 CLI、"
+                "假 sandbox 与假 AFL++",
+    },
     "bench_eval.py": {
         "classification": "trusted-metadata",
         "input_trust": "trusted-local",

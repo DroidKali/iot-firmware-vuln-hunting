@@ -1,10 +1,10 @@
-# 数据契约（FirmwareManifest / AuditTask / Candidate / Finding / Evidence / GateResult / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / ServiceEmulation / QilingPlan / QilingEvent / QilingImport / SchedulerRules / SchedulerResult / ToolIndex / ReportLintRun / DeliveryRecord / DeliveryPackageCheck / 黑板对象 / 执行路径 / 真实基准中间产物）
+# 数据契约（FirmwareManifest / AuditTask / Candidate / Finding / Evidence / GateResult / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / ServiceEmulation / QilingPlan / QilingEvent / QilingImport / FuzzPlan / FuzzResult / FuzzImport / SchedulerRules / SchedulerResult / ToolIndex / ReportLintRun / DeliveryRecord / DeliveryPackageCheck / 黑板对象 / 执行路径 / 真实基准中间产物）
 
 本文件定义跨阶段传递的结构化数据，以及**校验入口、版本规则、兼容模式边界**。目标是消除「同一事实在 plan、报告、gate-config 里三种写法」的漂移：任何下游脚本要消费上游产物时，先看 schema 版本，再按本文件取字段。
 
-配套校验器：[`scripts/contracts.py`](../scripts/contracts.py)（纯标准库）。`--list` 当前列出 30 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
+配套校验器：[`scripts/contracts.py`](../scripts/contracts.py)（纯标准库）。`--list` 当前列出 33 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
 
-> **例外：agent 工作约定 manifest。** [`docs/agents/issue-tracker.contract.json`](../docs/agents/issue-tracker.contract.json) 是 agent 操作 issue tracker 的机器可读契约，不是 Phase 0–5 的审计数据契约，也不进入审计产物；**不在 [`contracts.py`](../scripts/contracts.py) 的 30 种 schema 内**。其权威校验器是 [`scripts/issue_contract.py`](../scripts/issue_contract.py) 的 `validate_manifest()` 与 `doc_sync_errors()`（selftest 第 39 组做正负例），顶层版本键为 `schema_version` 而非 `schema`。与 `SandboxPolicy`（§8.1）等例外同样在此登记。
+> **例外：agent 工作约定 manifest。** [`docs/agents/issue-tracker.contract.json`](../docs/agents/issue-tracker.contract.json) 是 agent 操作 issue tracker 的机器可读契约，不是 Phase 0–5 的审计数据契约，也不进入审计产物；**不在 [`contracts.py`](../scripts/contracts.py) 的 33 种 schema 内**。其权威校验器是 [`scripts/issue_contract.py`](../scripts/issue_contract.py) 的 `validate_manifest()` 与 `doc_sync_errors()`（selftest 第 39 组做正负例），顶层版本键为 `schema_version` 而非 `schema`。与 `SandboxPolicy`（§8.1）等例外同样在此登记。
 
 ```bash
 # 列出支持的所有 schema
@@ -257,7 +257,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 ### 8.1 SandboxPolicy（`sandbox-policy/1.0`）
 
-由 [`scripts/resource_manager.py`](../scripts/resource_manager.py) 校验，**不在 [`contracts.py`](../scripts/contracts.py) 的 30 种 schema 内**。策略是运维配置，不是每次运行的产物；其规范化 JSON 的 sha256 写入 `admission.policy_sha256`，用于证明「这次执行用的是哪份策略」。
+由 [`scripts/resource_manager.py`](../scripts/resource_manager.py) 校验，**不在 [`contracts.py`](../scripts/contracts.py) 的 33 种 schema 内**。策略是运维配置，不是每次运行的产物；其规范化 JSON 的 sha256 写入 `admission.policy_sha256`，用于证明「这次执行用的是哪份策略」。
 
 | 字段 | 默认 | 约束 | 说明 |
 |---|---|---|---|
@@ -291,7 +291,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 [`scripts/exec_paths.py`](../scripts/exec_paths.py) 用 AST 扫描 `scripts/*.py` 的子进程调用，防止新增执行路径绕过统一入口。字段：`schema` / `tool` / `version` / `generated_at` / `root` / `files_scanned` / `total_paths` / `counts` / `ok` / `paths` / `unclassified`。每条 path 记录 `file` / `line` / `api` / `scope` / `call` / `classification` / `input_trust` / `note`。
 
-分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 52 个脚本共 34 条调用；`sandbox_extract.py`、QEMU 与 Qiling 入口均归为 `sandbox-client`；`sink_scan.py:155` / `sink_scan.py:170` 的 ast-grep / semgrep 仍是显式 opt-in 的 `host-static-analyzer`，Coverage 门禁会把该模式记为硬缺口。
+分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`sandbox-inner-runner`（只允许由适配器在 `sandbox_run.py` 容器内启动的执行器，如 `fuzz_runner.py`）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 55 个脚本共 37 条调用；`sandbox_extract.py`、QEMU、Qiling 与 fuzz 适配器均归为 `sandbox-client`；`fuzz_runner.py` 是容器内执行器，不能作为宿主机入口；`sink_scan.py:155` / `sink_scan.py:170` 的 ast-grep / semgrep 仍是显式 opt-in 的 `host-static-analyzer`，Coverage 门禁会把该模式记为硬缺口。
 
 ## 9. BenchManifest / BenchResult（`bench-manifest/1.0` / `bench-result/1.0`）
 
@@ -1167,7 +1167,7 @@ Docker 命令，不会自动执行 `cargo install` 装出一个缺提取依赖�
 
 ## 22. 真实基准流水线中间产物（M5）
 
-真实基准工具链的中间文件不在 [`contracts.py`](../scripts/contracts.py) 的 30 种 schema 内，因为它们只存在于采集到组装之间，不进入 Phase 0–5 的审计产物。字段仍按固定 schema 写，跨工具消费。
+真实基准工具链的中间文件不在 [`contracts.py`](../scripts/contracts.py) 的 33 种 schema 内，因为它们只存在于采集到组装之间，不进入 Phase 0–5 的审计产物。字段仍按固定 schema 写，跨工具消费。
 
 ### 22.1 来源候选（bench-source-candidates/1.0）
 
@@ -1325,3 +1325,93 @@ python scripts/delivery_package_check.py \
 | `summary` | `{entries_scanned>=0, findings>=0}`；`findings` 必须等于明细数组长度 |
 
 检查前会对每一级路径做 Unicode NFKC 与大小写折叠，并把反斜杠视为路径分隔符；Windows 尾随点和空格、ADS 冒号后缀、指向禁止文件名的目录项或归档链接都算命中。`50-secrets.local.example` 等只是前缀相似的名称不命中。支持的归档为 ZIP 与 tar（含 gzip、bzip2、xz）；嵌套 ZIP/tar 会递归检查成员路径，最多 8 层，单个嵌套归档或 ZIP 链接目标最大 128 MiB。超限、未知格式或成员列表无法完整读取的归档退出 2，不能当作 PASS。
+
+## 26. FuzzPlan / FuzzResult / FuzzImport（`fuzz-*/1.0`）
+
+这组契约用于把一次有界 AFL++ campaign 变成可复核结果。适配器
+[`scripts/adapter_fuzz.py`](../scripts/adapter_fuzz.py) 负责计划、沙箱执行与离线解析；
+容器内 runner [`scripts/fuzz_runner.py`](../scripts/fuzz_runner.py) 只能由
+[`scripts/sandbox_run.py`](../scripts/sandbox_run.py) 启动，不能作为宿主入口。
+
+### 26.1 FuzzPlan（`fuzz-plan/1.0`）
+
+| 字段 | 类型 | 必需 | 说明 |
+|---|---|---|---|
+| `schema` / `tool` / `version` | string | ✅ | `fuzz-plan/1.0`、生成器与版本 |
+| `plan_id` | string | ✅ | `FPL-` 加 12 位十六进制；由计划内容（去掉 `plan_id`）派生 |
+| `run_id` / `intent_id` / `firmware_sha256` | string | ✅ | 绑定审计运行、Intent 与固件；固件哈希必须为 64 位十六进制 |
+| `firmware_root` | string | ✅ | 宿主 firmware root；映射到容器 `/firmware` |
+| `target` | object | ✅ | `{host_path, container_path, sha256, size}`；目标必须在 firmware root 内 |
+| `corpus` | object | ✅ | `{host_path, file_count, total_bytes, tree_sha256}`；种子目录不能为空，不能含符号链接 |
+| `runtime` | object | ✅ | `{backend: afl++, image, network: none, mode: sandbox, python}` |
+| `execution` | object | ✅ | `{target, firmware_root, harness_argv, input_mode: file / stdin, seeds, output}`；`file` 模式必须含 `@@` |
+| `budget` | object | ✅ | `{timeout_s}`，正整数 |
+| `limits` | object | ✅ | `{max_crashes, max_crash_bytes, max_corpus_files, max_corpus_bytes}`，均为正整数 |
+| `limitations` | array | — | 已知执行边界 |
+
+`build_plan` 先检查目标、种子、harness 与绑定项再写计划；缺目标、空语料、越界目标或
+非法哈希是用法错误（退出 2），不会生成看似 ready 的计划。harness 参数必须使用容器
+路径，例如 `/firmware/rootfs/usr/sbin/parser @@`；跨架构目标需在 harness 内接 QEMU user、
+Qiling 或 Unicorn。
+
+### 26.2 FuzzResult（`fuzz-result/1.0`）
+
+| 字段 | 类型 | 必需 | 说明 |
+|---|---|---|---|
+| `schema` / `fuzz_id` / `plan_id` | string | ✅ | `fuzz-result/1.0`；`fuzz_id=FR-`，`plan_id=FPL-` 加 12 位十六进制 |
+| `run_id` / `intent_id` / `firmware_sha256` / `target_sha256` | string | ✅ | 全结果绑定；哈希必须为 64 位十六进制 |
+| `backend` | object | ✅ | `{name: afl++, version, image}` |
+| `outcome` | enum | ✅ | `crash` / `no-crash-observed` / `blocked` / `incomplete` |
+| `execution` | object | ✅ | `{mode: sandbox / offline, host_fallback: false, sandbox: {mode, exit_code, timed_out, image}}` |
+| `campaign` | object | ✅ | harness、输入模式、种子树哈希、种子数、预算、runner/fuzz 退出码与 crash 截断标记 |
+| `crashes` | array | ✅ | 每项 `{crash_id: FC-…, path, sha256, size}`；只允许适配器复核过的普通文件 |
+| `started_at` / `finished_at` | string | ✅ | ISO 8601 |
+| `failure` | object | 条件 | `blocked` / `incomplete` 必填；`{category, reason, retryable}` |
+| `limitations` | array | ✅ | 非空；`no-crash-observed` 必须保留“不代表漏洞不存在”等边界 |
+
+一致性规则：
+
+- `outcome=crash` 必须至少有一个 `crashes[]`；`blocked` / `incomplete` 不得带 crash；
+- `outcome=no-crash-observed` 的 `crashes[]` 必须为空，且 `failure` 不得出现；
+- `host_fallback` 不是 `false` 即策略失败，不能作为有效 fuzz 结果；
+- `crash` 的判定权在 adapter：它扫描 `fuzz-out/default/crashes` 中 AFL 原始的 `id:*`
+  或 runner 为跨平台暂存的 `crash-*` 普通文件并重新计算 SHA256；runner 的
+  `crash_count` 只是提示。runner 自报 crash 但目录没有文件时，结果必须是
+  `incomplete`，不能升级为 `crash`。
+
+### 26.3 FuzzImport（`fuzz-import/1.0`）
+
+| 字段 | 说明 |
+|---|---|
+| `schema` / `adapter{name,version}` | 导入包版本与适配器信息 |
+| `run_id` / `intent_id` / `firmware_sha256` / `plan_id` | 全包绑定；`result`、`fuzz_result`、`evidence`、`facts` 任一不一致即拒绝 |
+| `status` | `parsed` / `partial` / `failed`；`parsed` 时 `errors` 必须为空 |
+| `backend{name,version,image}` / `execution` | 与 `FuzzResult` 一致的后端和执行记录 |
+| `result` | 共用 `EmulationResult/1.0`；`crash` 对应 `SUCCESS` 或 `PARTIAL`，`no-crash-observed` 对应 `SUCCESS`，`blocked` 对应 `BLOCKED`，`incomplete` 对应 `FAILED` / `TIMED_OUT` / `PARTIAL` |
+| `fuzz_result` | 完整 `FuzzResult/1.0` |
+| `evidence` / `facts` | 按 `evidence/1.1` 与 `fact/1.0` 逐项校验；目标哈希、固件与 run 必须一致，引用不得悬空 |
+| `errors` / `limitations` / `counts` | 复核错误、限制与实际 crash/evidence/fact 数量；`counts` 必须与数组长度一致 |
+
+### 26.4 执行、降级与边界
+
+- **唯一执行入口**：`adapter_fuzz.py run` 只调用 `sandbox_run.py --mode sandbox`，网络
+  固定 `none`，不存在宿主回退；`host_fallback=true` 或非 sandbox 报告直接
+  `BLOCKED / policy-blocked`。
+- **环境阻断**：缺 `afl-fuzz` 时 runner 写 `tool-unavailable` 并以 3 退出，adapter 记
+  `BLOCKED`；缺镜像/运行时、资源准入拒绝或 sandbox 报告缺失也必须是 `BLOCKED`，不能
+  折叠成 `no-crash-observed`。
+- **超时**：没有可复核 crash 时为 `TIMED_OUT / incomplete`；预算内已写出真实 crash
+  文件时为 `crash` + `PARTIAL`，并保留 timeout failure，明确 campaign 未跑完。
+- **离线解析**：`adapter_fuzz.py parse` 只读取已有 plan、runner、sandbox 与 crash 目录；
+  不调用 Docker、AFL++、目标或 harness。缺少 `--sandbox` 时执行记录标为
+  `mode=offline`、`host_fallback=false`，不伪造宿主执行。
+- **不混淆结论**：`no-crash-observed` 只表示本次语料、harness 与预算内没有可复核
+  crash，不证明漏洞不存在；`crash` 只证明异常退出，可能是 harness/装载问题，不等于
+  可利用漏洞或独立根因。覆盖率不在本契约内。
+- **黑板回写**：`board_store.py import --fuzz FILE` 在设计上沿用 Qiling 的 fail-closed
+  原则：先校验契约、run/固件、Intent 与证据，再按 evidence→fact→EmulationResult
+  写入；同 ID 同内容幂等，不同内容拒绝。
+
+**当前验证边界**：`fuzz_selftest.py` 覆盖合成目标、假 sandbox、假 AFL++、工具/镜像
+阻断、超时、伪造 crash 拒绝、离线解析与黑板回写；仓库尚未记录固定版本 AFL++ 镜像
+上的真实 campaign 结果。该自检不替代真实执行。

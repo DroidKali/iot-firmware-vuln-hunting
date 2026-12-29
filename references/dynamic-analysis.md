@@ -210,7 +210,18 @@ SUCCESS 只表示 Qiling 跑完，不是漏洞结论；FAILED/BLOCKED/TIMED_OUT 
 - 网络 harness：-O，按协议构造输入；
 - 字典与 CmpLog/laf-intel 只在有明确 magic/校验和时加。
 
-每条 crashes 要 triage：先判 DoS、越界读还是可控制 PC/写；不得把 DoS 当 RCE。崩溃必须能复现并归因到具体输入。
+执行入口固定为 `sandbox_run.py`；需要保留计划、结果与黑板证据时使用
+[`adapter_fuzz.py`](emulation-fuzzing.md#56-沙箱化-runner结果契约与黑板回写)：
+
+```bash
+python scripts/adapter_fuzz.py run --plan fuzz-plan.json --out 47-fuzz/run
+python scripts/board_store.py import --workspace board --fuzz 47-fuzz/import.json
+```
+
+每条 crash 要 triage：先判 DoS、越界读还是可控制 PC/写；不得把 DoS 当 RCE。崩溃必须
+能复现并归因到具体输入。工具缺失、镜像不可用、`host_fallback` 或预算不足必须保留为
+`BLOCKED` / `TIMED_OUT` / `incomplete`，不能写成「未发现漏洞」。`no-crash-observed`
+只表示本次语料、harness 和预算内没有可复核 crash。
 
 ### 4.7 组件 CVE 验证（⑥→④）
 

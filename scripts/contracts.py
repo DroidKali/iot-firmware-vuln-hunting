@@ -4,7 +4,7 @@
 
 为什么需要它
 ------------
-本 skill 的判定链路里有 30 种 schema：FirmwareManifest / AuditTask / Candidate /
+本 skill 的判定链路里有 33 种 schema：FirmwareManifest / AuditTask / Candidate /
 Finding / Evidence / GateResult / AuditStages / ScanWaiver / SandboxRun /
 BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent /
 QilingImport，服务级的 ServiceEmulationCase / EmulationRunRecord /
@@ -68,6 +68,10 @@ SUPPORTED: Dict[str, List[str]] = {
     "qiling-plan": ["qiling-plan/1.0"],
     "qiling-event": ["qiling-event/1.0"],
     "qiling-import": ["qiling-import/1.0"],
+    # ── G-16 模糊测试：计划、规范化结果与黑板导入包 ─────────────────────
+    "fuzz-plan": ["fuzz-plan/1.0"],
+    "fuzz-result": ["fuzz-result/1.0"],
+    "fuzz-import": ["fuzz-import/1.0"],
     # ── M7 动态调度：确定性规则与执行结果 ────────────────────────────────
     "scheduler-rules": ["scheduler-rules/1.0"],
     "scheduler-result": ["scheduler-result/1.1", "scheduler-result/1.0"],
@@ -107,6 +111,7 @@ EVIDENCE_TYPES = ("static", "dynamic", "emulation", "fuzzing", "manual")
 EMULATION_STATUSES = (
     "SUCCESS", "PARTIAL", "FAILED", "BLOCKED", "NOT_APPLICABLE", "TIMED_OUT",
 )
+FUZZ_OUTCOMES = ("crash", "no-crash-observed", "blocked", "incomplete")
 INTENT_TYPES = (
     "triage", "static-analysis", "dynamic-validation", "emulation",
     "verification", "manual-review", "other",
@@ -221,6 +226,28 @@ def _str_list(out, obj: Dict[str, Any], path: str, key: str,
             _err(out, f"{path}.{key}[{i}]", "DUPLICATE_ID", f"引用重复：{item}")
             continue
         seen.add(item)
+        good.append(item)
+    return good
+
+
+def _argv_list(out, obj: Dict[str, Any], path: str, key: str,
+               required: bool = True, allow_empty: bool = False) -> List[str]:
+    """命令行参数：拒绝空串，但允许同一 token 重复出现。"""
+    val = obj.get(key)
+    if val is None:
+        if required:
+            _err(out, f"{path}.{key}", "MISSING", "必填参数数组缺失")
+        return []
+    if not isinstance(val, list):
+        _err(out, f"{path}.{key}", "BAD_TYPE", "期望字符串数组")
+        return []
+    if not allow_empty and not val:
+        _err(out, f"{path}.{key}", "EMPTY", "数组不得为空")
+    good: List[str] = []
+    for i, item in enumerate(val):
+        if not isinstance(item, str) or not item.strip():
+            _err(out, f"{path}.{key}[{i}]", "BAD_TYPE", "必须是非空字符串")
+            continue
         good.append(item)
     return good
 
@@ -2855,6 +2882,414 @@ def validate_qiling_import(obj: Any) -> List[Dict[str, str]]:
     return out
 
 
+def _require_text(out: List[Dict[str, str]], obj: Dict[str, Any],
+                  path: str, key: str) -> None:
+    value = obj.get(key)
+    if not isinstance(value, str) or not value.strip():
+        _err(out, f"{path}.{key}", "MISSING", f"{key} 必须是非空字符串")
+
+
+def _nullable_int(out: List[Dict[str, str]], obj: Dict[str, Any],
+                  path: str, key: str) -> None:
+    value = obj.get(key)
+    if value is not None and (not isinstance(value, int) or isinstance(value, bool)):
+        _err(out, f"{path}.{key}", "BAD_TYPE", f"{key} 必须是整数或 null")
+
+
+def validate_fuzz_plan(obj: Any) -> List[Dict[str, str]]:
+    """FuzzPlan：可复核的 AFL++ 执行计划；只描述边界，不代表已执行。"""
+    out: List[Dict[str, str]] = []
+    if not _schema(out, obj, "plan", "fuzz-plan"):
+        return out
+    _req(out, obj, "plan", "tool", str)
+    _req(out, obj, "plan", "version", str)
+    _req(out, obj, "plan", "plan_id", str)
+    if isinstance(obj.get("plan_id"), str) and not re.match(
+            r"^FPL-[0-9a-f]{12}$", obj["plan_id"]):
+        _err(out, "plan.plan_id", "BAD_VALUE",
+             "plan_id 必须是 FPL- 加 12 位十六进制")
+    for key in ("run_id", "intent_id", "firmware_root"):
+        _require_text(out, obj, "plan", key)
+    _hex(out, obj, "plan", "firmware_sha256")
+    target = obj.get("target")
+    if not isinstance(target, dict):
+        _err(out, "plan.target", "MISSING", "缺少 target 对象")
+    else:
+        for key in ("host_path", "container_path"):
+            _require_text(out, target, "plan.target", key)
+        _hex(out, target, "plan.target", "sha256")
+        _opt_int(out, target, "plan.target", "size")
+        if target.get("size") is None:
+            _err(out, "plan.target.size", "MISSING", "target.size 必须为非负整数")
+    corpus = obj.get("corpus")
+    if not isinstance(corpus, dict):
+        _err(out, "plan.corpus", "MISSING", "缺少 corpus 对象")
+    else:
+        _require_text(out, corpus, "plan.corpus", "host_path")
+        _opt_int(out, corpus, "plan.corpus", "file_count", minimum=1)
+        if corpus.get("file_count") is None:
+            _err(out, "plan.corpus.file_count", "MISSING",
+                 "corpus.file_count 必须大于 0")
+        _opt_int(out, corpus, "plan.corpus", "total_bytes", minimum=0)
+        if corpus.get("total_bytes") is None:
+            _err(out, "plan.corpus.total_bytes", "MISSING",
+                 "corpus.total_bytes 必须是非负整数")
+        _hex(out, corpus, "plan.corpus", "tree_sha256")
+    runtime = obj.get("runtime")
+    if not isinstance(runtime, dict):
+        _err(out, "plan.runtime", "MISSING", "缺少 runtime 对象")
+    else:
+        _enum(out, runtime, "plan.runtime", "backend", ("afl++",))
+        _require_text(out, runtime, "plan.runtime", "image")
+        _enum(out, runtime, "plan.runtime", "network", ("none",))
+        _enum(out, runtime, "plan.runtime", "mode", ("sandbox",))
+        _require_text(out, runtime, "plan.runtime", "python")
+    execution = obj.get("execution")
+    if not isinstance(execution, dict):
+        _err(out, "plan.execution", "MISSING", "缺少 execution 对象")
+    else:
+        for key in ("target", "firmware_root", "seeds", "output"):
+            _require_text(out, execution, "plan.execution", key)
+        argv = _argv_list(out, execution, "plan.execution", "harness_argv")
+        mode = execution.get("input_mode")
+        _enum(out, execution, "plan.execution", "input_mode",
+              ("file", "stdin"))
+        if mode == "file" and "@@" not in argv:
+            _err(out, "plan.execution.harness_argv", "MISSING",
+                 "input_mode=file 时 harness_argv 必须含 @@")
+        if mode == "stdin" and "@@" in argv:
+            _err(out, "plan.execution.harness_argv", "BAD_VALUE",
+                 "input_mode=stdin 时 harness_argv 不应含 @@")
+    budget = obj.get("budget")
+    if not isinstance(budget, dict):
+        _err(out, "plan.budget", "MISSING", "缺少 budget 对象")
+    else:
+        _opt_int(out, budget, "plan.budget", "timeout_s", minimum=1)
+        if budget.get("timeout_s") is None:
+            _err(out, "plan.budget.timeout_s", "MISSING",
+                 "必须给出正整数 timeout_s")
+    limits = obj.get("limits")
+    if not isinstance(limits, dict):
+        _err(out, "plan.limits", "MISSING", "缺少 limits 对象")
+    else:
+        for key in ("max_crashes", "max_crash_bytes",
+                    "max_corpus_files", "max_corpus_bytes"):
+            _opt_int(out, limits, "plan.limits", key, minimum=1)
+            if limits.get(key) is None:
+                _err(out, f"plan.limits.{key}", "MISSING",
+                     f"{key} 必须是正整数")
+    _str_list(out, obj, "plan", "limitations", required=False,
+              allow_empty=True)
+    return out
+
+
+def _validate_fuzz_execution(out: List[Dict[str, str]], execution: Any,
+                             path: str) -> None:
+    if not isinstance(execution, dict):
+        _err(out, path, "MISSING", "缺少 execution 对象")
+        return
+    _enum(out, execution, path, "mode", ("sandbox", "offline"))
+    if execution.get("host_fallback") is not False:
+        _err(out, f"{path}.host_fallback", "POLICY",
+             "host_fallback 必须为 false：fuzz 不得在宿主机执行")
+    sandbox = execution.get("sandbox")
+    if not isinstance(sandbox, dict):
+        _err(out, f"{path}.sandbox", "MISSING", "缺少 sandbox 执行记录")
+        return
+    if sandbox.get("mode") is not None:
+        _enum(out, sandbox, f"{path}.sandbox", "mode", ("sandbox", "offline"))
+    _nullable_int(out, sandbox, f"{path}.sandbox", "exit_code")
+    if not isinstance(sandbox.get("timed_out"), bool):
+        _err(out, f"{path}.sandbox.timed_out", "BAD_TYPE",
+             "timed_out 必须是布尔值")
+    image = sandbox.get("image")
+    if image is not None and (not isinstance(image, str) or not image.strip()):
+        _err(out, f"{path}.sandbox.image", "BAD_TYPE",
+             "image 必须是非空字符串或 null")
+
+
+def validate_fuzz_result(obj: Any) -> List[Dict[str, str]]:
+    """FuzzResult：明确区分 crash、未观察、环境阻断与不完整运行。"""
+    out: List[Dict[str, str]] = []
+    if not _schema(out, obj, "result", "fuzz-result"):
+        return out
+    _req(out, obj, "result", "fuzz_id", str)
+    if isinstance(obj.get("fuzz_id"), str) and not re.match(
+            r"^FR-[0-9a-f]{12}$", obj["fuzz_id"]):
+        _err(out, "result.fuzz_id", "BAD_VALUE",
+             "fuzz_id 必须是 FR- 加 12 位十六进制")
+    _req(out, obj, "result", "plan_id", str)
+    if isinstance(obj.get("plan_id"), str) and not re.match(
+            r"^FPL-[0-9a-f]{12}$", obj["plan_id"]):
+        _err(out, "result.plan_id", "BAD_VALUE",
+             "plan_id 必须是 FPL- 加 12 位十六进制")
+    for key in ("run_id", "intent_id"):
+        _require_text(out, obj, "result", key)
+    _hex(out, obj, "result", "firmware_sha256")
+    _hex(out, obj, "result", "target_sha256")
+    backend = obj.get("backend")
+    if not isinstance(backend, dict):
+        _err(out, "result.backend", "MISSING", "缺少 backend 对象")
+    else:
+        _enum(out, backend, "result.backend", "name", ("afl++",))
+        _req(out, backend, "result.backend", "version", str)
+        _require_text(out, backend, "result.backend", "image")
+    outcome = obj.get("outcome")
+    _enum(out, obj, "result", "outcome", FUZZ_OUTCOMES)
+    _validate_fuzz_execution(out, obj.get("execution"), "result.execution")
+    campaign = obj.get("campaign")
+    if not isinstance(campaign, dict):
+        _err(out, "result.campaign", "MISSING", "缺少 campaign 对象")
+    else:
+        _argv_list(out, campaign, "result.campaign", "harness_argv")
+        _enum(out, campaign, "result.campaign", "input_mode",
+              ("file", "stdin"))
+        _hex(out, campaign, "result.campaign", "corpus_tree_sha256")
+        for key in ("seed_count", "timeout_s"):
+            _opt_int(out, campaign, "result.campaign", key, minimum=1)
+            if campaign.get(key) is None:
+                _err(out, f"result.campaign.{key}", "MISSING",
+                     f"{key} 必须是正整数")
+        _nullable_int(out, campaign, "result.campaign", "runner_exit_code")
+        _nullable_int(out, campaign, "result.campaign", "fuzz_exit_code")
+        if not isinstance(campaign.get("crashes_truncated"), bool):
+            _err(out, "result.campaign.crashes_truncated", "BAD_TYPE",
+                 "crashes_truncated 必须是布尔值")
+    crashes = _list_of_dicts(out, obj, "result", "crashes")
+    crash_ids = set()
+    for i, crash in enumerate(crashes):
+        sub = f"result.crashes[{i}]"
+        _req(out, crash, sub, "crash_id", str)
+        cid = crash.get("crash_id")
+        if isinstance(cid, str):
+            if not re.match(r"^FC-[0-9a-f]{12}$", cid):
+                _err(out, sub + ".crash_id", "BAD_VALUE",
+                     "crash_id 必须是 FC- 加 12 位十六进制")
+            if cid in crash_ids:
+                _err(out, sub + ".crash_id", "DUPLICATE",
+                     f"crash_id 重复：{cid}")
+            crash_ids.add(cid)
+        _require_text(out, crash, sub, "path")
+        _hex(out, crash, sub, "sha256")
+        _opt_int(out, crash, sub, "size", minimum=0)
+        if crash.get("size") is None:
+            _err(out, sub + ".size", "MISSING", "size 必须是非负整数")
+    for key in ("started_at", "finished_at"):
+        _require_text(out, obj, "result", key)
+    failure = obj.get("failure")
+    if failure is not None:
+        if not isinstance(failure, dict):
+            _err(out, "result.failure", "BAD_TYPE", "failure 必须是对象")
+        else:
+            _req(out, failure, "result.failure", "category", str)
+            _req(out, failure, "result.failure", "reason", str)
+            if not isinstance(failure.get("retryable"), bool):
+                _err(out, "result.failure.retryable", "BAD_TYPE",
+                     "retryable 必须是布尔值")
+    if outcome in ("blocked", "incomplete") and failure is None:
+        _err(out, "result.failure", "MISSING",
+             "blocked/incomplete 必须给出 failure")
+    if outcome == "crash" and not crashes:
+        _err(out, "result.crashes", "EMPTY",
+             "outcome=crash 必须有至少一个可复核 crash 文件")
+    if outcome == "no-crash-observed" and crashes:
+        _err(out, "result.crashes", "MISMATCH",
+             "outcome=no-crash-observed 时 crashes 必须为空")
+    if outcome == "no-crash-observed" and failure is not None:
+        _err(out, "result.failure", "MISMATCH",
+             "outcome=no-crash-observed 时 failure 必须为空")
+    if outcome in ("blocked", "incomplete") and crashes:
+        _err(out, "result.crashes", "MISMATCH",
+             "blocked/incomplete 不能同时声明已观察到 crash")
+    _str_list(out, obj, "result", "limitations")
+    return out
+
+
+def validate_fuzz_import(obj: Any) -> List[Dict[str, str]]:
+    """FuzzImport：EmulationResult、FuzzResult、证据与事实的统一交付包。"""
+    out: List[Dict[str, str]] = []
+    if not _schema(out, obj, "import", "fuzz-import"):
+        return out
+    adapter = obj.get("adapter")
+    if not isinstance(adapter, dict):
+        _err(out, "import.adapter", "MISSING", "缺少 adapter 对象")
+    else:
+        _req(out, adapter, "import.adapter", "name", str)
+        _req(out, adapter, "import.adapter", "version", str)
+    run_id = obj.get("run_id")
+    intent_id = obj.get("intent_id")
+    if not isinstance(run_id, str) or not run_id.strip():
+        _err(out, "import.run_id", "MISSING", "run_id 必须是非空字符串")
+    if not isinstance(intent_id, str) or not intent_id.strip():
+        _err(out, "import.intent_id", "MISSING", "intent_id 必须是非空字符串")
+    _hex(out, obj, "import", "firmware_sha256")
+    status = obj.get("status")
+    _enum(out, obj, "import", "status", ("parsed", "partial", "failed"))
+    _req(out, obj, "import", "plan_id", str)
+    if isinstance(obj.get("plan_id"), str) and not re.match(
+            r"^FPL-[0-9a-f]{12}$", obj["plan_id"]):
+        _err(out, "import.plan_id", "BAD_VALUE",
+             "plan_id 必须是 FPL- 加 12 位十六进制")
+    backend = obj.get("backend")
+    if not isinstance(backend, dict):
+        _err(out, "import.backend", "MISSING", "缺少 backend 对象")
+    else:
+        _enum(out, backend, "import.backend", "name", ("afl++",))
+        _req(out, backend, "import.backend", "version", str)
+        _require_text(out, backend, "import.backend", "image")
+    execution = obj.get("execution")
+    _validate_fuzz_execution(out, execution, "import.execution")
+    result = obj.get("result")
+    result_status = None
+    if not isinstance(result, dict):
+        _err(out, "import.result", "MISSING", "缺少 EmulationResult")
+    else:
+        result_status = result.get("status")
+        for err in validate_emulation_result(result):
+            out.append({"path": "import." + err["path"], "code": err["code"],
+                        "message": err["message"]})
+        for key in ("run_id", "intent_id", "firmware_sha256"):
+            if result.get(key) != obj.get(key):
+                _err(out, f"import.result.{key}", "MISMATCH",
+                     f"result.{key} 与导入包不一致")
+        if result_status in ("FAILED", "BLOCKED", "TIMED_OUT") \
+                and status != "failed":
+            _err(out, "import.status", "MISMATCH",
+                 "结果失败/阻断/超时时导入状态必须是 failed")
+        if result_status == "PARTIAL" and status != "partial":
+            _err(out, "import.status", "MISMATCH",
+                 "结果 PARTIAL 时导入状态必须是 partial")
+        if result_status == "SUCCESS" and status == "failed":
+            _err(out, "import.status", "MISMATCH",
+                 "结果 SUCCESS 不能标 failed")
+    fuzz_result = obj.get("fuzz_result")
+    outcome = None
+    if not isinstance(fuzz_result, dict):
+        _err(out, "import.fuzz_result", "MISSING", "缺少 FuzzResult")
+    else:
+        outcome = fuzz_result.get("outcome")
+        for err in validate_fuzz_result(fuzz_result):
+            out.append({"path": "import.fuzz_result." +
+                        err["path"].split(".", 1)[-1],
+                        "code": err["code"], "message": err["message"]})
+        for key in ("run_id", "intent_id", "firmware_sha256", "plan_id"):
+            if fuzz_result.get(key) != obj.get(key):
+                _err(out, f"import.fuzz_result.{key}", "MISMATCH",
+                     f"fuzz_result.{key} 与导入包不一致")
+        if backend != fuzz_result.get("backend"):
+            _err(out, "import.fuzz_result.backend", "MISMATCH",
+                 "导入包与 FuzzResult 的后端不一致")
+        if isinstance(result, dict) \
+                and fuzz_result.get("target_sha256") != result.get("target_sha256"):
+            _err(out, "import.fuzz_result.target_sha256", "MISMATCH",
+                 "FuzzResult 与 EmulationResult 的目标哈希不一致")
+        if isinstance(result, dict) and result_status is not None:
+            if result.get("backend") != (fuzz_result.get("backend") or {}).get("name"):
+                _err(out, "import.result.backend", "MISMATCH",
+                     "EmulationResult 与 FuzzResult 的后端不一致")
+            if result.get("backend_version") != (fuzz_result.get("backend") or {}).get("version"):
+                _err(out, "import.result.backend_version", "MISMATCH",
+                     "EmulationResult 与 FuzzResult 的后端版本不一致")
+        if execution != fuzz_result.get("execution"):
+            _err(out, "import.fuzz_result.execution", "MISMATCH",
+                 "导入包与 FuzzResult 的执行记录不一致")
+        if outcome == "no-crash-observed" and result_status != "SUCCESS":
+            _err(out, "import.fuzz_result.outcome", "MISMATCH",
+                 "no-crash-observed 必须对应 SUCCESS")
+        if outcome == "crash" and result_status not in ("SUCCESS", "PARTIAL"):
+            _err(out, "import.fuzz_result.outcome", "MISMATCH",
+                 "crash 必须对应 SUCCESS 或 PARTIAL")
+        if outcome == "blocked" and result_status != "BLOCKED":
+            _err(out, "import.fuzz_result.outcome", "MISMATCH",
+                 "blocked 必须对应 EmulationResult BLOCKED")
+        if outcome == "incomplete" \
+                and result_status not in ("FAILED", "TIMED_OUT", "PARTIAL"):
+            _err(out, "import.fuzz_result.outcome", "MISMATCH",
+                 "incomplete 必须对应 FAILED/TIMED_OUT/PARTIAL")
+    evidence = obj.get("evidence")
+    if not isinstance(evidence, list):
+        _err(out, "import.evidence", "MISSING", "缺少 evidence 数组")
+        evidence = []
+    evidence_ids = set()
+    for i, ev in enumerate(evidence):
+        sub = f"import.evidence[{i}]"
+        for err in validate_evidence_record(ev, sub):
+            out.append(err)
+        if isinstance(ev, dict):
+            eid = ev.get("evidence_id")
+            if eid in evidence_ids:
+                _err(out, sub, "DUPLICATE", f"证据 ID 重复：{eid}")
+            evidence_ids.add(eid)
+            if ev.get("run_id") != run_id:
+                _err(out, sub + ".run_id", "RUN_MISMATCH",
+                     "证据 run_id 与导入包不一致")
+            if ev.get("firmware_sha256") != obj.get("firmware_sha256"):
+                _err(out, sub + ".firmware_sha256", "FIRMWARE_MISMATCH",
+                     "证据固件哈希与导入包不一致")
+    facts = obj.get("facts")
+    if not isinstance(facts, list):
+        _err(out, "import.facts", "MISSING", "缺少 facts 数组")
+        facts = []
+    fact_ids = set()
+    for i, fact in enumerate(facts):
+        sub = f"import.facts[{i}]"
+        for err in validate_fact(fact):
+            out.append({"path": sub + "." + err["path"].split(".", 1)[-1],
+                        "code": err["code"], "message": err["message"]})
+        if isinstance(fact, dict):
+            fid = fact.get("fact_id")
+            if fid in fact_ids:
+                _err(out, sub, "DUPLICATE", f"事实 ID 重复：{fid}")
+            fact_ids.add(fid)
+            if fact.get("run_id") != run_id:
+                _err(out, sub + ".run_id", "RUN_MISMATCH",
+                     "事实 run_id 与导入包不一致")
+            if fact.get("firmware_sha256") != obj.get("firmware_sha256"):
+                _err(out, sub + ".firmware_sha256", "FIRMWARE_MISMATCH",
+                     "事实固件哈希与导入包不一致")
+            for ref in fact.get("evidence_refs") or []:
+                if ref not in evidence_ids:
+                    _err(out, sub + ".evidence_refs", "DANGLING_REF",
+                         f"事实引用了不存在的证据：{ref}")
+    if isinstance(result, dict):
+        for ref in result.get("evidence_refs") or []:
+            if ref not in evidence_ids:
+                _err(out, "import.result.evidence_refs", "DANGLING_REF",
+                     f"结果引用了不存在的证据：{ref}")
+    errors = obj.get("errors")
+    if not isinstance(errors, list):
+        _err(out, "import.errors", "MISSING", "缺少 errors 数组")
+        errors = []
+    for i, err in enumerate(errors):
+        if not isinstance(err, dict):
+            _err(out, f"import.errors[{i}]", "BAD_TYPE", "错误项必须是对象")
+            continue
+        _req(out, err, f"import.errors[{i}]", "code", str)
+        _req(out, err, f"import.errors[{i}]", "message", str)
+    if status == "parsed" and errors:
+        _err(out, "import.status", "MISMATCH",
+             "status=parsed 时 errors 必须为空")
+    _str_list(out, obj, "import", "limitations")
+    counts = obj.get("counts")
+    if not isinstance(counts, dict):
+        _err(out, "import.counts", "MISSING", "缺少 counts 汇总")
+    else:
+        for key in ("crashes", "evidence", "facts"):
+            _opt_int(out, counts, "import.counts", key)
+        actual_crashes = len(fuzz_result.get("crashes") or []) \
+            if isinstance(fuzz_result, dict) else 0
+        if counts.get("crashes") != actual_crashes:
+            _err(out, "import.counts.crashes", "MISMATCH",
+                 "counts.crashes 与 FuzzResult.crashes 数量不一致")
+        if counts.get("evidence") != len(evidence):
+            _err(out, "import.counts.evidence", "MISMATCH",
+                 "counts.evidence 与证据数不一致")
+        if counts.get("facts") != len(facts):
+            _err(out, "import.counts.facts", "MISMATCH",
+                 "counts.facts 与事实数不一致")
+    return out
+
+
 def validate_delivery_record(obj: Any) -> List[Dict[str, str]]:
     """delivery-record/1.0：Phase 5 最终交付记录。
 
@@ -3211,6 +3646,9 @@ VALIDATORS = {
     "qiling-plan": validate_qiling_plan,
     "qiling-event": validate_qiling_event,
     "qiling-import": validate_qiling_import,
+    "fuzz-plan": validate_fuzz_plan,
+    "fuzz-result": validate_fuzz_result,
+    "fuzz-import": validate_fuzz_import,
     "scheduler-rules": validate_scheduler_rules,
     "scheduler-result": validate_scheduler_result,
     "tool-index": validate_tool_index,
