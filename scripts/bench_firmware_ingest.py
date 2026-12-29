@@ -1114,6 +1114,22 @@ def _first_any_file_material(materials: list[dict]) -> Optional[dict]:
     return None
 
 
+def _first_copied_file_anchor(materials: list[dict]) -> Optional[tuple[str, str, int]]:
+    """返回材料树中第一个会落盘的普通文件，用作样本锚点。
+
+    metadata.original 可以只登记未随仓库分发的原始固件；此时样本身份锚点
+    必须来自实际复制的 rootfs/evidence 文件，不能指向不存在的 firmware/。
+    """
+    for material in materials:
+        for file_info in material["files"]:
+            if material["is_dir"]:
+                rel_dest = join_rel(material["dest"], file_info["tree_rel"])
+            else:
+                rel_dest = material["dest"]
+            return rel_dest, file_info["sha256"], file_info["size"]
+    return None
+
+
 def build_original(
     meta_original: dict,
     materials: list[dict],
@@ -1174,9 +1190,13 @@ def build_original(
             {
                 "code": "ORIGINAL_NOT_VERIFIED",
                 "message": "原始固件未包含在候选材料中，仅记录 metadata 声明值，无法现场校验",
-                "path": planned,
+                "path": metadata_filename,
             }
         )
+        anchor = _first_copied_file_anchor(materials)
+        if anchor is not None:
+            anchor_path, anchor_sha, anchor_size = anchor
+            return original, None, anchor_path, anchor_sha, anchor_size
         return original, None, planned, metadata_sha, int(metadata_size)
 
     anchor = _first_any_file_material(materials)

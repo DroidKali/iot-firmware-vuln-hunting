@@ -5,6 +5,8 @@
 - **声明：本次只做调研，不是审计报告；未下载、未解包、未执行任何固件，也未安装任何工具。**
 - 说明：“可公开下载”只表示官方仓库/下载页可公开访问，**不等于**已取得再利用授权；仓库许可证与厂商固件许可必须分开核验。
 
+> 后续状态（2026-12-29）：G-14 已基于本调研建立 v0.1.0 初始真实基准（3 个 curated rootfs 片段、R03 READY）；本文保留 2026-12-20 的调研快照，当前实现与限制见 [`docs/audits/2026-12-29-g14-real-benchmark.md`](../audits/2026-12-29-g14-real-benchmark.md)。
+
 ## 1. 执行摘要
 
 仓库 [ROADMAP.md](../../ROADMAP.md)（状态基线 2026-11-26）写明：M5 的真实基准工具链已落地，但**真实样本数据仍为空**；`assets/bench/` 仅为合成基准，`assets/bench/real/manifest.json` 不存在，真实指标为 null。 [references/benchmark.md](../../references/benchmark.md) 规定：只有 `reviewed` 标签计入权威指标，CVE、PoC、危险函数、端口响应或 LLM 推断不能单独作为 Ground Truth，真实样本还要通过 A–F 准入（来源 URL、获取日期、授权、分发许可、SHA-256、标签复核等）。

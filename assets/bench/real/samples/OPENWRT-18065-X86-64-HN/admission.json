@@ -1,0 +1,378 @@
+{
+  "schema": "bench-admission/1.0",
+  "sample_id": "OPENWRT-18065-X86-64-HN",
+  "sample_sha256": "8d858e39a86370a2f78d17296584ee00e9a06cf3d9b7dcb240bcbcded5ed43fb",
+  "status": "admitted",
+  "evaluated_at": "2026-12-29T01:26:44Z",
+  "reviewer": "g14-upstream-review-record",
+  "public_repo": false,
+  "gates": [
+    {
+      "id": "A",
+      "name": "Source integrity",
+      "title": "来源完整性",
+      "status": "pass",
+      "checks": [
+        {
+          "code": "PROVENANCE_SCHEMA_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "bench-provenance/1.0"
+        },
+        {
+          "code": "PROVENANCE_SAMPLE_ID_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "OPENWRT-18065-X86-64-HN"
+        },
+        {
+          "code": "SOURCE_REPO_URL_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "https://github.com/openwrt/openwrt"
+        },
+        {
+          "code": "SOURCE_COMMIT_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "5e4533cdd4b132959bf24dbfd546466a1fabb232"
+        },
+        {
+          "code": "SOURCE_PATH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "targets/x86/64"
+        },
+        {
+          "code": "ORIGINAL_SHA256_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "d0be126f193f9079653b5d7a313bcf3130349217b2e79fc8fdd94d6e44fa089b"
+        },
+        {
+          "code": "ORIGINAL_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "2488130"
+        },
+        {
+          "code": "ORIGINAL_FILENAME_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "openwrt-18.06.5-x86-64-rootfs-squashfs.img.gz"
+        },
+        {
+          "code": "ORIGINAL_NOT_VERIFIED",
+          "ok": false,
+          "level": "warning",
+          "detail": "provenance.original.verified 不是 true：原始固件未在材料中现场校验（A 门禁不阻断，由后续人工复核）"
+        },
+        {
+          "code": "ANCHOR_PATH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/etc/openwrt_release"
+        },
+        {
+          "code": "ANCHOR_SHA256_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "4558e8da03d0e1f162095c519b9cebf9f92c34a38ce37a2b4254a44c0d4c3235"
+        },
+        {
+          "code": "ANCHOR_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "202"
+        },
+        {
+          "code": "ANCHOR_HASH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "4558e8da03d0e1f162095c519b9cebf9f92c34a38ce37a2b4254a44c0d4c3235"
+        },
+        {
+          "code": "ANCHOR_FILE_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "202"
+        },
+        {
+          "code": "INVENTORY_HASH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/etc/openwrt_release"
+        },
+        {
+          "code": "INVENTORY_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/etc/openwrt_release"
+        },
+        {
+          "code": "INVENTORY_HASH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/etc/os-release"
+        },
+        {
+          "code": "INVENTORY_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/etc/os-release"
+        },
+        {
+          "code": "INVENTORY_HASH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua"
+        },
+        {
+          "code": "INVENTORY_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua"
+        },
+        {
+          "code": "INVENTORY_HASH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm"
+        },
+        {
+          "code": "INVENTORY_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm"
+        },
+        {
+          "code": "INVENTORY_HASH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/wifi_join.htm"
+        },
+        {
+          "code": "INVENTORY_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/wifi_join.htm"
+        },
+        {
+          "code": "INVENTORY_HASH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "materials/evidence/evidence/negative-evidence.md"
+        },
+        {
+          "code": "INVENTORY_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "materials/evidence/evidence/negative-evidence.md"
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "B",
+      "name": "License and acquisition",
+      "title": "许可与获取",
+      "status": "pass",
+      "checks": [
+        {
+          "code": "LICENSE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "GPL-2.0-only (OpenWrt image); selected LuCI files declare Apache-2.0"
+        },
+        {
+          "code": "AUTHORIZATION_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "Public official OpenWrt release distributed under its upstream free-software licenses."
+        },
+        {
+          "code": "USAGE_RESTRICTIONS_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "Static benchmark evaluation only; preserve applicable GPL/Apache notices; do not execute outside an approved isolated lab."
+        },
+        {
+          "code": "ACQUIRED_AT_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "2026-12-29"
+        },
+        {
+          "code": "DISTRIBUTION_PRESENT",
+          "ok": true,
+          "level": "pass",
+          "detail": "distribution 对象存在"
+        },
+        {
+          "code": "DISTRIBUTION_ALLOWED_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "True"
+        },
+        {
+          "code": "DISTRIBUTION_TERMS_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "GPL-2.0-only for the image; selected LuCI source files remain under their Apache-2.0 notices. The committed sample is a curated regular-file rootfs fragment."
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "C",
+      "name": "Firmware identity",
+      "title": "固件身份",
+      "status": "pass",
+      "checks": [
+        {
+          "code": "FIRMWARE_IDENTITY_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "vendor, model, hardware, firmware_version, filesystem"
+        },
+        {
+          "code": "ARCH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "x86_64"
+        },
+        {
+          "code": "ENDIANNESS_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "little"
+        },
+        {
+          "code": "KIND_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "hard-negative"
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "D",
+      "name": "Unpack and inventory",
+      "title": "解包与清单",
+      "status": "pass",
+      "checks": [
+        {
+          "code": "UNPACK_METHOD_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "gzip decompression and squashfs-v4 extraction, curated regular-file fragment"
+        },
+        {
+          "code": "UNPACK_TOOL_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "sasquatch"
+        },
+        {
+          "code": "UNPACK_TOOL_VERSION_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "sasquatch based on unsquashfs 4.5.1"
+        },
+        {
+          "code": "UNPACK_RESULT_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "success"
+        },
+        {
+          "code": "UNPACK_ROOTFS_PATH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs"
+        },
+        {
+          "code": "UNPACK_ROOTFS_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs"
+        },
+        {
+          "code": "UNPACK_KEY_FILES_PATH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "2 个路径"
+        },
+        {
+          "code": "UNPACK_KEY_FILES_DECLARED_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "2 个路径均在 files[]"
+        },
+        {
+          "code": "UNPACK_KEY_FILES_EXIST_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "2 个路径均存在"
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "E",
+      "name": "Ground truth",
+      "title": "Ground truth / 标签",
+      "status": "pass",
+      "checks": [
+        {
+          "code": "NEGATIVE_EVIDENCE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "reviewer=OpenWrt Security Team (advisory 2019-11-05-1; fix commit bc17ef67f734ea8e7e696ba5735588da9111dcd) reviewed_at=2019-11-05"
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "F",
+      "name": "Split isolation",
+      "title": "分区隔离",
+      "status": "pass",
+      "checks": [
+        {
+          "code": "PARTITION_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "real-negative"
+        },
+        {
+          "code": "KIND_F_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "hard-negative"
+        },
+        {
+          "code": "PARTITION_KIND_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "real-negative/hard-negative"
+        },
+        {
+          "code": "FAMILY_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "openwrt-1806-luci"
+        }
+      ],
+      "codes": []
+    }
+  ],
+  "blocking_codes": [],
+  "warnings": [],
+  "tool_versions": {
+    "tool": "bench_admission.py",
+    "tool_version": "1.0.0",
+    "python": "3.12.3"
+  }
+}

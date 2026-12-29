@@ -1,7 +1,7 @@
 # IoT 固件漏洞审计 Skill
 
 ![package](https://img.shields.io/badge/package-162%20files%20%C2%B7%2064288%20lines-blue)
-![selftest](https://img.shields.io/badge/selftest-506%20assertions%20passing-brightgreen)
+![selftest](https://img.shields.io/badge/selftest-508%20assertions%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 
 把资深固件审计员的工作骨架装进大模型：从镜像提取、攻击面建模，到静态追踪、隔离仿真、证据验证和可复现报告。
@@ -97,7 +97,7 @@
 
     python scripts/selftest.py
 
-当前 40 组、506 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。Phase 0–2/Layer 1 产物可用 `python scripts/e2e_dryrun_check.py --workspace <dir> --firmware <image>` 复核。
+当前 40 组、508 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。Phase 0–2/Layer 1 产物可用 `python scripts/e2e_dryrun_check.py --workspace <dir> --firmware <image>` 复核。
 
 ### 2. 盘点工具
 
@@ -181,6 +181,7 @@ Coverage 的 strict 档位默认要求 `--manifest` 与 `--audit-task`。phase5_
 | 看数据格式 | [references/data-contracts.md](references/data-contracts.md) |
 | 看方法论 | [references/methodology.md](references/methodology.md) |
 | 看真实固件 dry-run 评测 | [docs/audits/2026-12-28-skill-e2e-dryrun.md](docs/audits/2026-12-28-skill-e2e-dryrun.md) |
+| 看初始真实基准与 Phase 5 实跑 | [docs/audits/2026-12-29-g14-real-benchmark.md](docs/audits/2026-12-29-g14-real-benchmark.md) |
 
 Agent 执行者：
 
@@ -217,7 +218,7 @@ Agent 执行者：
 
 ## 已知限制
 
-- 真实固件基准数据仍为空；当前只有合成集，不得宣称真实厂商检出率。
+- 初始真实基准 v0.1.0 只有 3 个 curated rootfs 片段、3 个 reviewed 标签和固定正则基线；不得外推为商业设备厂商总体检出率。
 - 服务级仿真 L3–L7 未验证；L1/L2 有真实记录，但不等于任意服务可接管。
 - Qiling 对 musl 动态加载器、多线程、信号支持有限，失败要分类记录。
 - Scheduler 是单 Agent 串行，无并发 Planner 或跨进程心跳守护。

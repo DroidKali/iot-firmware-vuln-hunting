@@ -10,7 +10,7 @@
 ## 方法与复现
 
 1. 通读 [SKILL.md](../../SKILL.md)、[README.md](../../README.md)、[references/phase-workflow.md](../../references/phase-workflow.md)、`coverage_gate.py`、`phase5_gate.py`、`delivery_gate.py`、`report_lint.py` 与 [ROADMAP.md](../../ROADMAP.md) 的边界说明。
-2. 审计开始时 `python scripts/selftest.py`：39 组 / 482 条断言全部通过；完成本轮修复后为 40 组 / 506 条——以下问题均不在审计开始时的断言覆盖范围内。
+2. 审计开始时 `python scripts/selftest.py`：39 组 / 482 条断言全部通过；G-14 完成后为 40 组 / 508 条——以下问题均不在审计开始时的断言覆盖范围内。
 3. 探针 A：仅给 `--plan`/`--verified` 运行 `python scripts/coverage_gate.py --profile strict`，退出码 1（缺 `--layer1` 触发「必需检查未执行」，G4 也因缺 `--entrypoints` 失败）。
 4. 探针 B：`30-findings-verified.md` 只写 `### NOT_FOUND: bin/busybox`（无语义正文）时，T1 覆盖率报 100% PASS。
 
@@ -31,7 +31,7 @@
 | G-11 | P2 | 停止条件、阶段表在 `SKILL.md` 与 `phase-workflow.md` 重复维护，已出现漂移（见 G-02） | 已修 |
 | G-12 | P2 | 未建立 `GLOSSARY.md`/ADR；仓库约定允许缺失，但术语密度高 | 已修 |
 | G-13 | P2 | 无 skill 级端到端评测（只有脚本/文档契约断言） | 已修 |
-| G-14 | P3 | 真实固件基准未建立；Phase 5 未在真实审计报告上运行 | 待办 |
+| G-14 | P3 | 真实固件基准未建立；Phase 5 未在真实审计报告上运行 | 已完成（初始 v0.1.0；见 [2026-12-29 记录](2026-12-29-g14-real-benchmark.md)） |
 | G-15 | P3 | 动态验证只证到 Qiling 单 applet / L2–L3；L4–L7 无真实记录 | 待办 |
 | G-16 | P3 | fuzz 仅有方法论文档，没有 runner / 结果契约 / adapter | 待办 |
 | G-17 | P3 | 沙箱未覆盖全部执行路径（解包工具、Qiling/QEMU 尚未全部接入） | 待办 |
@@ -67,6 +67,7 @@
 - **G-11**：阶段目标/动作/产物/退出条件只在 [phase-workflow.md](../../references/phase-workflow.md) 维护，[SKILL.md](../../SKILL.md) §3 只保留阶段边界与运行硬规则并链接过去；停止条件只在 SKILL §10 维护，phase-workflow 改为链接；[selftest.py](../../scripts/selftest.py) 第 14 组增加 2 条防漂移断言（498 → 500）。
 - **G-12**：新增 [GLOSSARY.md](../../GLOSSARY.md) 收录高频领域术语并为每条绑定权威来源，补 4 篇 [ADR](../adr/) 记录证据强绑定、strict fail-closed、真实基准边界与事件日志/租约隔离；[selftest.py](../../scripts/selftest.py) 第 38 组增加 3 条防漂移断言（500 → 503）。
 - **G-13**：用 OpenWrt 25.12.6 x86-64 官方镜像完成 Phase 0–2、Layer 1 与 Phase 5 fail-closed dry-run，记录真实命令、产物、失败点与人工介入点；新增 [2026-12-28-skill-e2e-dryrun.md](2026-12-28-skill-e2e-dryrun.md) 和 [e2e_dryrun_check.py](../../scripts/e2e_dryrun_check.py)，并在 [selftest.py](../../scripts/selftest.py) 第 40 组增加 3 条正负例断言（503 → 506）。
+- **G-14（2026-12-29）**：建立 3 个公开来源的 R03 READY 初始真实基准、固定 `sink_scan` 基线与成本记录，并在真实审计报告上执行 Phase 5 strict 门禁；修复材料锚点、负样本门槛与报告结尾格式问题，主 selftest 增加 hard-negative-only 与换行回归断言（506 → 508）。详见 [2026-12-29-g14-real-benchmark.md](2026-12-29-g14-real-benchmark.md)。
 
 ## P0：文档与门禁不可对齐
 

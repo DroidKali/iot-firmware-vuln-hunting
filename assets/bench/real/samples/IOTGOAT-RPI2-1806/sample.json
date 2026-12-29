@@ -1,0 +1,92 @@
+{
+  "schema": "bench-sample/1.0",
+  "id": "IOTGOAT-RPI2-1806",
+  "path": "extracted/rootfs/etc/openwrt_release",
+  "sha256": "e5c491a1b9c7f92a50fc8e970067afa09e0f113f56275224d1268f45bd154af1",
+  "size": 244,
+  "files": [
+    {
+      "path": "extracted/rootfs/etc/openwrt_release",
+      "sha256": "e5c491a1b9c7f92a50fc8e970067afa09e0f113f56275224d1268f45bd154af1",
+      "size": 244
+    },
+    {
+      "path": "extracted/rootfs/etc/rc.local",
+      "sha256": "774ff2b334723f1efe7139243fe5a01e15d1aa9bff9e7227591ba4c06c798f8c",
+      "size": 172
+    },
+    {
+      "path": "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua",
+      "sha256": "9434aba018a2516039cd906d62151d77c699d0632361096d29c83dd1f8305607",
+      "size": 810
+    },
+    {
+      "path": "materials/evidence/evidence/labels-evidence.md",
+      "sha256": "6b6f1dcaf7e11d5456389b66e05d9535539f7d3ada46c04b49f71bf17d127c93",
+      "size": 1246
+    }
+  ],
+  "arch": "arm",
+  "kind": "vuln",
+  "source": "https://github.com/OWASP/IoTGoat/releases/download/v1.0/IoTGoat-raspberry-pi2-sysupgrade.img",
+  "license": "MIT (OWASP IoTGoat); bundled OpenWrt components retain their own licenses",
+  "labels": [
+    {
+      "id": "L-IOTGOAT-001",
+      "category": "command-injection",
+      "file": "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua",
+      "line": 14,
+      "symbol": "io.popen",
+      "cwe": "CWE-78",
+      "severity": "high",
+      "evidence": "local fp = io.popen(tostring(cmd)..\" 2>&1\")",
+      "review": "reviewed",
+      "basis": "HTTP parameter cmd (line 12) is passed directly to io.popen in webcmd() without validation or quoting.",
+      "labeler": "g14-codex-source-analysis",
+      "cwe_basis": "CWE-78: improper neutralization of special elements used in an OS command.",
+      "evidence_ref": "materials/evidence/evidence/labels-evidence.md",
+      "reviewer": "MrWQ independent IoTGoat write-up (2022-07-20)",
+      "reviewed_at": "2022-07-20"
+    }
+  ],
+  "notes": "Curated regular-file fragment of the real OWASP IoTGoat Raspberry Pi 2 rootfs; the original 32 MB image is identified by hash but is not committed. Reviewer is an independent 2022 source-level write-up of the same bytes.",
+  "split": "dev",
+  "vendor": "OWASP IoTGoat",
+  "model": "Raspberry Pi 2",
+  "hardware": "BCM2709 / arm_cortex-a7_neon-vfpv4",
+  "firmware_version": "v1.0 (OpenWrt 18.06.2 r7676-cddd7b4c77)",
+  "filesystem": "squashfs",
+  "distribution": {
+    "allowed": true,
+    "terms": "MIT; preserve copyright and license notice. The committed sample is a curated regular-file rootfs fragment."
+  },
+  "unpack": {
+    "method": "squashfs-v4 partition extraction, curated regular-file fragment",
+    "tool": "sasquatch",
+    "tool_version": "sasquatch based on unsquashfs 4.5.1",
+    "result": "success",
+    "rootfs": "extracted/rootfs",
+    "key_files": [
+      "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua"
+    ]
+  },
+  "curation": {},
+  "partition": "real-dev",
+  "endianness": "little",
+  "usage_restrictions": "Static benchmark evaluation only; preserve MIT notice; do not execute outside an approved isolated lab.",
+  "original": {
+    "sha256": "4d8d4b3edc4ad98b59965ca011b77cf9074b7756eccb8045d49a7501cca4be97",
+    "size": 33306530,
+    "filename": "IoTGoat-raspberry-pi2-sysupgrade.img",
+    "verified": false,
+    "verified_against": ""
+  },
+  "negative_evidence": "",
+  "negative_evidence_reviewer": "",
+  "negative_evidence_reviewed_at": "",
+  "acquired_at": "2026-12-29",
+  "authorization": "Public official OWASP release; MIT license permits use, modification, and redistribution with notice.",
+  "family": "iotgoat-rpi2",
+  "candidate_id": "C-IOTGOAT-RPI2-1806",
+  "provenance": "provenance.json"
+}

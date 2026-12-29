@@ -746,6 +746,63 @@ def test_no_copy_materials_not_evaluable(fixture: Fixture) -> None:
     eq("不复制 A gate", gate_statuses(admission).get("A"), "not_evaluable")
 
 
+def test_original_metadata_can_use_copied_material_anchor(fixture: Fixture) -> None:
+    sample_id = "RF-SELFTEST-0008B"
+    sample_dir = fixture.root / "staging" / sample_id
+    candidates = fixture.root / "candidates-no-firmware.json"
+    write_json(
+        candidates,
+        {
+            "schema": "bench-source-candidates/1.0",
+            "adapter": "selftest-adapter",
+            "source": {
+                "repo_url": "https://example.invalid/selftest-repo",
+                "commit": SAMPLE_COMMIT,
+            },
+            "candidates": [
+                {
+                    "candidate_id": "IVB-0000000000000008",
+                    "source_path": "vulhub/case-a",
+                    "materials": [
+                        {
+                            "kind": "rootfs",
+                            "path": fixture.rootfs.relative_to(fixture.repo).as_posix(),
+                        }
+                    ],
+                }
+            ],
+        },
+    )
+    metadata = fixture.write_metadata(sample_id)
+    labels = fixture.write_labels(sample_id)
+    result = ingest(
+        fixture,
+        metadata,
+        sample_dir,
+        labels=labels,
+        candidates=candidates,
+        candidate_id="IVB-0000000000000008",
+    )
+    eq("原始固件仅在 metadata 时 ingest 退出码", result.returncode, 0)
+    sample = read_json(sample_dir / "sample.json")
+    anchor = sample.get("path")
+    check(
+        "原始固件未入库时锚点指向已复制材料",
+        isinstance(anchor, str)
+        and anchor.startswith("extracted/rootfs/")
+        and (sample_dir / anchor).is_file(),
+        str(anchor),
+    )
+    eq(
+        "原始固件 hash 保留在 original 字段",
+        (sample.get("original") or {}).get("sha256"),
+        sha256_file(fixture.firmware),
+    )
+    result, admission = evaluate(sample_dir)
+    eq("metadata-only original 可准入退出码", result.returncode, 0)
+    eq("metadata-only original status", admission.get("status"), "admitted")
+
+
 def test_force_and_conflicts(fixture: Fixture) -> None:
     sample_id = "RF-SELFTEST-0009"
     sample_dir = fixture.root / "staging" / sample_id
@@ -921,6 +978,7 @@ def run() -> int:
         test_no_labels_staging(fixture)
         test_public_repo_license_blocked(fixture)
         test_no_copy_materials_not_evaluable(fixture)
+        test_original_metadata_can_use_copied_material_anchor(fixture)
         test_force_and_conflicts(fixture)
         test_negative_sample_paths(fixture)
         test_admission_read_errors(fixture)

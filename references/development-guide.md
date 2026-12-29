@@ -50,9 +50,9 @@ python scripts/selftest.py
 python scripts/exec_paths.py --root scripts --json /tmp/exec-paths.json
 ```
 
-selftest 当前 40 组、506 条断言。每组独立目录，失败会保留现场。新增脚本若调用子进程，必须在 [exec_paths.py](../scripts/exec_paths.py) 的 KNOWN 登记分类，否则 unclassified 会失败。Windows 没有文件 symlink 权限时，文件 symlink 子项会显式打印 SKIP，不算作通过。第 40 组用合成固件夹具验证 [e2e_dryrun_check.py](../scripts/e2e_dryrun_check.py) 的正例、哈希不符和递归 `*_extract` 污染负例。
+selftest 当前 40 组、508 条断言。每组独立目录，失败会保留现场。新增脚本若调用子进程，必须在 [exec_paths.py](../scripts/exec_paths.py) 的 KNOWN 登记分类，否则 unclassified 会失败。Windows 没有文件 symlink 权限时，文件 symlink 子项会显式打印 SKIP，不算作通过。第 40 组用合成固件夹具验证 [e2e_dryrun_check.py](../scripts/e2e_dryrun_check.py) 的正例、哈希不符和递归 `*_extract` 污染负例。
 
-独立测试：[evidence_verify_selftest.py](../scripts/evidence_verify_selftest.py)（179）、[bench_ingest_selftest.py](../scripts/bench_ingest_selftest.py)（153）、[bench_review_selftest.py](../scripts/bench_review_selftest.py)（49）、[bench_real_pipeline_selftest.py](../scripts/bench_real_pipeline_selftest.py)（24）、[bench_source_selftest.py](../scripts/bench_source_selftest.py)（18）、[delivery_gate_selftest.py](../scripts/delivery_gate_selftest.py)（70）、[phase5_gate_selftest.py](../scripts/phase5_gate_selftest.py)（41）。它们由主 selftest 调用。
+独立测试：[evidence_verify_selftest.py](../scripts/evidence_verify_selftest.py)（179）、[bench_ingest_selftest.py](../scripts/bench_ingest_selftest.py)（156，POSIX 跳过 junction 1 项）、[bench_review_selftest.py](../scripts/bench_review_selftest.py)（49）、[bench_real_pipeline_selftest.py](../scripts/bench_real_pipeline_selftest.py)（25）、[bench_source_selftest.py](../scripts/bench_source_selftest.py)（18）、[delivery_gate_selftest.py](../scripts/delivery_gate_selftest.py)（70）、[phase5_gate_selftest.py](../scripts/phase5_gate_selftest.py)（41）。它们由主 selftest 调用。
 
 ## 5. 文档检查
 

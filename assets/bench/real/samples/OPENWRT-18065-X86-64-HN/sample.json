@@ -1,0 +1,85 @@
+{
+  "schema": "bench-sample/1.0",
+  "id": "OPENWRT-18065-X86-64-HN",
+  "path": "extracted/rootfs/etc/openwrt_release",
+  "sha256": "4558e8da03d0e1f162095c519b9cebf9f92c34a38ce37a2b4254a44c0d4c3235",
+  "size": 202,
+  "files": [
+    {
+      "path": "extracted/rootfs/etc/openwrt_release",
+      "sha256": "4558e8da03d0e1f162095c519b9cebf9f92c34a38ce37a2b4254a44c0d4c3235",
+      "size": 202
+    },
+    {
+      "path": "extracted/rootfs/etc/os-release",
+      "sha256": "456c7289ddb77b4f797698e0ed532415ce66e1857947f21de25eec911c90e542",
+      "size": 503
+    },
+    {
+      "path": "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+      "sha256": "1f3cc70ab0df5ec8056f380bc31ff33ec8e9691727ae47dd38bb4dbafafc0ad0",
+      "size": 4850
+    },
+    {
+      "path": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+      "sha256": "cbacd11172743e817ebd0723db692a946743dd8297d947cc304014dfbe134efa",
+      "size": 5397
+    },
+    {
+      "path": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/wifi_join.htm",
+      "sha256": "66634a5cc6ddb130a812543c5d751b1bb61fb219622b9db0806d75f6a067b685",
+      "size": 6443
+    },
+    {
+      "path": "materials/evidence/evidence/negative-evidence.md",
+      "sha256": "00ab48b984f360ce054accae83f6ea022f697ddcf06e9d5b07657905068ecb86",
+      "size": 1017
+    }
+  ],
+  "arch": "x86_64",
+  "kind": "hard-negative",
+  "source": "https://downloads.openwrt.org/releases/18.06.5/targets/x86/64/openwrt-18.06.5-x86-64-rootfs-squashfs.img.gz",
+  "license": "GPL-2.0-only (OpenWrt image); selected LuCI files declare Apache-2.0",
+  "labels": [],
+  "notes": "Curated regular-file fragment of the official fixed 18.06.5 rootfs, paired with vulnerable 18.06.2 for a targeted hard-negative. Reviewer authority is the official upstream advisory and fix commit.",
+  "split": "holdout",
+  "vendor": "OpenWrt",
+  "model": "x86/64 generic rootfs",
+  "hardware": "x86_64",
+  "firmware_version": "18.06.5 r7897-9d401013fc",
+  "filesystem": "squashfs",
+  "distribution": {
+    "allowed": true,
+    "terms": "GPL-2.0-only for the image; selected LuCI source files remain under their Apache-2.0 notices. The committed sample is a curated regular-file rootfs fragment."
+  },
+  "unpack": {
+    "method": "gzip decompression and squashfs-v4 extraction, curated regular-file fragment",
+    "tool": "sasquatch",
+    "tool_version": "sasquatch based on unsquashfs 4.5.1",
+    "result": "success",
+    "rootfs": "extracted/rootfs",
+    "key_files": [
+      "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+      "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm"
+    ]
+  },
+  "curation": {},
+  "partition": "real-negative",
+  "endianness": "little",
+  "usage_restrictions": "Static benchmark evaluation only; preserve applicable GPL/Apache notices; do not execute outside an approved isolated lab.",
+  "original": {
+    "sha256": "d0be126f193f9079653b5d7a313bcf3130349217b2e79fc8fdd94d6e44fa089b",
+    "size": 2488130,
+    "filename": "openwrt-18.06.5-x86-64-rootfs-squashfs.img.gz",
+    "verified": false,
+    "verified_against": ""
+  },
+  "negative_evidence": "Official 18.06.5 contains the exact upstream CVE-2019-25015 fix: wifi_add.lua line 20 applies util.pcdata() to http.formvalue(\"join\"), and iface_overview_status.htm line 86 array-wraps the dynamic child. These match fix commit bc17ef67; the vulnerable construction at 18.06.2 wifi_add.lua line 19 is absent. This is a targeted hard negative for CVE-2019-25015 only, not a whole-firmware safety claim.",
+  "negative_evidence_reviewer": "OpenWrt Security Team (advisory 2019-11-05-1; fix commit bc17ef67f734ea8e7e696ba5735588da9111dcd)",
+  "negative_evidence_reviewed_at": "2019-11-05",
+  "acquired_at": "2026-12-29",
+  "authorization": "Public official OpenWrt release distributed under its upstream free-software licenses.",
+  "family": "openwrt-1806-luci",
+  "candidate_id": "C-OPENWRT-18065-X86-64-HN",
+  "provenance": "provenance.json"
+}

@@ -1,0 +1,120 @@
+{
+  "schema": "bench-sample/1.0",
+  "id": "OPENWRT-18062-X86-64",
+  "path": "extracted/rootfs/etc/openwrt_release",
+  "sha256": "23a07ca2f62cb74edcde041e9a5bf9609717508d33f7ab977ff729e42b1c1d1b",
+  "size": 202,
+  "files": [
+    {
+      "path": "extracted/rootfs/etc/openwrt_release",
+      "sha256": "23a07ca2f62cb74edcde041e9a5bf9609717508d33f7ab977ff729e42b1c1d1b",
+      "size": 202
+    },
+    {
+      "path": "extracted/rootfs/etc/os-release",
+      "sha256": "5f5edd1b4ab7c5b932068eb227e8f5c457edf27720923626ac35950405ce78e9",
+      "size": 503
+    },
+    {
+      "path": "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+      "sha256": "465c586a24de76d81cb18a23da1fbfa4b311fcdba1131da5f94551ac4532056f",
+      "size": 4804
+    },
+    {
+      "path": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+      "sha256": "f1cd06581cb3f853ccd7ac02059e038c72c4381413c9010362fd78fa6aa94903",
+      "size": 5393
+    },
+    {
+      "path": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/wifi_join.htm",
+      "sha256": "66634a5cc6ddb130a812543c5d751b1bb61fb219622b9db0806d75f6a067b685",
+      "size": 6443
+    },
+    {
+      "path": "materials/evidence/evidence/labels-evidence.md",
+      "sha256": "00ab48b984f360ce054accae83f6ea022f697ddcf06e9d5b07657905068ecb86",
+      "size": 1017
+    }
+  ],
+  "arch": "x86_64",
+  "kind": "vuln",
+  "source": "https://downloads.openwrt.org/releases/18.06.2/targets/x86/64/openwrt-18.06.2-x86-64-rootfs-squashfs.img.gz",
+  "license": "GPL-2.0-only (OpenWrt image); selected LuCI files declare Apache-2.0",
+  "labels": [
+    {
+      "id": "L-OPENWRT-001",
+      "category": "web",
+      "file": "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+      "line": 19,
+      "symbol": "http.formvalue",
+      "cwe": "CWE-79",
+      "severity": "medium",
+      "evidence": "m = SimpleForm(\"network\", translatef(\"Joining Network: %q\", http.formvalue(\"join\")))",
+      "review": "reviewed",
+      "basis": "OpenWrt advisory 2019-11-05-1 and fix commit bc17ef67 show SSID input was not HTML-escaped before rendering; 18.06.5 adds util.pcdata().",
+      "labeler": "g14-codex-source-analysis",
+      "cwe_basis": "CWE-79: improper neutralization of input during web page generation (stored cross-site scripting).",
+      "evidence_ref": "materials/evidence/evidence/labels-evidence.md",
+      "reviewer": "OpenWrt Security Team (advisory 2019-11-05-1)",
+      "reviewed_at": "2019-11-05"
+    },
+    {
+      "id": "L-OPENWRT-002",
+      "category": "web",
+      "file": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+      "line": 86,
+      "symbol": "ifc.is_alias",
+      "cwe": "CWE-79",
+      "severity": "medium",
+      "evidence": "s.appendChild(E('small', {}, ifc.is_alias ? '<%:Alias of \"%s\"%>'.format(ifc.is_alias) : ifc.name));",
+      "review": "reviewed",
+      "basis": "OpenWrt advisory 2019-11-05-1 and fix commit bc17ef67 change this node to an array so the dynamic SSID/interface label is inserted as a text child rather than markup.",
+      "labeler": "g14-codex-source-analysis",
+      "cwe_basis": "CWE-79: improper neutralization of input during web page generation (stored cross-site scripting).",
+      "evidence_ref": "materials/evidence/evidence/labels-evidence.md",
+      "reviewer": "OpenWrt Security Team (advisory 2019-11-05-1)",
+      "reviewed_at": "2019-11-05"
+    }
+  ],
+  "notes": "Curated regular-file fragment of the official 18.06.2 rootfs; contains the two code paths fixed by upstream commit bc17ef67 for CVE-2019-25015. Reviewer authority is the official OpenWrt advisory and fix commit, not a newly recruited reviewer.",
+  "split": "holdout",
+  "vendor": "OpenWrt",
+  "model": "x86/64 generic rootfs",
+  "hardware": "x86_64",
+  "firmware_version": "18.06.2 r7676-cddd7b4c77",
+  "filesystem": "squashfs",
+  "distribution": {
+    "allowed": true,
+    "terms": "GPL-2.0-only for the image; selected LuCI source files remain under their Apache-2.0 notices. The committed sample is a curated regular-file rootfs fragment."
+  },
+  "unpack": {
+    "method": "gzip decompression and squashfs-v4 extraction, curated regular-file fragment",
+    "tool": "sasquatch",
+    "tool_version": "sasquatch based on unsquashfs 4.5.1",
+    "result": "success",
+    "rootfs": "extracted/rootfs",
+    "key_files": [
+      "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+      "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm"
+    ]
+  },
+  "curation": {},
+  "partition": "real-holdout",
+  "endianness": "little",
+  "usage_restrictions": "Static benchmark evaluation only; preserve applicable GPL/Apache notices; do not execute outside an approved isolated lab.",
+  "original": {
+    "sha256": "3383e0416db4dbf23aea863ae6ccd7c7f7870e81e382d31c5374837240c314f9",
+    "size": 2488015,
+    "filename": "openwrt-18.06.2-x86-64-rootfs-squashfs.img.gz",
+    "verified": false,
+    "verified_against": ""
+  },
+  "negative_evidence": "",
+  "negative_evidence_reviewer": "",
+  "negative_evidence_reviewed_at": "",
+  "acquired_at": "2026-12-29",
+  "authorization": "Public official OpenWrt release distributed under its upstream free-software licenses.",
+  "family": "openwrt-1806-luci",
+  "candidate_id": "C-OPENWRT-18062-X86-64",
+  "provenance": "provenance.json"
+}

@@ -1,0 +1,360 @@
+{
+  "schema": "bench-admission/1.0",
+  "sample_id": "IOTGOAT-RPI2-1806",
+  "sample_sha256": "5122b1e762b6474ff1881bf8662a5c6791ff5c3dab55d5e1ecec7fcd180fa1d7",
+  "status": "admitted",
+  "evaluated_at": "2026-12-29T01:26:47Z",
+  "reviewer": "g14-upstream-review-record",
+  "public_repo": false,
+  "gates": [
+    {
+      "id": "A",
+      "name": "Source integrity",
+      "title": "来源完整性",
+      "status": "pass",
+      "checks": [
+        {
+          "code": "PROVENANCE_SCHEMA_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "bench-provenance/1.0"
+        },
+        {
+          "code": "PROVENANCE_SAMPLE_ID_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "IOTGOAT-RPI2-1806"
+        },
+        {
+          "code": "SOURCE_REPO_URL_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "https://github.com/OWASP/IoTGoat"
+        },
+        {
+          "code": "SOURCE_COMMIT_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "a42df0ef9b1e3b69fda7253edccec3a1697bc949"
+        },
+        {
+          "code": "SOURCE_PATH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "OpenWrt/openwrt-18.06.2/files/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua"
+        },
+        {
+          "code": "ORIGINAL_SHA256_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "4d8d4b3edc4ad98b59965ca011b77cf9074b7756eccb8045d49a7501cca4be97"
+        },
+        {
+          "code": "ORIGINAL_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "33306530"
+        },
+        {
+          "code": "ORIGINAL_FILENAME_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "IoTGoat-raspberry-pi2-sysupgrade.img"
+        },
+        {
+          "code": "ORIGINAL_NOT_VERIFIED",
+          "ok": false,
+          "level": "warning",
+          "detail": "provenance.original.verified 不是 true：原始固件未在材料中现场校验（A 门禁不阻断，由后续人工复核）"
+        },
+        {
+          "code": "ANCHOR_PATH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/etc/openwrt_release"
+        },
+        {
+          "code": "ANCHOR_SHA256_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "e5c491a1b9c7f92a50fc8e970067afa09e0f113f56275224d1268f45bd154af1"
+        },
+        {
+          "code": "ANCHOR_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "244"
+        },
+        {
+          "code": "ANCHOR_HASH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "e5c491a1b9c7f92a50fc8e970067afa09e0f113f56275224d1268f45bd154af1"
+        },
+        {
+          "code": "ANCHOR_FILE_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "244"
+        },
+        {
+          "code": "INVENTORY_HASH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/etc/openwrt_release"
+        },
+        {
+          "code": "INVENTORY_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/etc/openwrt_release"
+        },
+        {
+          "code": "INVENTORY_HASH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/etc/rc.local"
+        },
+        {
+          "code": "INVENTORY_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/etc/rc.local"
+        },
+        {
+          "code": "INVENTORY_HASH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua"
+        },
+        {
+          "code": "INVENTORY_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua"
+        },
+        {
+          "code": "INVENTORY_HASH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "materials/evidence/evidence/labels-evidence.md"
+        },
+        {
+          "code": "INVENTORY_SIZE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "materials/evidence/evidence/labels-evidence.md"
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "B",
+      "name": "License and acquisition",
+      "title": "许可与获取",
+      "status": "pass",
+      "checks": [
+        {
+          "code": "LICENSE_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "MIT (OWASP IoTGoat); bundled OpenWrt components retain their own licenses"
+        },
+        {
+          "code": "AUTHORIZATION_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "Public official OWASP release; MIT license permits use, modification, and redistribution with notice."
+        },
+        {
+          "code": "USAGE_RESTRICTIONS_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "Static benchmark evaluation only; preserve MIT notice; do not execute outside an approved isolated lab."
+        },
+        {
+          "code": "ACQUIRED_AT_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "2026-12-29"
+        },
+        {
+          "code": "DISTRIBUTION_PRESENT",
+          "ok": true,
+          "level": "pass",
+          "detail": "distribution 对象存在"
+        },
+        {
+          "code": "DISTRIBUTION_ALLOWED_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "True"
+        },
+        {
+          "code": "DISTRIBUTION_TERMS_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "MIT; preserve copyright and license notice. The committed sample is a curated regular-file rootfs fragment."
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "C",
+      "name": "Firmware identity",
+      "title": "固件身份",
+      "status": "pass",
+      "checks": [
+        {
+          "code": "FIRMWARE_IDENTITY_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "vendor, model, hardware, firmware_version, filesystem"
+        },
+        {
+          "code": "ARCH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "arm"
+        },
+        {
+          "code": "ENDIANNESS_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "little"
+        },
+        {
+          "code": "KIND_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "vuln"
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "D",
+      "name": "Unpack and inventory",
+      "title": "解包与清单",
+      "status": "pass",
+      "checks": [
+        {
+          "code": "UNPACK_METHOD_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "squashfs-v4 partition extraction, curated regular-file fragment"
+        },
+        {
+          "code": "UNPACK_TOOL_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "sasquatch"
+        },
+        {
+          "code": "UNPACK_TOOL_VERSION_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "sasquatch based on unsquashfs 4.5.1"
+        },
+        {
+          "code": "UNPACK_RESULT_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "success"
+        },
+        {
+          "code": "UNPACK_ROOTFS_PATH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs"
+        },
+        {
+          "code": "UNPACK_ROOTFS_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "extracted/rootfs"
+        },
+        {
+          "code": "UNPACK_KEY_FILES_PATH_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "1 个路径"
+        },
+        {
+          "code": "UNPACK_KEY_FILES_DECLARED_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "1 个路径均在 files[]"
+        },
+        {
+          "code": "UNPACK_KEY_FILES_EXIST_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "1 个路径均存在"
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "E",
+      "name": "Ground truth",
+      "title": "Ground truth / 标签",
+      "status": "pass",
+      "checks": [
+        {
+          "code": "VULN_LABEL_REVIEWED_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "1/1 条 reviewed 标签完整"
+        },
+        {
+          "code": "LABELS_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "1 条标签校验通过"
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "F",
+      "name": "Split isolation",
+      "title": "分区隔离",
+      "status": "pass",
+      "checks": [
+        {
+          "code": "PARTITION_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "real-dev"
+        },
+        {
+          "code": "KIND_F_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "vuln"
+        },
+        {
+          "code": "PARTITION_KIND_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "real-dev/vuln"
+        },
+        {
+          "code": "FAMILY_OK",
+          "ok": true,
+          "level": "pass",
+          "detail": "iotgoat-rpi2"
+        }
+      ],
+      "codes": []
+    }
+  ],
+  "blocking_codes": [],
+  "warnings": [],
+  "tool_versions": {
+    "tool": "bench_admission.py",
+    "tool_version": "1.0.0",
+    "python": "3.12.3"
+  }
+}

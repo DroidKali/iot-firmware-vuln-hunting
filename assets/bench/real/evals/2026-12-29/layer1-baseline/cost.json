@@ -1,0 +1,67 @@
+{
+  "schema": "benchmark-cost/1.0",
+  "measured_at": "2026-12-29",
+  "scope": "Local deterministic sink_scan.py baseline over the three committed curated rootfs fragments.",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-6.8.0-163-generic-x86_64-with-glibc2.39"
+  },
+  "totals": {
+    "wall_seconds": 0.22,
+    "peak_rss_kb": 16384,
+    "rootfs_files": 13,
+    "rootfs_bytes": 35966,
+    "findings": 13,
+    "external_network_calls": 0,
+    "paid_api_cost_usd": 0.0
+  },
+  "runs": [
+    {
+      "sample_id": "IOTGOAT-RPI2-1806",
+      "scan_sha256": "f686fd1005ec23208d3314dcd7481fa8ddbb0089136d8f244b5670929b92cacb",
+      "findings": 3,
+      "rootfs_files": 3,
+      "rootfs_bytes": 1226,
+      "verdict": "complete",
+      "files_scanned": 3,
+      "cost": {
+        "elapsed_seconds": 0.06,
+        "max_rss_kb": 16256,
+        "exit_code": 0
+      }
+    },
+    {
+      "sample_id": "OPENWRT-18062-X86-64",
+      "scan_sha256": "6afb94c251d64d3b9a62aa249a2a5035583e7134880e6d0cd20ebd0c96d5ae48",
+      "findings": 5,
+      "rootfs_files": 5,
+      "rootfs_bytes": 17345,
+      "verdict": "complete",
+      "files_scanned": 5,
+      "cost": {
+        "elapsed_seconds": 0.08,
+        "max_rss_kb": 16384,
+        "exit_code": 0
+      }
+    },
+    {
+      "sample_id": "OPENWRT-18065-X86-64-HN",
+      "scan_sha256": "12c45e020e7033e333b7866888faf6386997e414da0bddba10adb58ecf692d41",
+      "findings": 5,
+      "rootfs_files": 5,
+      "rootfs_bytes": 17395,
+      "verdict": "complete",
+      "files_scanned": 5,
+      "cost": {
+        "elapsed_seconds": 0.08,
+        "max_rss_kb": 16256,
+        "exit_code": 0
+      }
+    }
+  ],
+  "limitations": [
+    "Wall time and RSS cover the local static scanner process only.",
+    "This baseline used no paid API or hosted service.",
+    "The curated fragments are smaller than full rootfs images, so cost is not representative of full-image scanning."
+  ]
+}

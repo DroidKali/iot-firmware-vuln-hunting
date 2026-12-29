@@ -1,0 +1,125 @@
+{
+  "schema": "bench-validation/1.0",
+  "ok": true,
+  "manifest": "assets/bench/real/manifest.json",
+  "manifest_sha256": "8513873dcd797f4d536c8858f8eccd0f02724a3dfdd8fb1da0534fb11efc5b02",
+  "dataset": {
+    "name": "iot-firmware-launchpad-real",
+    "version": "0.1.0",
+    "kind": "real",
+    "real_firmware": "OWASP IoTGoat Raspberry Pi 2@v1.0 (OpenWrt 18.06.2 r7676-cddd7b4c77); OpenWrt x86/64 generic rootfs@18.06.2 r7676-cddd7b4c77; OpenWrt x86/64 generic rootfs@18.06.5 r7897-9d401013fc",
+    "real_contract": "r03/1.0"
+  },
+  "samples": 3,
+  "partitions": {
+    "synthetic-dev": 0,
+    "real-dev": 1,
+    "real-holdout": 1,
+    "real-negative": 1
+  },
+  "issues": [],
+  "issue_codes": [],
+  "warnings": [],
+  "readiness": {
+    "schema": "bench-real-readiness/1.0",
+    "status": "READY",
+    "ready": true,
+    "dataset_kind": "real",
+    "real_firmware": "OWASP IoTGoat Raspberry Pi 2@v1.0 (OpenWrt 18.06.2 r7676-cddd7b4c77); OpenWrt x86/64 generic rootfs@18.06.2 r7676-cddd7b4c77; OpenWrt x86/64 generic rootfs@18.06.5 r7897-9d401013fc",
+    "real_contract": "r03/1.0",
+    "real_samples": 3,
+    "partitions": {
+      "synthetic-dev": 0,
+      "real-dev": 1,
+      "real-holdout": 1,
+      "real-negative": 1
+    },
+    "checks": [
+      {
+        "code": "REAL_CURATION_MISSING",
+        "ok": true,
+        "level": "blocking",
+        "scope": "dataset",
+        "sample": "",
+        "field": "curation",
+        "detail": "dataset.curation 已登记 custodian/review_process/reviewed_at"
+      },
+      {
+        "code": "REAL_ARCH_COVERAGE_INSUFFICIENT",
+        "ok": true,
+        "level": "blocking",
+        "scope": "dataset",
+        "sample": "",
+        "field": "arch",
+        "detail": "真实架构覆盖 ['arm', 'x86_64']（要求至少 2 种，候选 ['mips', 'arm', 'x86_64']）"
+      },
+      {
+        "code": "REAL_VENDOR_COVERAGE_INSUFFICIENT",
+        "ok": true,
+        "level": "blocking",
+        "scope": "dataset",
+        "sample": "",
+        "field": "vendor",
+        "detail": "真实厂商覆盖 ['OWASP IoTGoat', 'OpenWrt']（要求至少 2 个厂商）"
+      },
+      {
+        "code": "REAL_VULN_SAMPLES_MISSING",
+        "ok": true,
+        "level": "blocking",
+        "scope": "dataset",
+        "sample": "",
+        "field": "kind",
+        "detail": "真实漏洞样本 2 个"
+      },
+      {
+        "code": "REAL_NEGATIVE_SAMPLES_MISSING",
+        "ok": true,
+        "level": "blocking",
+        "scope": "dataset",
+        "sample": "",
+        "field": "kind",
+        "detail": "真实负样本 1 个"
+      },
+      {
+        "code": "REAL_HOLDOUT_LEAKAGE",
+        "ok": true,
+        "level": "blocking",
+        "scope": "partition",
+        "sample": "",
+        "field": "splits",
+        "detail": "Holdout 与开发集无交集"
+      },
+      {
+        "code": "REAL_DEV_MISSING",
+        "ok": true,
+        "level": "blocking",
+        "scope": "partition",
+        "sample": "",
+        "field": "real-dev",
+        "detail": "real-dev 分区 1 个样本"
+      },
+      {
+        "code": "REAL_HOLDOUT_MISSING",
+        "ok": true,
+        "level": "blocking",
+        "scope": "partition",
+        "sample": "",
+        "field": "real-holdout",
+        "detail": "real-holdout 分区 1 个样本"
+      },
+      {
+        "code": "REAL_HOLDOUT_LABEL_MISSING",
+        "ok": true,
+        "level": "blocking",
+        "scope": "partition",
+        "sample": "",
+        "field": "real-holdout",
+        "detail": "real-holdout 有 2 个 reviewed 标签"
+      }
+    ],
+    "blocking_codes": [],
+    "blocking_count": 0,
+    "unknown_label_policy": "review 不是 reviewed 的标签不进入任何 P/R/FPR 分母",
+    "note": "真实基准契约就绪；指标仍属自报元数据，报告必须附可复现记录与独立复核信息。"
+  }
+}

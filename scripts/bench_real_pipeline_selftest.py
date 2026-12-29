@@ -19,9 +19,16 @@ FAILS = []
 PASS = 0
 
 
-def run(script, args, expect=None):
+def run(script, args, expect=None, cwd=None):
     cmd = [PY, str(HERE / script)] + [str(item) for item in args]
-    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    proc = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=cwd,
+    )
     if expect is not None and proc.returncode != expect:
         print("命令失败: " + " ".join(cmd))
         print("rc=" + str(proc.returncode))
@@ -191,6 +198,20 @@ def main():
         check("split guard 无泄漏（pass/warn 均可，rc=0）", proc.returncode == 0, proc.stdout[-500:])
         proc = run("bench_eval.py", ["validate", "--manifest", manifest_path, "--require-real-ready"], expect=0)
         check("bench_eval --require-real-ready 接受组装的真实 manifest", proc.returncode == 0, proc.stdout[-800:])
+        validation_path = base / "validation.json"
+        proc = run(
+            "bench_eval.py",
+            ["validate", "--manifest", "manifest.json", "--require-real-ready",
+             "--json", "validation.json", "--quiet"],
+            expect=0,
+            cwd=base,
+        )
+        validation = json.loads(validation_path.read_text(encoding="utf-8")) if validation_path.is_file() else {}
+        check(
+            "bench_eval 校验记录保留 cwd 相对路径",
+            proc.returncode == 0 and validation.get("manifest") == "manifest.json",
+            str(validation.get("manifest")),
+        )
     finally:
         if FAILS:
             print("夹具保留: " + str(base))

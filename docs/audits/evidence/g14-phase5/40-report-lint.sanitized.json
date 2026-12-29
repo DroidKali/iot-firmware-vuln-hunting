@@ -1,0 +1,69 @@
+{
+  "schema": "g14-phase5-sanitized-record/1.0",
+  "artifact": "40-report-lint.json",
+  "original_sha256": "5c42443aa51bd4bf5b1123852c6ee0ee19b7a0c3fda96664f3ceb5c4131cfb0b",
+  "sanitization": "Absolute local paths, target/firmware identifiers, and private relative paths were replaced with stable placeholders; decisions, counts, report hash, and statuses are unchanged.",
+  "record": {
+    "command": [
+      "/usr/bin/python3",
+      "./scripts/report_lint.py",
+      "--report",
+      "fw-audit/<target>/report.md",
+      "--format",
+      "json",
+      "--strict"
+    ],
+    "contract_errors": [],
+    "environment": {
+      "cwd": ".",
+      "platform": "Linux-6.8.0-163-generic-x86_64-with-glibc2.39",
+      "python": "3.12.3"
+    },
+    "errors": [],
+    "exit_code": 0,
+    "passed": true,
+    "report": {
+      "path": "fw-audit/<target>/report.md",
+      "sha256": "cced6287174a48453c7b2f916a8c47104eeb11dd97fec9e1ce26a5ed6560a238",
+      "size": 36481
+    },
+    "result": {
+      "issues": [],
+      "passed": true,
+      "report": "fw-audit/<target>/report.md",
+      "report_sha256": "cced6287174a48453c7b2f916a8c47104eeb11dd97fec9e1ce26a5ed6560a238",
+      "schema_version": "report-lint/1.0",
+      "summary": {
+        "brief_heading_found": true,
+        "errors": 0,
+        "infos": 0,
+        "issues_by_code": {},
+        "not_run": 9,
+        "sections": {
+          "key_findings": "ok",
+          "not_done": "ok",
+          "pending": "ok",
+          "status": "ok",
+          "verification": "ok"
+        },
+        "status_profile": "formal",
+        "status_words": [
+          "Implemented, Not Verified",
+          "已验证"
+        ],
+        "strict": true,
+        "total": 0,
+        "warnings": 0
+      },
+      "tool": "report-lint",
+      "tool_version": "1.0.0"
+    },
+    "result_sha256": "77307f91997c9b84283a949d57b5766da0e84d39c264d73fe27bfb20f897649a",
+    "run_at": "2026-12-29T01:22:47Z",
+    "schema_version": "report-lint-run/1.0",
+    "strict": true,
+    "tool": "report-lint",
+    "tool_version": "1.0.0",
+    "warnings": []
+  }
+}

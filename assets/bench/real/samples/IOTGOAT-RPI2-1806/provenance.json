@@ -1,0 +1,108 @@
+{
+  "schema": "bench-provenance/1.0",
+  "sample_id": "IOTGOAT-RPI2-1806",
+  "candidate_id": "C-IOTGOAT-RPI2-1806",
+  "source": {
+    "repo_url": "https://github.com/OWASP/IoTGoat",
+    "commit": "a42df0ef9b1e3b69fda7253edccec3a1697bc949",
+    "path": "OpenWrt/openwrt-18.06.2/files/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua"
+  },
+  "adapter": "manual-upstream-release",
+  "adapter_version": "1.0",
+  "original": {
+    "sha256": "4d8d4b3edc4ad98b59965ca011b77cf9074b7756eccb8045d49a7501cca4be97",
+    "size": 33306530,
+    "filename": "IoTGoat-raspberry-pi2-sysupgrade.img",
+    "verified": false,
+    "verified_against": ""
+  },
+  "authorization": "Public official OWASP release; MIT license permits use, modification, and redistribution with notice.",
+  "license": "MIT (OWASP IoTGoat); bundled OpenWrt components retain their own licenses",
+  "usage_restrictions": "Static benchmark evaluation only; preserve MIT notice; do not execute outside an approved isolated lab.",
+  "distribution": {
+    "allowed": true,
+    "terms": "MIT; preserve copyright and license notice. The committed sample is a curated regular-file rootfs fragment."
+  },
+  "acquired_at": "2026-12-29",
+  "ingested_at": "2026-12-29T01:22:28Z",
+  "copy_materials": true,
+  "family": "iotgoat-rpi2",
+  "candidate_tags": [],
+  "candidate_notes": [],
+  "materials": [
+    {
+      "source_path": "rootfs",
+      "role": "rootfs",
+      "kind": "directory",
+      "dest_path": "extracted/rootfs",
+      "copied": true,
+      "sha256": "",
+      "size": null,
+      "declared_sha256": "",
+      "declared_size": null,
+      "files": [
+        {
+          "source_path": "rootfs/etc/openwrt_release",
+          "dest_path": "extracted/rootfs/etc/openwrt_release",
+          "sha256": "e5c491a1b9c7f92a50fc8e970067afa09e0f113f56275224d1268f45bd154af1",
+          "size": 244
+        },
+        {
+          "source_path": "rootfs/etc/rc.local",
+          "dest_path": "extracted/rootfs/etc/rc.local",
+          "sha256": "774ff2b334723f1efe7139243fe5a01e15d1aa9bff9e7227591ba4c06c798f8c",
+          "size": 172
+        },
+        {
+          "source_path": "rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua",
+          "dest_path": "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua",
+          "sha256": "9434aba018a2516039cd906d62151d77c699d0632361096d29c83dd1f8305607",
+          "size": 810
+        }
+      ]
+    },
+    {
+      "source_path": "evidence",
+      "role": "evidence",
+      "kind": "directory",
+      "dest_path": "materials/evidence/evidence",
+      "copied": true,
+      "sha256": "",
+      "size": null,
+      "declared_sha256": "",
+      "declared_size": null,
+      "files": [
+        {
+          "source_path": "evidence/labels-evidence.md",
+          "dest_path": "materials/evidence/evidence/labels-evidence.md",
+          "sha256": "6b6f1dcaf7e11d5456389b66e05d9535539f7d3ada46c04b49f71bf17d127c93",
+          "size": 1246
+        }
+      ]
+    }
+  ],
+  "tool_versions": {
+    "tool": "bench_firmware_ingest.py",
+    "tool_version": "1.0.0",
+    "python": "3.12.3",
+    "adapter": "manual-upstream-release",
+    "adapter_version": "1.0"
+  },
+  "warnings": [
+    {
+      "code": "SOURCE_METADATA_MISMATCH",
+      "message": "adapter 来源 https://github.com/OWASP/IoTGoat 与 metadata 来源 https://github.com/OWASP/IoTGoat/releases/download/v1.0/IoTGoat-raspberry-pi2-sysupgrade.img 不一致，provenance 记录 adapter 值",
+      "path": ""
+    },
+    {
+      "code": "DIRECTORY_MATERIAL_NON_ROOTFS",
+      "message": "目录材料角色不是 rootfs，仍按目录复制到 materials/<role>/ 下",
+      "path": "evidence"
+    },
+    {
+      "code": "ORIGINAL_NOT_VERIFIED",
+      "message": "原始固件未包含在候选材料中，仅记录 metadata 声明值，无法现场校验",
+      "path": "IoTGoat-raspberry-pi2-sysupgrade.img"
+    }
+  ]
+}

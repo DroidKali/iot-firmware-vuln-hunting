@@ -1,0 +1,70 @@
+{
+  "schema": "bench-labels/1.0",
+  "sample_id": "OPENWRT-18062-X86-64",
+  "labels": [
+    {
+      "id": "L-OPENWRT-001",
+      "category": "web",
+      "file": "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+      "line": 19,
+      "symbol": "http.formvalue",
+      "cwe": "CWE-79",
+      "severity": "medium",
+      "evidence": "m = SimpleForm(\"network\", translatef(\"Joining Network: %q\", http.formvalue(\"join\")))",
+      "review": "reviewed",
+      "basis": "OpenWrt advisory 2019-11-05-1 and fix commit bc17ef67 show SSID input was not HTML-escaped before rendering; 18.06.5 adds util.pcdata().",
+      "labeler": "g14-codex-source-analysis",
+      "cwe_basis": "CWE-79: improper neutralization of input during web page generation (stored cross-site scripting).",
+      "evidence_ref": "materials/evidence/evidence/labels-evidence.md",
+      "reviewer": "OpenWrt Security Team (advisory 2019-11-05-1)",
+      "reviewed_at": "2019-11-05"
+    },
+    {
+      "id": "L-OPENWRT-002",
+      "category": "web",
+      "file": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+      "line": 86,
+      "symbol": "ifc.is_alias",
+      "cwe": "CWE-79",
+      "severity": "medium",
+      "evidence": "s.appendChild(E('small', {}, ifc.is_alias ? '<%:Alias of \"%s\"%>'.format(ifc.is_alias) : ifc.name));",
+      "review": "reviewed",
+      "basis": "OpenWrt advisory 2019-11-05-1 and fix commit bc17ef67 change this node to an array so the dynamic SSID/interface label is inserted as a text child rather than markup.",
+      "labeler": "g14-codex-source-analysis",
+      "cwe_basis": "CWE-79: improper neutralization of input during web page generation (stored cross-site scripting).",
+      "evidence_ref": "materials/evidence/evidence/labels-evidence.md",
+      "reviewer": "OpenWrt Security Team (advisory 2019-11-05-1)",
+      "reviewed_at": "2019-11-05"
+    }
+  ],
+  "review_log": [
+    {
+      "label_id": "L-OPENWRT-001",
+      "actor": "g14-codex-source-analysis",
+      "action": "propose",
+      "at": "2026-12-29T01:22:28Z",
+      "note": ""
+    },
+    {
+      "label_id": "L-OPENWRT-002",
+      "actor": "g14-codex-source-analysis",
+      "action": "propose",
+      "at": "2026-12-29T01:22:28Z",
+      "note": ""
+    },
+    {
+      "label_id": "L-OPENWRT-001",
+      "actor": "OpenWrt Security Team (advisory 2019-11-05-1)",
+      "action": "approved",
+      "at": "2019-11-05",
+      "note": "Advisory and upstream fix bc17ef67 confirm unescaped SSID input; 18.06.5 applies util.pcdata()."
+    },
+    {
+      "label_id": "L-OPENWRT-002",
+      "actor": "OpenWrt Security Team (advisory 2019-11-05-1)",
+      "action": "approved",
+      "at": "2019-11-05",
+      "note": "Advisory and upstream fix bc17ef67 confirm the DOM construction change; 18.06.5 wraps the child in an array."
+    }
+  ]
+}

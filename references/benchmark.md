@@ -69,9 +69,10 @@ CVE、PoC、危险函数、端口响应、LLM 推断都不能单独作为 Ground
 ```bash
 python scripts/bench_eval.py validate --manifest assets/bench/manifest.json
 
-python scripts/bench_eval.py evaluate --manifest assets/bench/real/manifest.json \
-    --findings fw-audit/$TARGET/findings.jsonl \
-    --split all --out fw-audit/$TARGET/bench --require-real-ready
+python scripts/bench_eval.py evaluate \
+    --manifest assets/bench/real/manifest.json \
+    --findings assets/bench/real/findings/layer1-20261229.json \
+    --split all --out build/bench-real --require-real-ready --strict
 ```
 
 两档门禁：--require-real 检查基本真实字段；--require-real-ready 强制完整 r03/1.0 契约（分区、厂商/架构覆盖、负样本、Holdout、reviewed 标签）。
@@ -85,8 +86,9 @@ python scripts/bench_eval.py evaluate --manifest assets/bench/real/manifest.json
 ## 8. 当前边界
 
 - [assets/bench/manifest.json](../assets/bench/manifest.json) 是合成集（11 样本，synthetic-dev）。
-- assets/bench/real/manifest.json 尚不存在；real_metrics 为空。
-- 在真实数据准入前，不得宣称任何厂商检出率或真实 P/R/F1。
+- [assets/bench/real/manifest.json](../assets/bench/real/manifest.json) 已建立 v0.1.0 初始真实基准（3 个 curated rootfs 片段，R03 READY；`arm`/`x86_64`；2 个漏洞样本 + 1 个目标性 hard-negative）。
+- 初始真实基线在固定正则 findings 上为 Precision 0.076923、Recall 0.333333、FPR 1.000000；它只说明当前 `sink_scan` 基线，不代表完整 skill 或所有设备。
+- 真实样本不是商业设备厂商样本全集，复核依据是上游公告/修复提交和独立源码分析，不是新招募双人人工复核；详细边界见 [`docs/audits/2026-12-29-g14-real-benchmark.md`](../docs/audits/2026-12-29-g14-real-benchmark.md)。
 - 合成集只能证明流水线不回归，不能证明真实效果。
 
 ## 相关文档

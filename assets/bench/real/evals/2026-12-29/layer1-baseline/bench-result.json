@@ -1,0 +1,1164 @@
+{
+  "schema": "bench-result/1.0",
+  "tool": "bench_eval.py",
+  "tool_version": "1.0.0",
+  "status": "ok",
+  "synthetic": false,
+  "synthetic_metrics": null,
+  "real_metrics": {
+    "tp": 1,
+    "fp": 12,
+    "fn": 2,
+    "tn": 0,
+    "positive_labels": 3,
+    "negative_samples": 1,
+    "negative_samples_flagged": 1,
+    "precision": 0.076923,
+    "recall": 0.333333,
+    "f1": 0.125,
+    "fpr": 1.0,
+    "fnr": 0.666667
+  },
+  "family_samples": {
+    "synthetic": 0,
+    "real": 3
+  },
+  "real_dataset": {
+    "readiness": {
+      "schema": "bench-real-readiness/1.0",
+      "status": "READY",
+      "ready": true,
+      "dataset_kind": "real",
+      "real_firmware": "OWASP IoTGoat Raspberry Pi 2@v1.0 (OpenWrt 18.06.2 r7676-cddd7b4c77); OpenWrt x86/64 generic rootfs@18.06.2 r7676-cddd7b4c77; OpenWrt x86/64 generic rootfs@18.06.5 r7897-9d401013fc",
+      "real_contract": "r03/1.0",
+      "real_samples": 3,
+      "partitions": {
+        "synthetic-dev": 0,
+        "real-dev": 1,
+        "real-holdout": 1,
+        "real-negative": 1
+      },
+      "checks": [
+        {
+          "code": "REAL_CURATION_MISSING",
+          "ok": true,
+          "level": "blocking",
+          "scope": "dataset",
+          "sample": "",
+          "field": "curation",
+          "detail": "dataset.curation 已登记 custodian/review_process/reviewed_at"
+        },
+        {
+          "code": "REAL_ARCH_COVERAGE_INSUFFICIENT",
+          "ok": true,
+          "level": "blocking",
+          "scope": "dataset",
+          "sample": "",
+          "field": "arch",
+          "detail": "真实架构覆盖 ['arm', 'x86_64']（要求至少 2 种，候选 ['mips', 'arm', 'x86_64']）"
+        },
+        {
+          "code": "REAL_VENDOR_COVERAGE_INSUFFICIENT",
+          "ok": true,
+          "level": "blocking",
+          "scope": "dataset",
+          "sample": "",
+          "field": "vendor",
+          "detail": "真实厂商覆盖 ['OWASP IoTGoat', 'OpenWrt']（要求至少 2 个厂商）"
+        },
+        {
+          "code": "REAL_VULN_SAMPLES_MISSING",
+          "ok": true,
+          "level": "blocking",
+          "scope": "dataset",
+          "sample": "",
+          "field": "kind",
+          "detail": "真实漏洞样本 2 个"
+        },
+        {
+          "code": "REAL_NEGATIVE_SAMPLES_MISSING",
+          "ok": true,
+          "level": "blocking",
+          "scope": "dataset",
+          "sample": "",
+          "field": "kind",
+          "detail": "真实负样本 1 个"
+        },
+        {
+          "code": "REAL_HOLDOUT_LEAKAGE",
+          "ok": true,
+          "level": "blocking",
+          "scope": "partition",
+          "sample": "",
+          "field": "splits",
+          "detail": "Holdout 与开发集无交集"
+        },
+        {
+          "code": "REAL_DEV_MISSING",
+          "ok": true,
+          "level": "blocking",
+          "scope": "partition",
+          "sample": "",
+          "field": "real-dev",
+          "detail": "real-dev 分区 1 个样本"
+        },
+        {
+          "code": "REAL_HOLDOUT_MISSING",
+          "ok": true,
+          "level": "blocking",
+          "scope": "partition",
+          "sample": "",
+          "field": "real-holdout",
+          "detail": "real-holdout 分区 1 个样本"
+        },
+        {
+          "code": "REAL_HOLDOUT_LABEL_MISSING",
+          "ok": true,
+          "level": "blocking",
+          "scope": "partition",
+          "sample": "",
+          "field": "real-holdout",
+          "detail": "real-holdout 有 2 个 reviewed 标签"
+        }
+      ],
+      "blocking_codes": [],
+      "blocking_count": 0,
+      "unknown_label_policy": "review 不是 reviewed 的标签不进入任何 P/R/FPR 分母",
+      "note": "真实基准契约就绪；指标仍属自报元数据，报告必须附可复现记录与独立复核信息。"
+    },
+    "status": "READY",
+    "ready": true,
+    "real_samples_in_scope": 3,
+    "metrics": {
+      "tp": 1,
+      "fp": 12,
+      "fn": 2,
+      "tn": 0,
+      "positive_labels": 3,
+      "negative_samples": 1,
+      "negative_samples_flagged": 1,
+      "precision": 0.076923,
+      "recall": 0.333333,
+      "f1": 0.125,
+      "fpr": 1.0,
+      "fnr": 0.666667
+    },
+    "authoritative": true,
+    "authoritative_reason": "真实基准契约就绪且评测范围为 all，真实指标可对外引用"
+  },
+  "regression": null,
+  "regression_reasons": [],
+  "generated_at": "2026-12-29T01:30:02+00:00",
+  "dataset": {
+    "name": "iot-firmware-launchpad-real",
+    "version": "0.1.0",
+    "created": "2026-12-29",
+    "kind": "real",
+    "license": "Mixed upstream licenses (MIT; GPL-2.0-only; Apache-2.0) with per-sample notices",
+    "description": "Initial R03 real-firmware launchpad: OWASP IoTGoat ARM dev sample plus targeted OpenWrt 18.06.2 CVE-2019-25015 holdout and 18.06.5 hard negative. Samples are curated regular-file rootfs fragments; original artifact hashes are recorded.",
+    "real_firmware": "OWASP IoTGoat Raspberry Pi 2@v1.0 (OpenWrt 18.06.2 r7676-cddd7b4c77); OpenWrt x86/64 generic rootfs@18.06.2 r7676-cddd7b4c77; OpenWrt x86/64 generic rootfs@18.06.5 r7897-9d401013fc",
+    "manifest_sha256": "8513873dcd797f4d536c8858f8eccd0f02724a3dfdd8fb1da0534fb11efc5b02",
+    "manifest_path": "assets/bench/real/manifest.json",
+    "samples": 3,
+    "splits": {
+      "dev": 0,
+      "holdout": 0
+    },
+    "split_ids": {
+      "dev": [],
+      "holdout": []
+    },
+    "partitions": {
+      "synthetic-dev": 0,
+      "real-dev": 1,
+      "real-holdout": 1,
+      "real-negative": 1
+    },
+    "partition_ids": {
+      "synthetic-dev": [],
+      "real-dev": [
+        "IOTGOAT-RPI2-1806"
+      ],
+      "real-holdout": [
+        "OPENWRT-18062-X86-64"
+      ],
+      "real-negative": [
+        "OPENWRT-18065-X86-64-HN"
+      ]
+    },
+    "real_contract": "r03/1.0",
+    "arch_counts": {
+      "mips": 0,
+      "arm": 1,
+      "x86_64": 2,
+      "none": 0
+    },
+    "kind_counts": {
+      "vuln": 2,
+      "safe": 0,
+      "hard-negative": 1
+    },
+    "filesystem_counts": {
+      "squashfs": 3
+    },
+    "vendor_counts": {
+      "OWASP IoTGoat": 1,
+      "OpenWrt": 2
+    },
+    "curation": {
+      "custodian": "iot-firmware-vuln-hunting maintainers",
+      "review_process": "Each reviewed label is tied to exact source bytes and an independent upstream authority: an official OpenWrt advisory/fix commit or an independent published IoTGoat analysis. reviewer != labeler. This initial curation is upstream-evidence review, not a newly recruited two-person human review.",
+      "reviewed_at": "2026-12-29"
+    },
+    "distribution": {
+      "IOTGOAT-RPI2-1806": {
+        "allowed": true,
+        "terms": "MIT; preserve copyright and license notice. The committed sample is a curated regular-file rootfs fragment."
+      },
+      "OPENWRT-18062-X86-64": {
+        "allowed": true,
+        "terms": "GPL-2.0-only for the image; selected LuCI source files remain under their Apache-2.0 notices. The committed sample is a curated regular-file rootfs fragment."
+      },
+      "OPENWRT-18065-X86-64-HN": {
+        "allowed": true,
+        "terms": "GPL-2.0-only for the image; selected LuCI source files remain under their Apache-2.0 notices. The committed sample is a curated regular-file rootfs fragment."
+      }
+    },
+    "label_counts": {
+      "total": 3,
+      "reviewed": 3,
+      "not_evaluable": 0
+    },
+    "labels_by_review": {
+      "reviewed": 3,
+      "needs_review": 0,
+      "unknown": 0,
+      "other": 0
+    },
+    "label_categories": {
+      "command-injection": 1,
+      "web": 2
+    },
+    "rule_version": "1.2",
+    "tool_version": "1.0"
+  },
+  "parameters": {
+    "manifest": "assets/bench/real/manifest.json",
+    "findings": "assets/bench/real/findings/layer1-20261229.json",
+    "split": "all",
+    "strict": true,
+    "require_real": false,
+    "require_real_ready": true,
+    "baseline": null,
+    "max_recall_drop": 0.05,
+    "max_fpr_rise": 0.02
+  },
+  "validation": {
+    "status": "ok",
+    "strict": true,
+    "warnings": [],
+    "warning_count": 0
+  },
+  "scope": {
+    "split": "all",
+    "samples": 3,
+    "samples_by_split": {
+      "dev": 0,
+      "holdout": 0,
+      "real-dev": 1,
+      "real-holdout": 1,
+      "real-negative": 1
+    },
+    "samples_by_partition": {
+      "synthetic-dev": 0,
+      "real-dev": 1,
+      "real-holdout": 1,
+      "real-negative": 1
+    },
+    "findings_in_scope": 13,
+    "findings_total": 13,
+    "findings_excluded_by_split": 0,
+    "labels_total": 3,
+    "labels_reviewed": 3,
+    "labels_not_evaluable": 0,
+    "labels_by_review": {
+      "reviewed": 3,
+      "needs_review": 0,
+      "unknown": 0,
+      "other": 0
+    },
+    "labels_excluded_from_metrics": 0,
+    "negative_samples": 1
+  },
+  "confusion_matrix": {
+    "tp": 1,
+    "fp": 12,
+    "fn": 2,
+    "tn": 0
+  },
+  "metrics": {
+    "micro": {
+      "tp": 1,
+      "fp": 12,
+      "fn": 2,
+      "tn": 0,
+      "positive_labels": 3,
+      "negative_samples": 1,
+      "negative_samples_flagged": 1,
+      "precision": 0.076923,
+      "recall": 0.333333,
+      "f1": 0.125,
+      "fpr": 1.0,
+      "fnr": 0.666667
+    },
+    "macro": {
+      "groups_with_positive": 2,
+      "groups_with_negative": 5,
+      "precision": 0.5,
+      "recall": 0.5,
+      "f1": 0.5,
+      "fpr": 0.6,
+      "fnr": 0.5
+    },
+    "by_category": [
+      {
+        "key": "command-injection",
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "tn": 1,
+        "positive_labels": 1,
+        "negative_samples": 1,
+        "negative_samples_flagged": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "fpr": 0.0,
+        "fnr": 0.0
+      },
+      {
+        "key": "attack-surface",
+        "tp": 0,
+        "fp": 2,
+        "fn": 0,
+        "tn": 0,
+        "positive_labels": 0,
+        "negative_samples": 1,
+        "negative_samples_flagged": 1,
+        "precision": 0.0,
+        "recall": null,
+        "f1": null,
+        "fpr": 1.0,
+        "fnr": null
+      },
+      {
+        "key": "auth",
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "tn": 1,
+        "positive_labels": 0,
+        "negative_samples": 1,
+        "negative_samples_flagged": 0,
+        "precision": 0.0,
+        "recall": null,
+        "f1": null,
+        "fpr": 0.0,
+        "fnr": null
+      },
+      {
+        "key": "info",
+        "tp": 0,
+        "fp": 5,
+        "fn": 0,
+        "tn": 0,
+        "positive_labels": 0,
+        "negative_samples": 1,
+        "negative_samples_flagged": 1,
+        "precision": 0.0,
+        "recall": null,
+        "f1": null,
+        "fpr": 1.0,
+        "fnr": null
+      },
+      {
+        "key": "web",
+        "tp": 0,
+        "fp": 4,
+        "fn": 2,
+        "tn": 0,
+        "positive_labels": 2,
+        "negative_samples": 1,
+        "negative_samples_flagged": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "fpr": 1.0,
+        "fnr": 1.0
+      }
+    ],
+    "by_arch": [
+      {
+        "key": "arm",
+        "tp": 1,
+        "fp": 2,
+        "fn": 0,
+        "tn": 0,
+        "positive_labels": 1,
+        "negative_samples": 0,
+        "negative_samples_flagged": 0,
+        "precision": 0.333333,
+        "recall": 1.0,
+        "f1": 0.5,
+        "fpr": null,
+        "fnr": 0.0
+      },
+      {
+        "key": "x86_64",
+        "tp": 0,
+        "fp": 10,
+        "fn": 2,
+        "tn": 0,
+        "positive_labels": 2,
+        "negative_samples": 1,
+        "negative_samples_flagged": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "fpr": 1.0,
+        "fnr": 1.0
+      }
+    ],
+    "by_split": [
+      {
+        "key": "real-dev",
+        "tp": 1,
+        "fp": 2,
+        "fn": 0,
+        "tn": 0,
+        "positive_labels": 1,
+        "negative_samples": 0,
+        "negative_samples_flagged": 0,
+        "precision": 0.333333,
+        "recall": 1.0,
+        "f1": 0.5,
+        "fpr": null,
+        "fnr": 0.0
+      },
+      {
+        "key": "real-holdout",
+        "tp": 0,
+        "fp": 5,
+        "fn": 2,
+        "tn": 0,
+        "positive_labels": 2,
+        "negative_samples": 0,
+        "negative_samples_flagged": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "fpr": null,
+        "fnr": 1.0
+      },
+      {
+        "key": "real-negative",
+        "tp": 0,
+        "fp": 5,
+        "fn": 0,
+        "tn": 0,
+        "positive_labels": 0,
+        "negative_samples": 1,
+        "negative_samples_flagged": 1,
+        "precision": 0.0,
+        "recall": null,
+        "f1": null,
+        "fpr": 1.0,
+        "fnr": null
+      }
+    ],
+    "by_partition": [
+      {
+        "key": "real-dev",
+        "tp": 1,
+        "fp": 2,
+        "fn": 0,
+        "tn": 0,
+        "positive_labels": 1,
+        "negative_samples": 0,
+        "negative_samples_flagged": 0,
+        "precision": 0.333333,
+        "recall": 1.0,
+        "f1": 0.5,
+        "fpr": null,
+        "fnr": 0.0
+      },
+      {
+        "key": "real-holdout",
+        "tp": 0,
+        "fp": 5,
+        "fn": 2,
+        "tn": 0,
+        "positive_labels": 2,
+        "negative_samples": 0,
+        "negative_samples_flagged": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "fpr": null,
+        "fnr": 1.0
+      },
+      {
+        "key": "real-negative",
+        "tp": 0,
+        "fp": 5,
+        "fn": 0,
+        "tn": 0,
+        "positive_labels": 0,
+        "negative_samples": 1,
+        "negative_samples_flagged": 1,
+        "precision": 0.0,
+        "recall": null,
+        "f1": null,
+        "fpr": 1.0,
+        "fnr": null
+      }
+    ],
+    "by_filesystem": [
+      {
+        "key": "squashfs",
+        "tp": 1,
+        "fp": 12,
+        "fn": 2,
+        "tn": 0,
+        "positive_labels": 3,
+        "negative_samples": 1,
+        "negative_samples_flagged": 1,
+        "precision": 0.076923,
+        "recall": 0.333333,
+        "f1": 0.125,
+        "fpr": 1.0,
+        "fnr": 0.666667
+      }
+    ],
+    "by_vendor": [
+      {
+        "key": "OWASP IoTGoat",
+        "tp": 1,
+        "fp": 2,
+        "fn": 0,
+        "tn": 0,
+        "positive_labels": 1,
+        "negative_samples": 0,
+        "negative_samples_flagged": 0,
+        "precision": 0.333333,
+        "recall": 1.0,
+        "f1": 0.5,
+        "fpr": null,
+        "fnr": 0.0
+      },
+      {
+        "key": "OpenWrt",
+        "tp": 0,
+        "fp": 10,
+        "fn": 2,
+        "tn": 0,
+        "positive_labels": 2,
+        "negative_samples": 1,
+        "negative_samples_flagged": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "fpr": 1.0,
+        "fnr": 1.0
+      }
+    ]
+  },
+  "provisional": null,
+  "not_evaluable": {
+    "count": 0,
+    "limit": 200,
+    "truncated": false,
+    "items": []
+  },
+  "out_of_scope": {
+    "count": 0,
+    "limit": 200,
+    "truncated": false,
+    "items": [],
+    "note": "file 不在 manifest 样本中或路径歧义，不进入 P/R/FPR 分母"
+  },
+  "excluded_by_split": 0,
+  "findings_source": {
+    "path": "assets/bench/real/findings/layer1-20261229.json",
+    "sha256": "308a8ec5ecb979e0e13e9eb71d5cc596079d09bc7988ed5d0a17c6c819e35d6c",
+    "meta": {
+      "tool": "sink_scan.py",
+      "schema": "layer1-sinks/1.3",
+      "version": "1.3",
+      "rules_source": "assets/sink-rules.json",
+      "target": "R03 real benchmark curated rootfs fragments"
+    },
+    "input_total": 13,
+    "normalized_total": 13,
+    "deduplicated": 0
+  },
+  "details": {
+    "true_positives": {
+      "count": 1,
+      "limit": 200,
+      "truncated": false,
+      "items": [
+        {
+          "label_id": "L-IOTGOAT-001",
+          "sample_id": "IOTGOAT-RPI2-1806",
+          "split": "real-dev",
+          "arch": "arm",
+          "kind": "vuln",
+          "category": "command-injection",
+          "file": "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua",
+          "line": 14,
+          "symbol": "io.popen",
+          "cwe": "CWE-78",
+          "severity": "high",
+          "evidence": "local fp = io.popen(tostring(cmd)..\" 2>&1\")",
+          "review": "reviewed",
+          "finding_index": 0,
+          "finding_line": 14,
+          "finding_offset": null,
+          "pattern": "P0-W-001",
+          "rule_id": "P0-W-001",
+          "candidate_count": 1
+        }
+      ]
+    },
+    "false_negatives": {
+      "count": 2,
+      "limit": 200,
+      "truncated": false,
+      "items": [
+        {
+          "label_id": "L-OPENWRT-001",
+          "sample_id": "OPENWRT-18062-X86-64",
+          "split": "real-holdout",
+          "arch": "x86_64",
+          "kind": "vuln",
+          "category": "web",
+          "file": "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+          "line": 19,
+          "symbol": "http.formvalue",
+          "cwe": "CWE-79",
+          "severity": "medium",
+          "evidence": "m = SimpleForm(\"network\", translatef(\"Joining Network: %q\", http.formvalue(\"join\")))",
+          "review": "reviewed",
+          "candidate_count": 0,
+          "reason": "同一文件没有 finding 候选"
+        },
+        {
+          "label_id": "L-OPENWRT-002",
+          "sample_id": "OPENWRT-18062-X86-64",
+          "split": "real-holdout",
+          "arch": "x86_64",
+          "kind": "vuln",
+          "category": "web",
+          "file": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+          "line": 86,
+          "symbol": "ifc.is_alias",
+          "cwe": "CWE-79",
+          "severity": "medium",
+          "evidence": "s.appendChild(E('small', {}, ifc.is_alias ? '<%:Alias of \"%s\"%>'.format(ifc.is_alias) : ifc.name));",
+          "review": "reviewed",
+          "candidate_count": 0,
+          "reason": "1 条候选类型通过，但定位（行差>3）与符号/文本证据均不足"
+        }
+      ]
+    },
+    "false_positives": {
+      "count": 12,
+      "limit": 200,
+      "truncated": false,
+      "items": [
+        {
+          "index": 1,
+          "sample_id": "IOTGOAT-RPI2-1806",
+          "sample_kind": "vuln",
+          "arch": "arm",
+          "split": "real-dev",
+          "file": "extracted/rootfs/etc/rc.local",
+          "line": 5,
+          "offset": null,
+          "pattern": "P1-S-020",
+          "category": "auth",
+          "cwe": "",
+          "rule_id": "P1-S-020",
+          "priority": "P1",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中未命中任何标签"
+        },
+        {
+          "index": 2,
+          "sample_id": "IOTGOAT-RPI2-1806",
+          "sample_kind": "vuln",
+          "arch": "arm",
+          "split": "real-dev",
+          "file": "extracted/rootfs/etc/openwrt_release",
+          "line": 1,
+          "offset": null,
+          "pattern": "P3-G-040",
+          "category": "info",
+          "cwe": "",
+          "rule_id": "P3-G-040",
+          "priority": "P3",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中未命中任何标签"
+        },
+        {
+          "index": 3,
+          "sample_id": "OPENWRT-18062-X86-64",
+          "sample_kind": "vuln",
+          "arch": "x86_64",
+          "split": "real-holdout",
+          "file": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+          "line": 11,
+          "offset": null,
+          "pattern": "P0-J-001",
+          "category": "web",
+          "cwe": "",
+          "rule_id": "P0-J-001",
+          "priority": "P0",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中未命中任何标签"
+        },
+        {
+          "index": 4,
+          "sample_id": "OPENWRT-18062-X86-64",
+          "sample_kind": "vuln",
+          "arch": "x86_64",
+          "split": "real-holdout",
+          "file": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/wifi_join.htm",
+          "line": 91,
+          "offset": null,
+          "pattern": "P0-J-001",
+          "category": "web",
+          "cwe": "",
+          "rule_id": "P0-J-001",
+          "priority": "P0",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中未命中任何标签"
+        },
+        {
+          "index": 5,
+          "sample_id": "OPENWRT-18062-X86-64",
+          "sample_kind": "vuln",
+          "arch": "x86_64",
+          "split": "real-holdout",
+          "file": "extracted/rootfs/etc/openwrt_release",
+          "line": 1,
+          "offset": null,
+          "pattern": "P3-G-040",
+          "category": "info",
+          "cwe": "",
+          "rule_id": "P3-G-040",
+          "priority": "P3",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中未命中任何标签"
+        },
+        {
+          "index": 6,
+          "sample_id": "OPENWRT-18062-X86-64",
+          "sample_kind": "vuln",
+          "arch": "x86_64",
+          "split": "real-holdout",
+          "file": "extracted/rootfs/etc/os-release",
+          "line": 1,
+          "offset": null,
+          "pattern": "P3-G-040",
+          "category": "info",
+          "cwe": "",
+          "rule_id": "P3-G-040",
+          "priority": "P3",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中未命中任何标签"
+        },
+        {
+          "index": 7,
+          "sample_id": "OPENWRT-18062-X86-64",
+          "sample_kind": "vuln",
+          "arch": "x86_64",
+          "split": "real-holdout",
+          "file": "extracted/rootfs/etc/os-release",
+          "line": 7,
+          "offset": null,
+          "pattern": "P3-G-042",
+          "category": "attack-surface",
+          "cwe": "",
+          "rule_id": "P3-G-042",
+          "priority": "P3",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中未命中任何标签"
+        },
+        {
+          "index": 8,
+          "sample_id": "OPENWRT-18065-X86-64-HN",
+          "sample_kind": "hard-negative",
+          "arch": "x86_64",
+          "split": "real-negative",
+          "file": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+          "line": 11,
+          "offset": null,
+          "pattern": "P0-J-001",
+          "category": "web",
+          "cwe": "",
+          "rule_id": "P0-J-001",
+          "priority": "P0",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "负样本中未命中任何标签"
+        },
+        {
+          "index": 9,
+          "sample_id": "OPENWRT-18065-X86-64-HN",
+          "sample_kind": "hard-negative",
+          "arch": "x86_64",
+          "split": "real-negative",
+          "file": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/wifi_join.htm",
+          "line": 91,
+          "offset": null,
+          "pattern": "P0-J-001",
+          "category": "web",
+          "cwe": "",
+          "rule_id": "P0-J-001",
+          "priority": "P0",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "负样本中未命中任何标签"
+        },
+        {
+          "index": 10,
+          "sample_id": "OPENWRT-18065-X86-64-HN",
+          "sample_kind": "hard-negative",
+          "arch": "x86_64",
+          "split": "real-negative",
+          "file": "extracted/rootfs/etc/openwrt_release",
+          "line": 1,
+          "offset": null,
+          "pattern": "P3-G-040",
+          "category": "info",
+          "cwe": "",
+          "rule_id": "P3-G-040",
+          "priority": "P3",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "负样本中未命中任何标签"
+        },
+        {
+          "index": 11,
+          "sample_id": "OPENWRT-18065-X86-64-HN",
+          "sample_kind": "hard-negative",
+          "arch": "x86_64",
+          "split": "real-negative",
+          "file": "extracted/rootfs/etc/os-release",
+          "line": 1,
+          "offset": null,
+          "pattern": "P3-G-040",
+          "category": "info",
+          "cwe": "",
+          "rule_id": "P3-G-040",
+          "priority": "P3",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "负样本中未命中任何标签"
+        },
+        {
+          "index": 12,
+          "sample_id": "OPENWRT-18065-X86-64-HN",
+          "sample_kind": "hard-negative",
+          "arch": "x86_64",
+          "split": "real-negative",
+          "file": "extracted/rootfs/etc/os-release",
+          "line": 7,
+          "offset": null,
+          "pattern": "P3-G-042",
+          "category": "attack-surface",
+          "cwe": "",
+          "rule_id": "P3-G-042",
+          "priority": "P3",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "负样本中未命中任何标签"
+        }
+      ]
+    },
+    "unmatched_vulnerable_findings": {
+      "count": 7,
+      "limit": 200,
+      "truncated": false,
+      "items": [
+        {
+          "index": 1,
+          "sample_id": "IOTGOAT-RPI2-1806",
+          "sample_kind": "vuln",
+          "arch": "arm",
+          "split": "real-dev",
+          "file": "extracted/rootfs/etc/rc.local",
+          "line": 5,
+          "offset": null,
+          "pattern": "P1-S-020",
+          "category": "auth",
+          "cwe": "",
+          "rule_id": "P1-S-020",
+          "priority": "P1",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中的 finding 未命中任何标签，已计入 FP"
+        },
+        {
+          "index": 2,
+          "sample_id": "IOTGOAT-RPI2-1806",
+          "sample_kind": "vuln",
+          "arch": "arm",
+          "split": "real-dev",
+          "file": "extracted/rootfs/etc/openwrt_release",
+          "line": 1,
+          "offset": null,
+          "pattern": "P3-G-040",
+          "category": "info",
+          "cwe": "",
+          "rule_id": "P3-G-040",
+          "priority": "P3",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中的 finding 未命中任何标签，已计入 FP"
+        },
+        {
+          "index": 3,
+          "sample_id": "OPENWRT-18062-X86-64",
+          "sample_kind": "vuln",
+          "arch": "x86_64",
+          "split": "real-holdout",
+          "file": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+          "line": 11,
+          "offset": null,
+          "pattern": "P0-J-001",
+          "category": "web",
+          "cwe": "",
+          "rule_id": "P0-J-001",
+          "priority": "P0",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中的 finding 未命中任何标签，已计入 FP"
+        },
+        {
+          "index": 4,
+          "sample_id": "OPENWRT-18062-X86-64",
+          "sample_kind": "vuln",
+          "arch": "x86_64",
+          "split": "real-holdout",
+          "file": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/wifi_join.htm",
+          "line": 91,
+          "offset": null,
+          "pattern": "P0-J-001",
+          "category": "web",
+          "cwe": "",
+          "rule_id": "P0-J-001",
+          "priority": "P0",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中的 finding 未命中任何标签，已计入 FP"
+        },
+        {
+          "index": 5,
+          "sample_id": "OPENWRT-18062-X86-64",
+          "sample_kind": "vuln",
+          "arch": "x86_64",
+          "split": "real-holdout",
+          "file": "extracted/rootfs/etc/openwrt_release",
+          "line": 1,
+          "offset": null,
+          "pattern": "P3-G-040",
+          "category": "info",
+          "cwe": "",
+          "rule_id": "P3-G-040",
+          "priority": "P3",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中的 finding 未命中任何标签，已计入 FP"
+        },
+        {
+          "index": 6,
+          "sample_id": "OPENWRT-18062-X86-64",
+          "sample_kind": "vuln",
+          "arch": "x86_64",
+          "split": "real-holdout",
+          "file": "extracted/rootfs/etc/os-release",
+          "line": 1,
+          "offset": null,
+          "pattern": "P3-G-040",
+          "category": "info",
+          "cwe": "",
+          "rule_id": "P3-G-040",
+          "priority": "P3",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中的 finding 未命中任何标签，已计入 FP"
+        },
+        {
+          "index": 7,
+          "sample_id": "OPENWRT-18062-X86-64",
+          "sample_kind": "vuln",
+          "arch": "x86_64",
+          "split": "real-holdout",
+          "file": "extracted/rootfs/etc/os-release",
+          "line": 7,
+          "offset": null,
+          "pattern": "P3-G-042",
+          "category": "attack-surface",
+          "cwe": "",
+          "rule_id": "P3-G-042",
+          "priority": "P3",
+          "engine": "regex",
+          "symbol": "",
+          "reason": "漏洞样本中的 finding 未命中任何标签，已计入 FP"
+        }
+      ]
+    },
+    "duplicate_reviewed_matches": {
+      "count": 0,
+      "limit": 200,
+      "truncated": false,
+      "items": []
+    },
+    "not_evaluable": {
+      "count": 0,
+      "limit": 200,
+      "truncated": false,
+      "items": []
+    }
+  },
+  "matching": {
+    "policy": {
+      "location": "同一文件，行号相差不超过 3",
+      "type": "规范化类别相等；CWE 相等或已登记父子关系",
+      "evidence": "符号名相等，或标签符号出现在 finding 证据文本中",
+      "accept": "类型通过，且定位或证据至少一项通过",
+      "category_policy": "normalized-category-equal",
+      "cwe_policy": "same-or-ancestor-descendant",
+      "assignment": "按定位/符号/行差/索引确定性排序，一 finding 最多一个 TP",
+      "missing": "CWE 或类别缺失时按剩余维度匹配，并标记 missing，不视为已验证等价"
+    },
+    "stats": {
+      "pairs": 2,
+      "matched": 1,
+      "rejected_by_type": 0,
+      "rejected_by_location_evidence": 1
+    },
+    "decisions": {
+      "count": 2,
+      "limit": 200,
+      "truncated": false,
+      "items": [
+        {
+          "label_id": "L-IOTGOAT-001",
+          "sample_id": "IOTGOAT-RPI2-1806",
+          "finding_index": 0,
+          "file": "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua",
+          "label_line": 14,
+          "finding_line": 14,
+          "label_category": "command-injection",
+          "finding_category": "command-injection",
+          "label_cwe": "CWE-78",
+          "finding_cwe": "",
+          "line_distance": 0,
+          "location_ok": true,
+          "symbol_ok": false,
+          "text_ok": true,
+          "evidence_ok": true,
+          "category_ok": true,
+          "category_relation": "same",
+          "cwe_ok": true,
+          "cwe_relation": "finding-missing",
+          "type_ok": true,
+          "matched": true,
+          "reason": "匹配通过：定位+证据；类型通过"
+        },
+        {
+          "label_id": "L-OPENWRT-002",
+          "sample_id": "OPENWRT-18062-X86-64",
+          "finding_index": 3,
+          "file": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+          "label_line": 86,
+          "finding_line": 11,
+          "label_category": "web",
+          "finding_category": "web",
+          "label_cwe": "CWE-79",
+          "finding_cwe": "",
+          "line_distance": 75,
+          "location_ok": false,
+          "symbol_ok": false,
+          "text_ok": false,
+          "evidence_ok": false,
+          "category_ok": true,
+          "category_relation": "same",
+          "cwe_ok": true,
+          "cwe_relation": "finding-missing",
+          "type_ok": true,
+          "matched": false,
+          "reason": "定位与符号证据均不匹配（行差 75，符号 'ifc.is_alias'）"
+        }
+      ]
+    }
+  },
+  "reproducibility": {
+    "manifest_sha256": "8513873dcd797f4d536c8858f8eccd0f02724a3dfdd8fb1da0534fb11efc5b02",
+    "findings_sha256": "308a8ec5ecb979e0e13e9eb71d5cc596079d09bc7988ed5d0a17c6c819e35d6c",
+    "script_sha256": "058d3c3b54dd68bdc6adc2f6412b09a2d8e95b91cc2731989bea7feeca256e08",
+    "git_commit": "8f99f5b42f8457a0f43de154398a045e696cf48d",
+    "python_version": "3.12.3",
+    "python_implementation": "CPython",
+    "platform": "Linux-6.8.0-163-generic-x86_64-with-glibc2.39",
+    "tool": "bench_eval.py",
+    "tool_version": "1.0.0",
+    "manifest_rule_version": "1.2",
+    "manifest_tool_version": "1.0",
+    "findings_tool": "sink_scan.py",
+    "findings_schema": "layer1-sinks/1.3",
+    "findings_version": "1.3",
+    "findings_rule_version": "1.3",
+    "findings_rules_source": "assets/sink-rules.json",
+    "findings_path": "assets/bench/real/findings/layer1-20261229.json",
+    "generated_at": "2026-12-29T01:30:02+00:00",
+    "arguments": {
+      "manifest": "assets/bench/real/manifest.json",
+      "findings": "assets/bench/real/findings/layer1-20261229.json",
+      "split": "all",
+      "strict": true,
+      "require_real": false,
+      "require_real_ready": true,
+      "baseline": null,
+      "max_recall_drop": 0.05,
+      "max_fpr_rise": 0.02
+    }
+  },
+  "baseline": null,
+  "notes": [
+    "合成集只验证评测契约与指标计算，不能推断真实固件 precision/recall/FPR。",
+    "主指标只使用 review=reviewed 的标签；needs_review/unknown 单列且不进入 P/R 分母。",
+    "FPR 为样本级：至少有一个 FP 的 safe/hard-negative 样本数 / 负样本总数。",
+    "FP 以 finding 为单位，FN 以 reviewed 标签为单位，TN 为未误报负样本数；同一 finding 最多贡献一个 TP，同一标签只计一次 TP。",
+    "findings 按 file+line+pattern 去重后再评测；out_of_scope 与 split 外 finding 不进入指标。",
+    "匹配按定位（行差<=3）、类型（类别+CWE）、证据（符号/文本）三阶段；类型不通过不能靠行号命中。",
+    "CWE 采用相等或已登记父子关系；CWE/类别缺失时只按剩余维度匹配并标记 missing。",
+    "类别行的 FPR 分母为全部负样本，FP 按 finding.category 归组；架构/划分行按样本归组。",
+    "合成集与真实集分开报告：synthetic_metrics / real_metrics 只覆盖各自分区，micro 是当前 --split 范围合计值，不能互相替代。",
+    "真实指标只在真实基准契约就绪（real_dataset.ready=true）且 --split all 时标记 authoritative；否则只能作内部排查，不得宣称真实厂商固件检出率。",
+    "REAL_DATASET_MISSING 表示没有真实固件数据；此时所有真实指标为 null/0，不得把 synthetic_metrics 当作真实检出率。",
+    "review 不是 reviewed 的标签（needs_review/unknown/other）单列且不进入任何 P/R/FPR 分母，不强行计入。"
+  ],
+  "exit_code": 0
+}

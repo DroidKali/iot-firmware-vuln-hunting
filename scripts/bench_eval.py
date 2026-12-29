@@ -359,6 +359,14 @@ def within(child: Path, parent: Path) -> bool:
         return False
 
 
+def portable_path(path: Path) -> str:
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return str(resolved)
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -1497,11 +1505,14 @@ def validate_manifest(
         by_id[sid] = sample
 
     if require_real and dataset.get("kind") == "real":
-        for required_kind in KIND_ORDER:
-            if not any(sample.kind == required_kind for sample in samples):
-                issues.append(
-                    f"[dataset] --require-real：正式基准缺少 {required_kind} 样本"
-                )
+        if not any(sample.kind == "vuln" for sample in samples):
+            issues.append(
+                "[dataset] --require-real：正式基准缺少 vuln 样本"
+            )
+        if not any(sample.kind in NEGATIVE_KINDS for sample in samples):
+            issues.append(
+                "[dataset] --require-real：正式基准缺少 safe/hard-negative 负样本"
+            )
         for sample in samples:
             if sample.kind == "vuln" and not any(label.reviewed for label in sample.labels):
                 issues.append(
@@ -2664,7 +2675,7 @@ def collect_dataset_info(bench: Bench) -> dict[str, Any]:
         "description": dataset.get("description"),
         "real_firmware": dataset.get("real_firmware"),
         "manifest_sha256": bench.sha256,
-        "manifest_path": str(bench.manifest_path),
+        "manifest_path": portable_path(bench.manifest_path),
         "samples": len(bench.samples),
         "splits": {name: len(bench.splits.get(name, [])) for name in SPLIT_ORDER},
         "split_ids": {name: list(bench.splits.get(name, [])) for name in SPLIT_ORDER},
@@ -2729,7 +2740,7 @@ def collect_reproducibility(
         "findings_version": findings_meta.get("version"),
         "findings_rule_version": findings_meta.get("rule_version") or findings_meta.get("version"),
         "findings_rules_source": findings_meta.get("rules_source"),
-        "findings_path": str(findings_path.resolve()),
+        "findings_path": portable_path(findings_path),
         "generated_at": generated_at,
         "arguments": parameters,
     }
@@ -2825,7 +2836,7 @@ def build_result(
         },
         "excluded_by_split": slice_result["scope"]["findings_excluded_by_split"],
         "findings_source": {
-            "path": str(findings_path.resolve()),
+            "path": portable_path(findings_path),
             "sha256": findings_sha,
             "meta": findings_meta,
             "input_total": raw_total,
@@ -3700,7 +3711,7 @@ def build_validation_payload(
     return {
         "schema": SCHEMA_VALIDATION,
         "ok": ok,
-        "manifest": str(bench.manifest_path.resolve()),
+        "manifest": portable_path(bench.manifest_path),
         "manifest_sha256": bench.sha256,
         "dataset": {
             "name": dataset.get("name"),
@@ -3752,7 +3763,7 @@ def run_validate(args: argparse.Namespace) -> int:
             {
                 "schema": SCHEMA_VALIDATION,
                 "ok": False,
-                "manifest": str(args.manifest.resolve()),
+                "manifest": portable_path(args.manifest),
                 "issues": [str(exc)],
                 "issue_codes": [],
                 "warnings": [],
@@ -3853,13 +3864,13 @@ def run_evaluate(args: argparse.Namespace) -> int:
         return 1
 
     parameters = {
-        "manifest": str(args.manifest.resolve()),
-        "findings": str(args.findings.resolve()),
+        "manifest": portable_path(args.manifest),
+        "findings": portable_path(args.findings),
         "split": args.split,
         "strict": bool(args.strict),
         "require_real": bool(args.require_real),
         "require_real_ready": require_ready,
-        "baseline": str(args.baseline.resolve()) if args.baseline else None,
+        "baseline": portable_path(args.baseline) if args.baseline else None,
         "max_recall_drop": args.max_recall_drop,
         "max_fpr_rise": args.max_fpr_rise,
     }
@@ -3914,7 +3925,7 @@ def run_evaluate(args: argparse.Namespace) -> int:
         if md_path is not None:
             md_path.parent.mkdir(parents=True, exist_ok=True)
             md_path.write_text(
-                render_report(result) + "\n",
+                render_report(result).rstrip("\n") + "\n",
                 encoding="utf-8",
                 newline="\n",
             )

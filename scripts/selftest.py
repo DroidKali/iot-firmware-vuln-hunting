@@ -1942,6 +1942,18 @@ def main() -> int:
         rr = _p103_run(p103_manifest, "manifest-ok.json")
         check("bench：合规真实基准通过 --require-real", rr.returncode == 0,
               (rr.stdout + rr.stderr)[-400:])
+        hard_negative_only = json.loads(json.dumps(p103_manifest))
+        hard_negative_only["samples"] = [
+            sample for sample in hard_negative_only["samples"] if sample["kind"] != "safe"
+        ]
+        hard_negative_only["splits"]["dev"] = [
+            sample_id
+            for sample_id in hard_negative_only["splits"]["dev"]
+            if sample_id != "R-SAFE"
+        ]
+        rr = _p103_run(hard_negative_only, "manifest-hard-negative-only.json")
+        check("bench：hard-negative 可满足真实负样本门槛", rr.returncode == 0,
+              (rr.stdout + rr.stderr)[-400:])
         bad = json.loads(json.dumps(p103_manifest))
         bad["samples"][0].pop("vendor", None)
         rr = _p103_run(bad, "manifest-no-vendor.json")
@@ -1983,6 +1995,12 @@ def main() -> int:
             p103_md_text = open(p103_md, encoding="utf-8").read()
         except OSError:
             p103_md_text = ""
+        p103_md_bytes = p103_md_text.encode("utf-8")
+        check("bench：Markdown 报告只以一个换行结尾",
+              rr.returncode == 0
+              and p103_md_bytes.endswith(b"\n")
+              and not p103_md_bytes.endswith(b"\n\n"),
+              repr(p103_md_bytes[-8:]))
         check("bench：真实集报告按文件系统/厂商分层并声明自报边界",
               "真实固件" in p103_md_text and "按文件系统" in p103_md_text
               and "按厂商/来源" in p103_md_text
@@ -5099,8 +5117,8 @@ sys.exit(0)
     m32_total = int(m32.group(3)) if m32 else -1
     m32_skip = int(m32.group(4)) if m32 else -1
     m32_ok = bool(m32) and m32_fail == 0 and m32_total == m32_pass + m32_fail and (
-        (m32_skip == 0 and m32_pass == 153)
-        or (m32_skip == 1 and m32_pass == 151
+        (m32_skip == 0 and m32_pass == 158)
+        or (m32_skip == 1 and m32_pass == 156
             and "SKIP junction 逃逸拒绝" in rr_m32.stdout))
     check("bench_ingest：ingest/admission 独立测试全通过",
           rr_m32.returncode == 0 and m32_ok,
@@ -5125,7 +5143,7 @@ sys.exit(0)
     pipeline_test = os.path.join(HERE, "bench_real_pipeline_selftest.py")
     rr_m34 = run([pipeline_test])
     check("bench_pipeline：真实基准端到端夹具全通过",
-          rr_m34.returncode == 0 and "通过: 24 失败: 0" in rr_m34.stdout,
+          rr_m34.returncode == 0 and "通过: 25 失败: 0" in rr_m34.stdout,
           f"rc={rr_m34.returncode} tail={rr_m34.stdout.strip()[-160:]}")
     check("bench_pipeline：不使用真实固件下载且无 Traceback",
           "Traceback" not in (rr_m34.stdout + rr_m34.stderr)

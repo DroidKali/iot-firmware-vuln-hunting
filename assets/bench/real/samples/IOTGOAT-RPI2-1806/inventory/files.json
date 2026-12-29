@@ -1,0 +1,28 @@
+{
+  "schema": "bench-inventory/1.0",
+  "sample_id": "IOTGOAT-RPI2-1806",
+  "generated_at": "2026-12-29T01:22:28Z",
+  "copy_materials": true,
+  "files": [
+    {
+      "path": "extracted/rootfs/etc/openwrt_release",
+      "sha256": "e5c491a1b9c7f92a50fc8e970067afa09e0f113f56275224d1268f45bd154af1",
+      "size": 244
+    },
+    {
+      "path": "extracted/rootfs/etc/rc.local",
+      "sha256": "774ff2b334723f1efe7139243fe5a01e15d1aa9bff9e7227591ba4c06c798f8c",
+      "size": 172
+    },
+    {
+      "path": "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua",
+      "sha256": "9434aba018a2516039cd906d62151d77c699d0632361096d29c83dd1f8305607",
+      "size": 810
+    },
+    {
+      "path": "materials/evidence/evidence/labels-evidence.md",
+      "sha256": "6b6f1dcaf7e11d5456389b66e05d9535539f7d3ada46c04b49f71bf17d127c93",
+      "size": 1246
+    }
+  ]
+}

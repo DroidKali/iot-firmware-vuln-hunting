@@ -1,0 +1,39 @@
+{
+  "schema": "bench-labels/1.0",
+  "sample_id": "IOTGOAT-RPI2-1806",
+  "labels": [
+    {
+      "id": "L-IOTGOAT-001",
+      "category": "command-injection",
+      "file": "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua",
+      "line": 14,
+      "symbol": "io.popen",
+      "cwe": "CWE-78",
+      "severity": "high",
+      "evidence": "local fp = io.popen(tostring(cmd)..\" 2>&1\")",
+      "review": "reviewed",
+      "basis": "HTTP parameter cmd (line 12) is passed directly to io.popen in webcmd() without validation or quoting.",
+      "labeler": "g14-codex-source-analysis",
+      "cwe_basis": "CWE-78: improper neutralization of special elements used in an OS command.",
+      "evidence_ref": "materials/evidence/evidence/labels-evidence.md",
+      "reviewer": "MrWQ independent IoTGoat write-up (2022-07-20)",
+      "reviewed_at": "2022-07-20"
+    }
+  ],
+  "review_log": [
+    {
+      "label_id": "L-IOTGOAT-001",
+      "actor": "g14-codex-source-analysis",
+      "action": "propose",
+      "at": "2026-12-29T01:22:28Z",
+      "note": ""
+    },
+    {
+      "label_id": "L-IOTGOAT-001",
+      "actor": "MrWQ independent IoTGoat write-up (2022-07-20)",
+      "action": "approved",
+      "at": "2022-07-20",
+      "note": "Independent write-up reproduces admin/iotgoat/webcmd and the io.popen system-command path; exact bytes match the released sample."
+    }
+  ]
+}

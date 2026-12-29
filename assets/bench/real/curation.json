@@ -1,0 +1,5 @@
+{
+  "custodian": "iot-firmware-vuln-hunting maintainers",
+  "review_process": "Each reviewed label is tied to exact source bytes and an independent upstream authority: an official OpenWrt advisory/fix commit or an independent published IoTGoat analysis. reviewer != labeler. This initial curation is upstream-evidence review, not a newly recruited two-person human review.",
+  "reviewed_at": "2026-12-29"
+}

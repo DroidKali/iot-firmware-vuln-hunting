@@ -1,0 +1,59 @@
+{
+  "schema": "split-audit/1.0",
+  "status": "pass",
+  "manifest": "assets/bench/real/manifest.json",
+  "manifest_sha256": "8513873dcd797f4d536c8858f8eccd0f02724a3dfdd8fb1da0534fb11efc5b02",
+  "audited_at": "2026-12-29T01:27:21Z",
+  "dataset_kind": "real",
+  "real_mode": true,
+  "counts": {
+    "samples": 3,
+    "splits": {
+      "real-dev": 1,
+      "real-holdout": 1,
+      "real-negative": 1
+    },
+    "dev_side": 1,
+    "holdout_side": 1,
+    "real_negative": 1,
+    "findings": {
+      "fail": 0,
+      "warn": 0,
+      "info": 0,
+      "total": 0
+    }
+  },
+  "samples": [
+    {
+      "sample_id": "IOTGOAT-RPI2-1806",
+      "partition": "real-dev",
+      "splits": [
+        "real-dev"
+      ],
+      "kind": "vuln",
+      "family": "iotgoat-rpi2",
+      "family_source": "explicit"
+    },
+    {
+      "sample_id": "OPENWRT-18062-X86-64",
+      "partition": "real-holdout",
+      "splits": [
+        "real-holdout"
+      ],
+      "kind": "vuln",
+      "family": "openwrt-1806-luci",
+      "family_source": "explicit"
+    },
+    {
+      "sample_id": "OPENWRT-18065-X86-64-HN",
+      "partition": "real-negative",
+      "splits": [
+        "real-negative"
+      ],
+      "kind": "hard-negative",
+      "family": "openwrt-1806-luci",
+      "family_source": "explicit"
+    }
+  ],
+  "findings": []
+}

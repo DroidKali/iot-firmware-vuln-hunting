@@ -1,0 +1,402 @@
+{
+  "schema": "g14-phase5-sanitized-record/1.0",
+  "artifact": "40-coverage.gate-config.json",
+  "original_sha256": "ed7c1c331afbf2e2f0621c35f8ae69bb4927e88c274efd43c68229a267f99ac6",
+  "sanitization": "Absolute local paths, target/firmware identifiers, and private relative paths were replaced with stable placeholders; decisions, counts, report hash, and statuses are unchanged.",
+  "record": {
+    "schema_version": "gate-config/1.1",
+    "profile": "strict",
+    "gate_version": "1.6",
+    "strict": true,
+    "generated_at": "2026-12-29T01:22:48Z",
+    "report_sha256": "cced6287174a48453c7b2f916a8c47104eeb11dd97fec9e1ce26a5ed6560a238",
+    "thresholds": {
+      "t1": 100.0,
+      "t2": 95.0,
+      "entrypoint_audit_min": 100.0,
+      "text_kb_threshold": 200.0
+    },
+    "flags": {
+      "candidates": true,
+      "entrypoints": false,
+      "require_entrypoints": true,
+      "bypass_check": true,
+      "cross_request": true,
+      "taint_graph": false,
+      "type_base_strict": true,
+      "review_list": true,
+      "report": true,
+      "layer1": true,
+      "require_structural": true,
+      "legacy_text_candidates": false,
+      "manifest": true,
+      "require_manifest": true,
+      "audit_task": false,
+      "require_audit_task": true
+    },
+    "inputs": {
+      "plan": {
+        "path": "fw-audit/<target>/03-audit-plan.md",
+        "sha256": "7a42bf2377456552bd9ed6ea32b4c458adff580e3b52c312766dec495aeb4138"
+      },
+      "verified": {
+        "path": "fw-audit/<target>/30-findings-verified.md",
+        "sha256": "2a06d5e1a3bf19a9cf2f20851ad189f28779b14d729a3b109f097fb38c8058d9"
+      },
+      "candidates": {
+        "path": "fw-audit/<target>/20-findings-candidates.jsonl",
+        "sha256": "5edb8493f9de171c8349b5a1615e072f447cd3888ec4dc523f33854ced5ec366"
+      },
+      "review_list": {
+        "path": "fw-audit/<target>/25-review-list.md",
+        "sha256": "6a94417a46c642539934094c999d181fa835c7b51e8eec1da5732bb99596209e"
+      },
+      "tiering": {
+        "path": "fw-audit/<target>/02-tiering.json",
+        "sha256": "8ee8ce108e359702f2956bbaee99e0b44db22815f5c36308455fa34924879663"
+      },
+      "report": {
+        "path": "fw-audit/<target>/report.md",
+        "sha256": "cced6287174a48453c7b2f916a8c47104eeb11dd97fec9e1ce26a5ed6560a238"
+      },
+      "taint_graph": {
+        "path": null,
+        "sha256": null
+      },
+      "layer1": {
+        "path": "fw-audit/<target>/10-layer1-sinks.json",
+        "sha256": "b4e553d9ba055fed3f87037b996391deba3de6326056febca901c21fec11c173"
+      },
+      "stages": {
+        "path": "fw-audit/<target>/30-stages.json",
+        "sha256": "bade0793cff63ebef7ebde9b4c50942d9f6983027841f4fab0af27d2c1cad765"
+      },
+      "scan_waiver": {
+        "path": null,
+        "sha256": null
+      },
+      "manifest": {
+        "path": "fw-audit/<target>/00-manifest.json",
+        "sha256": "be19673f680d686099c06fd399d98d6a39fb71a5882286b4925c58bdd2dd394a"
+      },
+      "audit_task": {
+        "path": null,
+        "sha256": null
+      },
+      "entrypoints": {
+        "path": null,
+        "sha256": null
+      }
+    },
+    "blocked": [
+      {
+        "code": "LAYER1_SCAN_GAP",
+        "detail": "rootfs/<redacted-01>: partial（line-limit），已截断"
+      },
+      {
+        "code": "LAYER1_SCAN_GAP",
+        "detail": "rootfs/<redacted-02>: partial（line-limit），已截断"
+      },
+      {
+        "code": "LAYER1_SCAN_GAP",
+        "detail": "rootfs/<redacted-03>: partial（line-limit），已截断"
+      },
+      {
+        "code": "LAYER1_SCAN_GAP",
+        "detail": "rootfs/<redacted-04>: partial（line-limit），已截断"
+      },
+      {
+        "code": "LAYER1_SCAN_GAP",
+        "detail": "rootfs/<redacted-05>: partial（line-limit），已截断"
+      },
+      {
+        "code": "STAGE_NOT_SUCCESS",
+        "stage": "phase-2.5-review",
+        "detail": "必需阶段 phase-2.5-review 状态为 partial"
+      },
+      {
+        "code": "STAGE_NOT_SUCCESS",
+        "stage": "phase-3-static",
+        "detail": "必需阶段 phase-3-static 状态为 partial"
+      },
+      {
+        "code": "STAGE_NOT_SUCCESS",
+        "stage": "phase-4-dynamic",
+        "detail": "必需阶段 phase-4-dynamic 状态为 partial"
+      },
+      {
+        "code": "STAGE_NOT_SUCCESS",
+        "stage": "phase-5-gates",
+        "detail": "必需阶段 phase-5-gates 状态为 partial"
+      },
+      {
+        "code": "CHECK_FAILED",
+        "detail": "T1 覆盖率 100%：0.57%（6/1053）"
+      },
+      {
+        "code": "CHECK_FAILED",
+        "detail": "T2 覆盖率 ≥ 95%：0.0%（0/5197）"
+      },
+      {
+        "code": "CHECK_FAILED",
+        "detail": "无未审文件：缺失 12931 个"
+      },
+      {
+        "code": "CHECK_FAILED",
+        "detail": "扫描完整性（Layer 1）：verdict=partial；缺口 5 个，未豁免 5 个"
+      },
+      {
+        "code": "CHECK_FAILED",
+        "detail": "结构引擎完整性：partial：部分命中缺少结构确认（lang-undetected×25, lang-unsupported×175）"
+      },
+      {
+        "code": "CHECK_FAILED",
+        "detail": "审计阶段全部成功：9 个阶段；非 success 6 个（phase-2.5-review=partial、phase-3-static=partial、phase-4-dynamic=partial、phase-5-gates=partial、layer1-scan=partial、structural-engine=partial）"
+      },
+      {
+        "code": "CHECK_FAILED",
+        "detail": "审阅清单与结论一致：声明 16 / 勾选 16；未勾 0、未声明 6246、勾选无结论 0"
+      },
+      {
+        "code": "CHECK_FAILED",
+        "detail": "入口级覆盖（G4）：适用 19 个服务型大二进制；缺记录 19、枚举不全 0、入口审计率 —%（门槛 100%）"
+      },
+      {
+        "code": "CHECK_NOT_EXECUTED",
+        "detail": "审计任务契约（AuditTask）：未提供 --audit-task"
+      }
+    ],
+    "candidate_input": {
+      "mode": "structured",
+      "schema": "candidates/1.0",
+      "parse_complete": true,
+      "parse_errors": 0,
+      "total": 9,
+      "reason": null
+    },
+    "scan_integrity": {
+      "verdict": "partial",
+      "complete_raw": false,
+      "gaps": 5,
+      "unwaived": 5,
+      "waived": 0,
+      "files_scanned": 13940,
+      "files_skipped": 1966,
+      "files_partial": 5,
+      "engine_verdict": "partial"
+    },
+    "stages": [
+      {
+        "id": "phase-0-scope",
+        "status": "success",
+        "required": true,
+        "detail": "范围、哈希和工具索引已落盘。",
+        "fallback_reason": ""
+      },
+      {
+        "id": "phase-1-extract",
+        "status": "success",
+        "required": true,
+        "detail": "rootfs 已解包并通过可审计性检查。",
+        "fallback_reason": ""
+      },
+      {
+        "id": "phase-2-tiering",
+        "status": "success",
+        "required": true,
+        "detail": "全部文件已分层并生成审计计划。",
+        "fallback_reason": ""
+      },
+      {
+        "id": "phase-2.5-review",
+        "status": "partial",
+        "required": true,
+        "detail": "重点文件已复核，其余 T1/T2 存在 G2 覆盖缺口。",
+        "fallback_reason": ""
+      },
+      {
+        "id": "phase-3-static",
+        "status": "partial",
+        "required": true,
+        "detail": "重点攻击面已审计；Layer 1 与固定镜像结构引擎均为 partial，T1/T2 覆盖未达标。",
+        "fallback_reason": ""
+      },
+      {
+        "id": "phase-4-dynamic",
+        "status": "partial",
+        "required": true,
+        "detail": "隔离 PHP、原生扩展与真实 ace_userspace 用户态后端已验证 F-001、F-002、F-003 与 F-009；整机仿真未完成。",
+        "fallback_reason": ""
+      },
+      {
+        "id": "phase-5-gates",
+        "status": "partial",
+        "required": true,
+        "detail": "Report Lint 通过；Coverage 与 Delivery 因前置覆盖缺口返回 BLOCKED。",
+        "fallback_reason": ""
+      },
+      {
+        "id": "layer1-scan",
+        "status": "partial",
+        "required": true,
+        "detail": "扫描完整性 verdict=partial",
+        "derived": true
+      },
+      {
+        "id": "structural-engine",
+        "status": "partial",
+        "required": true,
+        "detail": "部分命中缺少结构确认（lang-undetected×25, lang-unsupported×175）",
+        "derived": true
+      }
+    ],
+    "manifest": {
+      "ok": true,
+      "schema": "firmware-manifest/1.0",
+      "id": "FW-G14-REDACTED",
+      "arch": "arm64",
+      "sha256": "<redacted>",
+      "image_verified": true,
+      "errors": 0
+    },
+    "audit_task": null,
+    "checks": [
+      {
+        "name": "T1 覆盖率 100%",
+        "status": "FAIL",
+        "detail": "0.57%（6/1053）",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "T2 覆盖率 ≥ 95%",
+        "status": "FAIL",
+        "detail": "0.0%（0/5197）",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "promotions 跟进 100%",
+        "status": "PASS",
+        "detail": "缺失 0 项",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "无未审文件",
+        "status": "FAIL",
+        "detail": "缺失 12931 个",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "扫描完整性（Layer 1）",
+        "status": "FAIL",
+        "detail": "verdict=partial；缺口 5 个，未豁免 5 个",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "结构引擎完整性",
+        "status": "FAIL",
+        "detail": "partial：部分命中缺少结构确认（lang-undetected×25, lang-unsupported×175）",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "审计阶段全部成功",
+        "status": "FAIL",
+        "detail": "9 个阶段；非 success 6 个（phase-2.5-review=partial、phase-3-static=partial、phase-4-dynamic=partial、phase-5-gates=partial、layer1-scan=partial、structural-engine=partial）",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "固件清单契约（FirmwareManifest）",
+        "status": "PASS",
+        "detail": "schema=firmware-manifest/1.0 id=FW-G14-REDACTED arch=arm64 sha256=<redacted>",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "候选处置率 100%",
+        "status": "PASS",
+        "detail": "9/9 已处置",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "审阅清单与结论一致",
+        "status": "FAIL",
+        "detail": "声明 16 / 勾选 16；未勾 0、未声明 6246、勾选无结论 0",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "漏洞条目 9 字段完整",
+        "status": "PASS",
+        "detail": "9 条全部完整",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "CVE 命中未被当作可利用漏洞",
+        "status": "PASS",
+        "detail": "1 条 CVE，0 处违规",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "入口级覆盖（G4）",
+        "status": "FAIL",
+        "detail": "适用 19 个服务型大二进制；缺记录 19、枚举不全 0、入口审计率 —%（门槛 100%）",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "绕过矩阵完备（G5）",
+        "status": "PASS",
+        "detail": "0 处防护断言，0 处缺 B1–B12 矩阵",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "跨请求污点溯源（G6）",
+        "status": "PASS",
+        "detail": "持久化存储来源 0 条，缺写入面 0 条",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "报告类型命中 Base 表",
+        "status": "PASS",
+        "detail": "Base 32 行；报告 17 个类型标签，未命中 0 个",
+        "required": true,
+        "executed": true
+      },
+      {
+        "name": "审计任务契约（AuditTask）",
+        "status": "SKIPPED",
+        "detail": "未提供 --audit-task",
+        "required": true,
+        "executed": false
+      },
+      {
+        "name": "跨请求污点图（G7）",
+        "status": "SKIPPED",
+        "detail": "未提供 --taint-graph",
+        "required": false,
+        "executed": false
+      }
+    ],
+    "summary": {
+      "pass": 8,
+      "fail": 8,
+      "warn": 0,
+      "skipped": 2,
+      "error": 0,
+      "executed": 16,
+      "total": 18
+    },
+    "result": "fail"
+  }
+}

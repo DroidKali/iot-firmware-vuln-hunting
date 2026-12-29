@@ -1,0 +1,38 @@
+{
+  "schema": "bench-inventory/1.0",
+  "sample_id": "OPENWRT-18062-X86-64",
+  "generated_at": "2026-12-29T01:22:28Z",
+  "copy_materials": true,
+  "files": [
+    {
+      "path": "extracted/rootfs/etc/openwrt_release",
+      "sha256": "23a07ca2f62cb74edcde041e9a5bf9609717508d33f7ab977ff729e42b1c1d1b",
+      "size": 202
+    },
+    {
+      "path": "extracted/rootfs/etc/os-release",
+      "sha256": "5f5edd1b4ab7c5b932068eb227e8f5c457edf27720923626ac35950405ce78e9",
+      "size": 503
+    },
+    {
+      "path": "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+      "sha256": "465c586a24de76d81cb18a23da1fbfa4b311fcdba1131da5f94551ac4532056f",
+      "size": 4804
+    },
+    {
+      "path": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+      "sha256": "f1cd06581cb3f853ccd7ac02059e038c72c4381413c9010362fd78fa6aa94903",
+      "size": 5393
+    },
+    {
+      "path": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/wifi_join.htm",
+      "sha256": "66634a5cc6ddb130a812543c5d751b1bb61fb219622b9db0806d75f6a067b685",
+      "size": 6443
+    },
+    {
+      "path": "materials/evidence/evidence/labels-evidence.md",
+      "sha256": "00ab48b984f360ce054accae83f6ea022f697ddcf06e9d5b07657905068ecb86",
+      "size": 1017
+    }
+  ]
+}

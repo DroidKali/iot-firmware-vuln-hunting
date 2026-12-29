@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态基线：2026-11-26（M1–M4 已落地；M5 真实基准工具链已落地、真实样本数据未建立；M6 证据强绑定、M7 动态调度、M8 可靠性整改、M9 复查整改、M10 审计整改、M11 Phase 5 自动 Lint 与交付门禁、M12 文档模块化与渐进加载已落地；Qiling 适配器、契约、黑板导入、1.4.6 静态受控目标与 1.4.11 动态 busybox 真实执行已落地；仿真能力只证到 L2，L3 仅到 shell）。当前仓库已交付 Phase 0–5 确定性流水线、覆盖率/Strict 门禁、
+> 状态基线：2026-12-29（M1–M4 已落地；M5 已建立 R03 READY 的 v0.1.0 初始真实基准，仍只有 curated 片段；M6 证据强绑定、M7 动态调度、M8 可靠性整改、M9 复查整改、M10 审计整改、M11 Phase 5 自动 Lint 与交付门禁、M12 文档模块化与渐进加载已落地；Qiling 适配器、契约、黑板导入、1.4.6 静态受控目标与 1.4.11 动态 busybox 真实执行已落地；仿真能力只证到 L2，L3 仅到 shell）。当前仓库已交付 Phase 0–5 确定性流水线、覆盖率/Strict 门禁、
 > 结构化契约、fail-closed 沙箱入口与合成基准；本文件描述在此之上的 **V2 渐进式架构**。
 >
 > 这是实施计划，不代表下列能力已经全部实现或通过测试。每个里程碑落地前都必须
@@ -15,10 +15,14 @@
 | 数据契约 | 26 种 schema，含 Fact / Intent / Hint / EmulationPlan / EmulationResult / BoardState / BoardEvent、QilingPlan / QilingEvent / QilingImport、SchedulerRules / SchedulerResult、ToolIndex、ReportLintRun、DeliveryRecord、`evidence/1.1` 与 `emba-import/1.0`；状态转换由 [`board_transitions.py`](scripts/board_transitions.py) 校验，M6 起强制候选自带 run/固件、证据同 run/同固件/同目标并检查生命周期 | 随适配器扩展 `EmulationResult` 后端字段，保持向后兼容 |
 | 沙箱 | [`sandbox_run.py`](scripts/sandbox_run.py) 已 fail-closed，但尚未证明所有执行路径都经过它 | 所有解包、执行、仿真、外部工具调用统一入口；隔离失败不回落宿主机 |
 | EMBA / Qiling / QEMU | M3 的 EMBA 适配仅用于导入既有日志；M4 的 [`emu_plan.py`](scripts/emu_plan.py) / [`emu_run.py`](scripts/emu_run.py) 已落地并经沙箱执行 QEMU；Qiling 适配器已落地，静态受控目标已在 Qiling 1.4.6 下执行、动态 `busybox` 已在 Qiling 1.4.11 下执行并产出 Evidence | 适配器只消费既有产物；整机仿真按架构/内核/init/网络判据执行，输出统一 `EmulationResult` |
-| 检测质量评估 | 合成基准 + 回归门禁；真实基准分 `--require-real`（最小登记）与 `--require-real-ready`（四分区完整契约），真实指标未就绪时 `authoritative=false` | 增加合法来源、可追溯、人工复核的真实固件基准 |
+| 检测质量评估 | 合成基准 + 回归门禁；真实基准 v0.1.0 已通过 `--require-real-ready`（3 个 curated 片段、3 个 reviewed 标签、真实基线 P/R/FPR）；仍有复核与覆盖边界 | 扩大独立设备 family、完整镜像与双人人工复核 |
 | EALB | 校准工具已就绪，样本不足时标 `heuristic` | 用真实工时样本校准，并在报告中限定适用范围 |
 
 **近期优先级**：M1（契约与黑板）、M2（资源与沙箱统一）、M3（EMBA 适配器）、M4（整机/定向仿真）已落地；2026-11-05 复查把 **M6 证据强绑定**与 **M7 动态调度闭环**提到 M5 之前并已落地：前者堵住「证据与候选不同 run/固件/目标也能升级」，后者把 Fact→Intent→执行→回写→阶段回退连成可审计闭环。2026-11-10 按 `writing-block.md` 完成 **M8 可靠性整改**（跨进程事务、CAS、确认策略、原子回写、遍历错误、输出权限、分析器隔离、真实基准门禁、故障注入）。2026-11-11 按 `AUDIT-2026-11-11.md` 完成 **M9 复查整改**（判据语义、CWE/真实基准、能力阶梯、哈希链/尾行恢复、CI、租约回收、Python 版本）。2026-11-19 按 `AUDIT-2026-11-19.md` 完成 **M10 审计整改**（fencing token、证据三层验证、真实基准完整契约、`report_lint`、fsync 错误分类、服务级运行记录模板、CI 证据留档）。2026-11-23 落地 **M11 Phase 5 自动 Lint 与交付门禁**：[`phase5_gate.py`](scripts/phase5_gate.py) 成为唯一正式入口，报告生成后先自动 strict `report_lint`，通过才跑 Coverage，最后由 [`delivery_gate.py`](scripts/delivery_gate.py) 把报告哈希、Coverage `gate-config` 绑定与可选 Evidence 复核串成可机器阻断的交付判定；失败写 `BLOCKED` 并保留现场。同日落地 **M5 真实基准工具链**（来源扫描、采集、标签复核、A–F 准入、清单组装、Holdout 隔离、端到端夹具），但真实样本数据仍为空；网络/服务、多 applet 与厂商内核仍未验证。M0 的盘点动作持续进行，不单独占一个版本。
+
+2026-12-29：**M5 v0.1.0 初始真实基准**已完成，清单达到 R03 `READY`，固定 `sink_scan` 基线可复现
+Precision / Recall / FPR 与本地成本；真实报告上的 Phase 5 strict 实跑保留为 `BLOCKED` 证据。
+详细结果与边界见 [`docs/audits/2026-12-29-g14-real-benchmark.md`](docs/audits/2026-12-29-g14-real-benchmark.md)。
 
 ## 1. 设计原则
 
@@ -202,7 +206,7 @@ G1–G7 必须是代码校验器，而不是 Prompt、README 或报告模板。�
 记录命令、版本、退出码与结果。重点确认 Strict、Coverage、沙箱和结构化证据的真实调用路径。
 
 **现状**：2026-10 已完成一轮门禁、契约、沙箱入口与合成基准整改；M3/M4/M7 落地后
-selftest 覆盖 40 组 / 506 条断言，[`exec_paths.py`](scripts/exec_paths.py) 已给出 46 个脚本 / 29 条子进程调用的
+selftest 覆盖 40 组 / 508 条断言，[`exec_paths.py`](scripts/exec_paths.py) 已给出 46 个脚本 / 29 条子进程调用的
 分类清单（`host-static-analyzer` 2 条，结构分析器另有 sandbox-client 路径）。2026-11-06 增加 Phase 0 前置的 [`scripts/tool_index.py`](scripts/tool_index.py)：工具与能力清单外置在
 [`assets/tool-registry.json`](assets/tool-registry.json)（`tool-registry/1.0`，41 个工具 / 54 项能力），探测这些实现的版本与
 可用性，输出 `00-tool-index.json`；缺失工具给出官方文档、固定安装配方与 fallback，不让 Agent
@@ -480,7 +484,7 @@ M7 落地时 26 组 / 331 条断言；加入工具索引第 27 组后 27 组 / 3
 
 **验收**：M10 完成时 `PYTHONIOENCODING=utf-8 python scripts/selftest.py` → EXIT=0，**30 组 / 441 条断言**；M5 工具链后为 **35 组 / 451 条断言**；M11 完成后为 **36 组 / 453 条断言**，Phase 5 自动 Lint 后为 **37 组 / 455 条断言**；[`evidence_verify_selftest.py`](scripts/evidence_verify_selftest.py) 独立 179/179 通过；CI run 43206175413 全部 job success。
 
-**边界**：真实固件数据集仍未建立，`real_metrics` 为空且不得对外宣称真实检出率；L3/L4 服务级仿真只有模板与判据，未启动真实服务；fsync 故障注入是 monkeypatch，不是真实断电或 SIGKILL；产物验证只能拒绝已知的模型/代理工具名，不能证明工具本身没有伪造；CI 的 Docker 作业只跑沙箱冒烟，不跑真实固件。
+**当时边界**：M10 完成时真实固件数据集仍未建立，`real_metrics` 为空且不得对外宣称真实检出率；2026-12-29 已补初始 v0.1.0（见 G-14 记录），但仍不能外推为商业设备总体检出率。L3/L4 服务级仿真只有模板与判据，未启动真实服务；fsync 故障注入是 monkeypatch，不是真实断电或 SIGKILL；产物验证只能拒绝已知的模型/代理工具名，不能证明工具本身没有伪造；CI 的 Docker 作业只跑沙箱冒烟，不跑真实固件。
 
 ### M11：Phase 5 自动 Lint 与交付门禁（2026-11-23 已落地）
 
@@ -521,24 +525,33 @@ M7 落地时 26 组 / 331 条断言；加入工具索引第 27 组后 27 组 / 3
 误报/漏报、覆盖率、成本和可复现性。合成样本适合回归测试，但不能代替真实基准；
 EALB 等启发式估算应使用真实样本校准并报告适用范围。
 
-**现状**：`assets/bench/` 为合成基准（`real_firmware: pending`），只验证流水线契约
-与指标计算，不能据此推断真实固件的检测能力。2026-11-23 已落地完整工具链：
+**现状**：`assets/bench/manifest.json` 仍为合成基准（`real_firmware: pending`），只验证
+流水线契约与指标计算。2026-11-23 已落地完整工具链：
 [`adapter_iotvulbench.py`](scripts/adapter_iotvulbench.py) / [`adapter_iot_vulhub.py`](scripts/adapter_iot_vulhub.py) 只读扫描真实来源，
 [`adapter_iotpwnbench.py`](scripts/adapter_iotpwnbench.py) 只登记 IoTPwnBench 合成用例（`dataset.kind=synthetic`，不得计入真实指标），[`bench_firmware_ingest.py`](scripts/bench_firmware_ingest.py)
 采集并映射标签路径且拒绝合成候选写入 `real-*` 分区，[`bench_label_review.py`](scripts/bench_label_review.py) 强制独立复核，[`bench_admission.py`](scripts/bench_admission.py) 跑 A–F
 六门，[`bench_real_manifest.py`](scripts/bench_real_manifest.py) 组装并预检，[`bench_split_guard.py`](scripts/bench_split_guard.py) 审计 Holdout 隔离，
 最后由 `bench_eval.py --require-real-ready` 评测。端到端临时夹具 24 条断言全通过。
-缺的仍是合法来源、已授权、人工复核的真实样本本身；`assets/bench/real/manifest.json`
-不存在，所有真实指标为 null。
+
+2026-12-29 已建立 [`assets/bench/real/manifest.json`](assets/bench/real/manifest.json) v0.1.0：
+3 个公开来源的真实 rootfs regular-file 片段（OWASP IoTGoat ARM + OpenWrt 18.06.2
+holdout + OpenWrt 18.06.5 目标性 hard-negative），3 个 reviewed 标签，manifest
+`readiness = READY`，split audit 无告警。固定 `sink_scan` 基线的可复现结果为
+Precision 0.076923、Recall 0.333333、FPR 1.000000，总扫描成本 0.22 秒 / 峰值 RSS
+16 MiB。完整命令、成本、失败样本和限制见
+[`docs/audits/2026-12-29-g14-real-benchmark.md`](docs/audits/2026-12-29-g14-real-benchmark.md)。
+该数据集仍是 curated 片段，且复核依据是上游公告/修复提交和独立分析，不是新双人人工复核，
+因此不得外推为商业设备厂商总体性能。
 
 **验收**：基准清单含来源与许可；标签有复核人/时间；固定命令可复现指标；报告同时给出
 Precision / Recall / F1 / FPR、成本与失败样本；真实基准与合成基准分开报告。
 
 **工具链验收（已完成）**：M11 与 Phase 5 自动 Lint 落地后主 selftest 37 组 / 455 条断言全通过；独立测试
-[`bench_ingest_selftest.py`](scripts/bench_ingest_selftest.py) 153/153（POSIX 151/151 + 跳过 junction 1 项）、[`bench_review_selftest.py`](scripts/bench_review_selftest.py) 49/49、
+[`bench_ingest_selftest.py`](scripts/bench_ingest_selftest.py) 156/156（POSIX 跳过 junction 1 项）、[`bench_review_selftest.py`](scripts/bench_review_selftest.py) 49/49、
 [`bench_real_manifest_selftest.py`](scripts/bench_real_manifest_selftest.py) 8 个用例 26/26、[`bench_source_selftest.py`](scripts/bench_source_selftest.py) 18/18；
-[`bench_real_pipeline_selftest.py`](scripts/bench_real_pipeline_selftest.py) 24/24 跑通 ingest → review → admission → manifest →
-split → `--require-real-ready`。这些只证明流水线与门禁行为，**不证明真实固件检出能力**。
+[`bench_real_pipeline_selftest.py`](scripts/bench_real_pipeline_selftest.py) 25/25 跑通 ingest → review → admission → manifest →
+split → `--require-real-ready`。初始真实基线与 Phase 5 实跑另见 G-14 记录；这些只证明
+流水线、门禁和固定基线，不代表完整 skill 的真实固件检出能力。
 
 ## 9. 代码落位（复用现有目录）
 

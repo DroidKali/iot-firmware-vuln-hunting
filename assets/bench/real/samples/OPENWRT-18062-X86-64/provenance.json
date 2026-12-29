@@ -1,0 +1,120 @@
+{
+  "schema": "bench-provenance/1.0",
+  "sample_id": "OPENWRT-18062-X86-64",
+  "candidate_id": "C-OPENWRT-18062-X86-64",
+  "source": {
+    "repo_url": "https://github.com/openwrt/openwrt",
+    "commit": "a02809f61bf9fda0387d37bd05d0bcfe8397e25d",
+    "path": "targets/x86/64"
+  },
+  "adapter": "manual-upstream-release",
+  "adapter_version": "1.0",
+  "original": {
+    "sha256": "3383e0416db4dbf23aea863ae6ccd7c7f7870e81e382d31c5374837240c314f9",
+    "size": 2488015,
+    "filename": "openwrt-18.06.2-x86-64-rootfs-squashfs.img.gz",
+    "verified": false,
+    "verified_against": ""
+  },
+  "authorization": "Public official OpenWrt release distributed under its upstream free-software licenses.",
+  "license": "GPL-2.0-only (OpenWrt image); selected LuCI files declare Apache-2.0",
+  "usage_restrictions": "Static benchmark evaluation only; preserve applicable GPL/Apache notices; do not execute outside an approved isolated lab.",
+  "distribution": {
+    "allowed": true,
+    "terms": "GPL-2.0-only for the image; selected LuCI source files remain under their Apache-2.0 notices. The committed sample is a curated regular-file rootfs fragment."
+  },
+  "acquired_at": "2026-12-29",
+  "ingested_at": "2026-12-29T01:22:28Z",
+  "copy_materials": true,
+  "family": "openwrt-1806-luci",
+  "candidate_tags": [],
+  "candidate_notes": [],
+  "materials": [
+    {
+      "source_path": "rootfs",
+      "role": "rootfs",
+      "kind": "directory",
+      "dest_path": "extracted/rootfs",
+      "copied": true,
+      "sha256": "",
+      "size": null,
+      "declared_sha256": "",
+      "declared_size": null,
+      "files": [
+        {
+          "source_path": "rootfs/etc/openwrt_release",
+          "dest_path": "extracted/rootfs/etc/openwrt_release",
+          "sha256": "23a07ca2f62cb74edcde041e9a5bf9609717508d33f7ab977ff729e42b1c1d1b",
+          "size": 202
+        },
+        {
+          "source_path": "rootfs/etc/os-release",
+          "dest_path": "extracted/rootfs/etc/os-release",
+          "sha256": "5f5edd1b4ab7c5b932068eb227e8f5c457edf27720923626ac35950405ce78e9",
+          "size": 503
+        },
+        {
+          "source_path": "rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+          "dest_path": "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+          "sha256": "465c586a24de76d81cb18a23da1fbfa4b311fcdba1131da5f94551ac4532056f",
+          "size": 4804
+        },
+        {
+          "source_path": "rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+          "dest_path": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+          "sha256": "f1cd06581cb3f853ccd7ac02059e038c72c4381413c9010362fd78fa6aa94903",
+          "size": 5393
+        },
+        {
+          "source_path": "rootfs/usr/lib/lua/luci/view/admin_network/wifi_join.htm",
+          "dest_path": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/wifi_join.htm",
+          "sha256": "66634a5cc6ddb130a812543c5d751b1bb61fb219622b9db0806d75f6a067b685",
+          "size": 6443
+        }
+      ]
+    },
+    {
+      "source_path": "evidence",
+      "role": "evidence",
+      "kind": "directory",
+      "dest_path": "materials/evidence/evidence",
+      "copied": true,
+      "sha256": "",
+      "size": null,
+      "declared_sha256": "",
+      "declared_size": null,
+      "files": [
+        {
+          "source_path": "evidence/labels-evidence.md",
+          "dest_path": "materials/evidence/evidence/labels-evidence.md",
+          "sha256": "00ab48b984f360ce054accae83f6ea022f697ddcf06e9d5b07657905068ecb86",
+          "size": 1017
+        }
+      ]
+    }
+  ],
+  "tool_versions": {
+    "tool": "bench_firmware_ingest.py",
+    "tool_version": "1.0.0",
+    "python": "3.12.3",
+    "adapter": "manual-upstream-release",
+    "adapter_version": "1.0"
+  },
+  "warnings": [
+    {
+      "code": "SOURCE_METADATA_MISMATCH",
+      "message": "adapter 来源 https://github.com/openwrt/openwrt 与 metadata 来源 https://downloads.openwrt.org/releases/18.06.2/targets/x86/64/openwrt-18.06.2-x86-64-rootfs-squashfs.img.gz 不一致，provenance 记录 adapter 值",
+      "path": ""
+    },
+    {
+      "code": "DIRECTORY_MATERIAL_NON_ROOTFS",
+      "message": "目录材料角色不是 rootfs，仍按目录复制到 materials/<role>/ 下",
+      "path": "evidence"
+    },
+    {
+      "code": "ORIGINAL_NOT_VERIFIED",
+      "message": "原始固件未包含在候选材料中，仅记录 metadata 声明值，无法现场校验",
+      "path": "openwrt-18.06.2-x86-64-rootfs-squashfs.img.gz"
+    }
+  ]
+}

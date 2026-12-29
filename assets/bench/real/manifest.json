@@ -1,0 +1,414 @@
+{
+  "schema": "bench-manifest/1.0",
+  "template": false,
+  "dataset": {
+    "name": "iot-firmware-launchpad-real",
+    "version": "0.1.0",
+    "created": "2026-12-29",
+    "kind": "real",
+    "license": "Mixed upstream licenses (MIT; GPL-2.0-only; Apache-2.0) with per-sample notices",
+    "description": "Initial R03 real-firmware launchpad: OWASP IoTGoat ARM dev sample plus targeted OpenWrt 18.06.2 CVE-2019-25015 holdout and 18.06.5 hard negative. Samples are curated regular-file rootfs fragments; original artifact hashes are recorded.",
+    "real_firmware": "OWASP IoTGoat Raspberry Pi 2@v1.0 (OpenWrt 18.06.2 r7676-cddd7b4c77); OpenWrt x86/64 generic rootfs@18.06.2 r7676-cddd7b4c77; OpenWrt x86/64 generic rootfs@18.06.5 r7897-9d401013fc",
+    "real_contract": "r03/1.0",
+    "curation": {
+      "custodian": "iot-firmware-vuln-hunting maintainers",
+      "review_process": "Each reviewed label is tied to exact source bytes and an independent upstream authority: an official OpenWrt advisory/fix commit or an independent published IoTGoat analysis. reviewer != labeler. This initial curation is upstream-evidence review, not a newly recruited two-person human review.",
+      "reviewed_at": "2026-12-29"
+    }
+  },
+  "splits": {
+    "real-dev": [
+      "IOTGOAT-RPI2-1806"
+    ],
+    "real-holdout": [
+      "OPENWRT-18062-X86-64"
+    ],
+    "real-negative": [
+      "OPENWRT-18065-X86-64-HN"
+    ]
+  },
+  "samples": [
+    {
+      "schema": "bench-sample/1.0",
+      "id": "IOTGOAT-RPI2-1806",
+      "path": "samples/IOTGOAT-RPI2-1806/extracted/rootfs/etc/openwrt_release",
+      "sha256": "e5c491a1b9c7f92a50fc8e970067afa09e0f113f56275224d1268f45bd154af1",
+      "size": 244,
+      "files": [
+        {
+          "path": "admission.json",
+          "sha256": "d647de96017d81590e32b5fc0469ad4c77dab4de9aba039f2a6048cda88beb60",
+          "size": 9527
+        },
+        {
+          "path": "extracted/rootfs/etc/openwrt_release",
+          "sha256": "e5c491a1b9c7f92a50fc8e970067afa09e0f113f56275224d1268f45bd154af1",
+          "size": 244
+        },
+        {
+          "path": "extracted/rootfs/etc/rc.local",
+          "sha256": "774ff2b334723f1efe7139243fe5a01e15d1aa9bff9e7227591ba4c06c798f8c",
+          "size": 172
+        },
+        {
+          "path": "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua",
+          "sha256": "9434aba018a2516039cd906d62151d77c699d0632361096d29c83dd1f8305607",
+          "size": 810
+        },
+        {
+          "path": "inventory/files.json",
+          "sha256": "76c5f49c8e61042e1170e3bbda186052c7b7cf08a44a67c72818ef93850aedb6",
+          "size": 867
+        },
+        {
+          "path": "labels/labels.json",
+          "sha256": "62055247eef75be99e1a08664e86cc99eaaec5269bac56012d3baeb8fefb0d20",
+          "size": 1387
+        },
+        {
+          "path": "materials/evidence/evidence/labels-evidence.md",
+          "sha256": "6b6f1dcaf7e11d5456389b66e05d9535539f7d3ada46c04b49f71bf17d127c93",
+          "size": 1246
+        },
+        {
+          "path": "provenance.json",
+          "sha256": "26e301b6a0db016442af7255416bbd2742d80ccb7d56a4f346baf0ef3cca8074",
+          "size": 3872
+        },
+        {
+          "path": "sample.json",
+          "sha256": "5122b1e762b6474ff1881bf8662a5c6791ff5c3dab55d5e1ecec7fcd180fa1d7",
+          "size": 3736
+        }
+      ],
+      "arch": "arm",
+      "kind": "vuln",
+      "source": "https://github.com/OWASP/IoTGoat/releases/download/v1.0/IoTGoat-raspberry-pi2-sysupgrade.img",
+      "license": "MIT (OWASP IoTGoat); bundled OpenWrt components retain their own licenses",
+      "labels": [
+        {
+          "id": "L-IOTGOAT-001",
+          "category": "command-injection",
+          "file": "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua",
+          "line": 14,
+          "symbol": "io.popen",
+          "cwe": "CWE-78",
+          "severity": "high",
+          "evidence": "local fp = io.popen(tostring(cmd)..\" 2>&1\")",
+          "review": "reviewed",
+          "basis": "HTTP parameter cmd (line 12) is passed directly to io.popen in webcmd() without validation or quoting.",
+          "labeler": "g14-codex-source-analysis",
+          "cwe_basis": "CWE-78: improper neutralization of special elements used in an OS command.",
+          "evidence_ref": "materials/evidence/evidence/labels-evidence.md",
+          "reviewer": "MrWQ independent IoTGoat write-up (2022-07-20)",
+          "reviewed_at": "2022-07-20"
+        }
+      ],
+      "notes": "Curated regular-file fragment of the real OWASP IoTGoat Raspberry Pi 2 rootfs; the original 32 MB image is identified by hash but is not committed. Reviewer is an independent 2022 source-level write-up of the same bytes.",
+      "split": "dev",
+      "vendor": "OWASP IoTGoat",
+      "model": "Raspberry Pi 2",
+      "hardware": "BCM2709 / arm_cortex-a7_neon-vfpv4",
+      "firmware_version": "v1.0 (OpenWrt 18.06.2 r7676-cddd7b4c77)",
+      "filesystem": "squashfs",
+      "distribution": {
+        "allowed": true,
+        "terms": "MIT; preserve copyright and license notice. The committed sample is a curated regular-file rootfs fragment."
+      },
+      "unpack": {
+        "method": "squashfs-v4 partition extraction, curated regular-file fragment",
+        "tool": "sasquatch",
+        "tool_version": "sasquatch based on unsquashfs 4.5.1",
+        "result": "success",
+        "rootfs": "extracted/rootfs",
+        "key_files": [
+          "extracted/rootfs/usr/lib/lua/luci/controller/iotgoat/iotgoat.lua"
+        ]
+      },
+      "curation": {},
+      "partition": "real-dev",
+      "endianness": "little",
+      "usage_restrictions": "Static benchmark evaluation only; preserve MIT notice; do not execute outside an approved isolated lab.",
+      "original": {
+        "sha256": "4d8d4b3edc4ad98b59965ca011b77cf9074b7756eccb8045d49a7501cca4be97",
+        "size": 33306530,
+        "filename": "IoTGoat-raspberry-pi2-sysupgrade.img",
+        "verified": false,
+        "verified_against": ""
+      },
+      "negative_evidence": "",
+      "negative_evidence_reviewer": "",
+      "negative_evidence_reviewed_at": "",
+      "acquired_at": "2026-12-29",
+      "authorization": "Public official OWASP release; MIT license permits use, modification, and redistribution with notice.",
+      "family": "iotgoat-rpi2",
+      "candidate_id": "C-IOTGOAT-RPI2-1806",
+      "provenance": "provenance.json"
+    },
+    {
+      "schema": "bench-sample/1.0",
+      "id": "OPENWRT-18062-X86-64",
+      "path": "samples/OPENWRT-18062-X86-64/extracted/rootfs/etc/openwrt_release",
+      "sha256": "23a07ca2f62cb74edcde041e9a5bf9609717508d33f7ab977ff729e42b1c1d1b",
+      "size": 202,
+      "files": [
+        {
+          "path": "admission.json",
+          "sha256": "23ac1a14de5588e725d66ab4e939ededb510308107f1dd409992354f1f26d3d6",
+          "size": 10390
+        },
+        {
+          "path": "extracted/rootfs/etc/openwrt_release",
+          "sha256": "23a07ca2f62cb74edcde041e9a5bf9609717508d33f7ab977ff729e42b1c1d1b",
+          "size": 202
+        },
+        {
+          "path": "extracted/rootfs/etc/os-release",
+          "sha256": "5f5edd1b4ab7c5b932068eb227e8f5c457edf27720923626ac35950405ce78e9",
+          "size": 503
+        },
+        {
+          "path": "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+          "sha256": "465c586a24de76d81cb18a23da1fbfa4b311fcdba1131da5f94551ac4532056f",
+          "size": 4804
+        },
+        {
+          "path": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+          "sha256": "f1cd06581cb3f853ccd7ac02059e038c72c4381413c9010362fd78fa6aa94903",
+          "size": 5393
+        },
+        {
+          "path": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/wifi_join.htm",
+          "sha256": "66634a5cc6ddb130a812543c5d751b1bb61fb219622b9db0806d75f6a067b685",
+          "size": 6443
+        },
+        {
+          "path": "inventory/files.json",
+          "sha256": "4ccb0c42602cbb9744da84a6980c4bebd5c030c620e99885f7ed65d413ccb829",
+          "size": 1291
+        },
+        {
+          "path": "labels/labels.json",
+          "sha256": "2ef170f7abc2d1a688cf12948bd14745f480e35c6b73bc2b18e95d8fde372ea6",
+          "size": 2860
+        },
+        {
+          "path": "materials/evidence/evidence/labels-evidence.md",
+          "sha256": "00ab48b984f360ce054accae83f6ea022f697ddcf06e9d5b07657905068ecb86",
+          "size": 1017
+        },
+        {
+          "path": "provenance.json",
+          "sha256": "b2fbef57e9763c3f0004c87797706e5cc4add29d1234024e2c690928d334fc9a",
+          "size": 4566
+        },
+        {
+          "path": "sample.json",
+          "sha256": "612fee8586659c9e8b9b985c66a75dee8778bd29d684bf4d23bc9bd6de9c7739",
+          "size": 5381
+        }
+      ],
+      "arch": "x86_64",
+      "kind": "vuln",
+      "source": "https://downloads.openwrt.org/releases/18.06.2/targets/x86/64/openwrt-18.06.2-x86-64-rootfs-squashfs.img.gz",
+      "license": "GPL-2.0-only (OpenWrt image); selected LuCI files declare Apache-2.0",
+      "labels": [
+        {
+          "id": "L-OPENWRT-001",
+          "category": "web",
+          "file": "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+          "line": 19,
+          "symbol": "http.formvalue",
+          "cwe": "CWE-79",
+          "severity": "medium",
+          "evidence": "m = SimpleForm(\"network\", translatef(\"Joining Network: %q\", http.formvalue(\"join\")))",
+          "review": "reviewed",
+          "basis": "OpenWrt advisory 2019-11-05-1 and fix commit bc17ef67 show SSID input was not HTML-escaped before rendering; 18.06.5 adds util.pcdata().",
+          "labeler": "g14-codex-source-analysis",
+          "cwe_basis": "CWE-79: improper neutralization of input during web page generation (stored cross-site scripting).",
+          "evidence_ref": "materials/evidence/evidence/labels-evidence.md",
+          "reviewer": "OpenWrt Security Team (advisory 2019-11-05-1)",
+          "reviewed_at": "2019-11-05"
+        },
+        {
+          "id": "L-OPENWRT-002",
+          "category": "web",
+          "file": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+          "line": 86,
+          "symbol": "ifc.is_alias",
+          "cwe": "CWE-79",
+          "severity": "medium",
+          "evidence": "s.appendChild(E('small', {}, ifc.is_alias ? '<%:Alias of \"%s\"%>'.format(ifc.is_alias) : ifc.name));",
+          "review": "reviewed",
+          "basis": "OpenWrt advisory 2019-11-05-1 and fix commit bc17ef67 change this node to an array so the dynamic SSID/interface label is inserted as a text child rather than markup.",
+          "labeler": "g14-codex-source-analysis",
+          "cwe_basis": "CWE-79: improper neutralization of input during web page generation (stored cross-site scripting).",
+          "evidence_ref": "materials/evidence/evidence/labels-evidence.md",
+          "reviewer": "OpenWrt Security Team (advisory 2019-11-05-1)",
+          "reviewed_at": "2019-11-05"
+        }
+      ],
+      "notes": "Curated regular-file fragment of the official 18.06.2 rootfs; contains the two code paths fixed by upstream commit bc17ef67 for CVE-2019-25015. Reviewer authority is the official OpenWrt advisory and fix commit, not a newly recruited reviewer.",
+      "split": "holdout",
+      "vendor": "OpenWrt",
+      "model": "x86/64 generic rootfs",
+      "hardware": "x86_64",
+      "firmware_version": "18.06.2 r7676-cddd7b4c77",
+      "filesystem": "squashfs",
+      "distribution": {
+        "allowed": true,
+        "terms": "GPL-2.0-only for the image; selected LuCI source files remain under their Apache-2.0 notices. The committed sample is a curated regular-file rootfs fragment."
+      },
+      "unpack": {
+        "method": "gzip decompression and squashfs-v4 extraction, curated regular-file fragment",
+        "tool": "sasquatch",
+        "tool_version": "sasquatch based on unsquashfs 4.5.1",
+        "result": "success",
+        "rootfs": "extracted/rootfs",
+        "key_files": [
+          "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+          "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm"
+        ]
+      },
+      "curation": {},
+      "partition": "real-holdout",
+      "endianness": "little",
+      "usage_restrictions": "Static benchmark evaluation only; preserve applicable GPL/Apache notices; do not execute outside an approved isolated lab.",
+      "original": {
+        "sha256": "3383e0416db4dbf23aea863ae6ccd7c7f7870e81e382d31c5374837240c314f9",
+        "size": 2488015,
+        "filename": "openwrt-18.06.2-x86-64-rootfs-squashfs.img.gz",
+        "verified": false,
+        "verified_against": ""
+      },
+      "negative_evidence": "",
+      "negative_evidence_reviewer": "",
+      "negative_evidence_reviewed_at": "",
+      "acquired_at": "2026-12-29",
+      "authorization": "Public official OpenWrt release distributed under its upstream free-software licenses.",
+      "family": "openwrt-1806-luci",
+      "candidate_id": "C-OPENWRT-18062-X86-64",
+      "provenance": "provenance.json"
+    },
+    {
+      "schema": "bench-sample/1.0",
+      "id": "OPENWRT-18065-X86-64-HN",
+      "path": "samples/OPENWRT-18065-X86-64-HN/extracted/rootfs/etc/openwrt_release",
+      "sha256": "4558e8da03d0e1f162095c519b9cebf9f92c34a38ce37a2b4254a44c0d4c3235",
+      "size": 202,
+      "files": [
+        {
+          "path": "admission.json",
+          "sha256": "cbad6cb2e09e66d1e7f2996777ff83238cd939e468e2fd5aeb7ae76cb7ceeb79",
+          "size": 10380
+        },
+        {
+          "path": "extracted/rootfs/etc/openwrt_release",
+          "sha256": "4558e8da03d0e1f162095c519b9cebf9f92c34a38ce37a2b4254a44c0d4c3235",
+          "size": 202
+        },
+        {
+          "path": "extracted/rootfs/etc/os-release",
+          "sha256": "456c7289ddb77b4f797698e0ed532415ce66e1857947f21de25eec911c90e542",
+          "size": 503
+        },
+        {
+          "path": "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+          "sha256": "1f3cc70ab0df5ec8056f380bc31ff33ec8e9691727ae47dd38bb4dbafafc0ad0",
+          "size": 4850
+        },
+        {
+          "path": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm",
+          "sha256": "cbacd11172743e817ebd0723db692a946743dd8297d947cc304014dfbe134efa",
+          "size": 5397
+        },
+        {
+          "path": "extracted/rootfs/usr/lib/lua/luci/view/admin_network/wifi_join.htm",
+          "sha256": "66634a5cc6ddb130a812543c5d751b1bb61fb219622b9db0806d75f6a067b685",
+          "size": 6443
+        },
+        {
+          "path": "inventory/files.json",
+          "sha256": "e88f9e671bfb84117e11ac0ae23e8d7b0528e24837dbba9d6f6c20aaa35c8095",
+          "size": 1296
+        },
+        {
+          "path": "labels/labels.json",
+          "sha256": "3677d9ca75f4c8e8bac05b41557aef740a429432202fbf685c1da694547111af",
+          "size": 93
+        },
+        {
+          "path": "materials/evidence/evidence/negative-evidence.md",
+          "sha256": "00ab48b984f360ce054accae83f6ea022f697ddcf06e9d5b07657905068ecb86",
+          "size": 1017
+        },
+        {
+          "path": "provenance.json",
+          "sha256": "3c9ae628b527255700a38f579e93fbbcccca5d7709502823aa8e5e21a75ee0aa",
+          "size": 4576
+        },
+        {
+          "path": "sample.json",
+          "sha256": "8d858e39a86370a2f78d17296584ee00e9a06cf3d9b7dcb240bcbcded5ed43fb",
+          "size": 4027
+        }
+      ],
+      "arch": "x86_64",
+      "kind": "hard-negative",
+      "source": "https://downloads.openwrt.org/releases/18.06.5/targets/x86/64/openwrt-18.06.5-x86-64-rootfs-squashfs.img.gz",
+      "license": "GPL-2.0-only (OpenWrt image); selected LuCI files declare Apache-2.0",
+      "labels": [],
+      "notes": "Curated regular-file fragment of the official fixed 18.06.5 rootfs, paired with vulnerable 18.06.2 for a targeted hard-negative. Reviewer authority is the official upstream advisory and fix commit.",
+      "split": "holdout",
+      "vendor": "OpenWrt",
+      "model": "x86/64 generic rootfs",
+      "hardware": "x86_64",
+      "firmware_version": "18.06.5 r7897-9d401013fc",
+      "filesystem": "squashfs",
+      "distribution": {
+        "allowed": true,
+        "terms": "GPL-2.0-only for the image; selected LuCI source files remain under their Apache-2.0 notices. The committed sample is a curated regular-file rootfs fragment."
+      },
+      "unpack": {
+        "method": "gzip decompression and squashfs-v4 extraction, curated regular-file fragment",
+        "tool": "sasquatch",
+        "tool_version": "sasquatch based on unsquashfs 4.5.1",
+        "result": "success",
+        "rootfs": "extracted/rootfs",
+        "key_files": [
+          "extracted/rootfs/usr/lib/lua/luci/model/cbi/admin_network/wifi_add.lua",
+          "extracted/rootfs/usr/lib/lua/luci/view/admin_network/iface_overview_status.htm"
+        ]
+      },
+      "curation": {},
+      "partition": "real-negative",
+      "endianness": "little",
+      "usage_restrictions": "Static benchmark evaluation only; preserve applicable GPL/Apache notices; do not execute outside an approved isolated lab.",
+      "original": {
+        "sha256": "d0be126f193f9079653b5d7a313bcf3130349217b2e79fc8fdd94d6e44fa089b",
+        "size": 2488130,
+        "filename": "openwrt-18.06.5-x86-64-rootfs-squashfs.img.gz",
+        "verified": false,
+        "verified_against": ""
+      },
+      "negative_evidence": "Official 18.06.5 contains the exact upstream CVE-2019-25015 fix: wifi_add.lua line 20 applies util.pcdata() to http.formvalue(\"join\"), and iface_overview_status.htm line 86 array-wraps the dynamic child. These match fix commit bc17ef67; the vulnerable construction at 18.06.2 wifi_add.lua line 19 is absent. This is a targeted hard negative for CVE-2019-25015 only, not a whole-firmware safety claim.",
+      "negative_evidence_reviewer": "OpenWrt Security Team (advisory 2019-11-05-1; fix commit bc17ef67f734ea8e7e696ba5735588da9111dcd)",
+      "negative_evidence_reviewed_at": "2019-11-05",
+      "acquired_at": "2026-12-29",
+      "authorization": "Public official OpenWrt release distributed under its upstream free-software licenses.",
+      "family": "openwrt-1806-luci",
+      "candidate_id": "C-OPENWRT-18065-X86-64-HN",
+      "provenance": "provenance.json"
+    }
+  ],
+  "real_benchmark": {
+    "status": "collected",
+    "samples": 3,
+    "skipped": [],
+    "built_at": "2026-12-29T01:26:52Z",
+    "builder": "bench_real_manifest.py"
+  },
+  "rule_version": "1.2",
+  "tool_version": "1.0",
+  "notes": "由已准入样本组装；准入证据见各样本 admission.json 与 provenance.json。"
+}

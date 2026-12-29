@@ -2,29 +2,30 @@
 
 本文件描述真实厂商固件基准的登记契约、分区规则、就绪检查、报告口径与采集流程。
 
-## 当前状态：pending（真实数据未建立）
+## 当前状态：初始真实基准已建立（v0.1.0，R03 READY）
 
-- [`assets/bench/manifest.json`](../assets/bench/manifest.json) 的 `dataset.kind` 为 `synthetic`，`dataset.real_firmware` 为 `pending`；
-- 顶层 `real_benchmark.status` 为 `pending`，只声明“尚未就绪”，不代表已完成；
-- 已登记的真实样本数为 0，真实基准就绪性输出 **`REAL_DATASET_MISSING`**；
-- 因此：**不得宣称任何真实厂商固件漏洞检出率**。合成集（`synthetic-dev`）的指标只验证评测契约，不能外推到真实设备。
+- [`assets/bench/real/manifest.json`](../assets/bench/real/manifest.json) 声明 `dataset.kind = "real"` 与 `dataset.real_contract = "r03/1.0"`，含 3 个已准入的真实 rootfs regular-file 片段、`arm` / `x86_64` 两种架构、3 个 `reviewed` 标签和 1 个目标性 `hard-negative`；
+- `bench_eval.py validate --require-real-ready` 当前返回 `readiness.status = READY`，Holdout 隔离审计为 `pass`；
+- 这批样本包括故意易受攻击的 OWASP IoTGoat 训练固件和 OpenWrt 官方开源固件，不是商业设备厂商样本的完整覆盖；指标只代表这批 curated 片段上的固定扫描基线；
+- 合成清单 [`assets/bench/manifest.json`](../assets/bench/manifest.json) 仍为 `synthetic` / `real_firmware: "pending"`，因此合成报告仍必须输出 `REAL_DATASET_MISSING`，不能把合成结果替代真实结果；
+- 初始基准的完整记录与边界见 [`docs/audits/2026-12-29-g14-real-benchmark.md`](../docs/audits/2026-12-29-g14-real-benchmark.md)。
 - 清单模板：[`assets/bench/real-manifest-template.json`](../assets/bench/real-manifest-template.json)（`template=true`，不含任何真实或伪造样本）；真实样本目录约定见 [`assets/bench/real/README.md`](../assets/bench/real/README.md)。
 
-## 工具链（2026-11-23 落地，真实数据仍为空）
+## 工具链（2026-11-23 落地，2026-12-29 完成首次真实运行）
 
-真实基准不是一份 manifest，而是一条可审计流水线。当前仓库只提供工具和临时夹具，没有真实厂商固件；下面的状态必须逐项区分。
+真实基准不是一份 manifest，而是一条可审计流水线；初始 v0.1.0 已用真实来源材料跑通。
 
 | 阶段 | 工具 | 输入 → 输出 | 当前状态 |
 | --- | --- | --- | --- |
 | 来源扫描 | [`scripts/adapter_iotvulbench.py`](../scripts/adapter_iotvulbench.py)、[`scripts/adapter_iot_vulhub.py`](../scripts/adapter_iot_vulhub.py)、[`scripts/adapter_iotpwnbench.py`](../scripts/adapter_iotpwnbench.py)、[`scripts/bench_source_common.py`](../scripts/bench_source_common.py) | 本地来源仓库 → `bench-source-candidates/1.0`；IoTPwnBench 强制 `dataset.kind=synthetic` | Verified（18 项独立测试，离线；真实来源仓库未纳入） |
-| 采集登记 | [`scripts/bench_firmware_ingest.py`](../scripts/bench_firmware_ingest.py) | 候选 + 本地材料 + 元数据 → staging 样本目录；合成候选写 `real-*` 分区直接拒绝 | Verified（153 项独立测试；POSIX 跳过 junction 用例时 151 项；不下载、不解包、不执行） |
+| 采集登记 | [`scripts/bench_firmware_ingest.py`](../scripts/bench_firmware_ingest.py) | 候选 + 本地材料 + 元数据 → staging 样本目录；合成候选写 `real-*` 分区直接拒绝 | Verified（156 项独立断言；POSIX 跳过 junction 用例 1 项；已生成 3 个真实片段样本） |
 | 标签复核 | [`scripts/bench_label_review.py`](../scripts/bench_label_review.py) | `candidate` → `needs_review` → `reviewed`/`rejected` | Verified（49 项独立测试，含 reviewer 独立性） |
-| 准入 A–F | [`scripts/bench_admission.py`](../scripts/bench_admission.py) | staging 样本 → `bench-admission/1.0` | Verified（六门与阻断码有独立测试；真实样本未跑） |
-| 清单组装 | [`scripts/bench_real_manifest.py`](../scripts/bench_real_manifest.py) | `samples/<id>/` → `bench-manifest/1.0` | Verified（8 项独立测试 + 24 条端到端断言；真实样本为零） |
-| Holdout 隔离 | [`scripts/bench_split_guard.py`](../scripts/bench_split_guard.py) | manifest → `split-audit/1.0` | Verified（合成与泄漏夹具；真实 Holdout 未建立） |
-| 正式评测 | [`scripts/bench_eval.py`](../scripts/bench_eval.py) | manifest + findings → 指标/回归 | Implemented, Not Verified（真实数据缺失，真实指标为 null） |
+| 准入 A–F | [`scripts/bench_admission.py`](../scripts/bench_admission.py) | staging 样本 → `bench-admission/1.0` | Verified（六门与阻断码有独立测试；3 个真实样本 A–F 全 pass） |
+| 清单组装 | [`scripts/bench_real_manifest.py`](../scripts/bench_real_manifest.py) | `samples/<id>/` → `bench-manifest/1.0` | Verified（8 项独立测试 + 24 条端到端断言；真实 manifest 含 3 个准入样本） |
+| Holdout 隔离 | [`scripts/bench_split_guard.py`](../scripts/bench_split_guard.py) | manifest → `split-audit/1.0` | Verified（真实 manifest 的 `real-dev` / `real-holdout` / `real-negative` 审计为 pass） |
+| 正式评测 | [`scripts/bench_eval.py`](../scripts/bench_eval.py) | manifest + findings → 指标/回归 | Verified（初始真实基线的固定 `sink_scan` 输入得到 P/R/FPR；不代表完整 skill 能力） |
 
-端到端临时夹具的断言顺序：`ingest --copy-materials` → `label propose/review/validate` → `admission evaluate` → `bench_real_manifest build` → `split_guard audit` → `bench_eval validate --require-real-ready`。测试文件是 [`scripts/bench_real_pipeline_selftest.py`](../scripts/bench_real_pipeline_selftest.py)，当前 24 条断言全通过；它使用临时目录和合成材料，不代表真实固件检出率。
+端到端临时夹具的断言顺序：`ingest --copy-materials` → `label propose/review/validate` → `admission evaluate` → `bench_real_manifest build` → `split_guard audit` → `bench_eval validate --require-real-ready`。测试文件是 [`scripts/bench_real_pipeline_selftest.py`](../scripts/bench_real_pipeline_selftest.py)，当前 25 条断言全通过；它使用临时目录和合成材料，不代表真实固件检出率。
 
 工具链的硬约束：
 
@@ -36,7 +37,7 @@
 - 组装器默认要求 readiness 为 READY；未 READY 时 `--allow-incomplete` 只写 staging 清单，不能用于正式评测。
 - 真实样本必须保留授权、许可证、使用限制、原始包 SHA256 与独立复核；缺一项即阻断。
 
-当前明确**没有**的东西：真实样本、真实 Holdout、真实负样本、真实来源 URL、真实标签、真实指标。`assets/bench/real/manifest.json` 不存在；[`assets/bench/real-manifest-template.json`](../assets/bench/real-manifest-template.json) 只是空模板。因此本文件的所有字段与错误码只证明契约和工具行为，不证明任何厂商固件的检出能力。
+当前边界：初始样本是 curated regular-file rootfs 片段，不是完整设备镜像；`reviewer` 来自上游公告/修复提交和独立研究文章，不是新招募的双人人工复核；真实指标只有 3 个 reviewed 标签、13 个正则 findings，不能外推为厂商总体检出率。完整限制见 G-14 审计记录。
 
 ## 两档真实基准门禁
 
@@ -167,14 +168,17 @@
 # 合成集契约校验（当前状态）
 python -X utf8 scripts/bench_eval.py validate --manifest assets/bench/manifest.json
 
-# 真实基准就绪检查（真实数据尚未建立，应输出 REAL_DATASET_MISSING）
+# R03 真实基准就绪检查（v0.1.0 应为 READY）
 python -X utf8 scripts/bench_eval.py validate --manifest assets/bench/real/manifest.json --require-real-ready
 
 # 把校验结果（含错误码与 readiness）写成 JSON 供 CI 消费
 python -X utf8 scripts/bench_eval.py validate --manifest assets/bench/real/manifest.json --require-real-ready --json build/bench-real-validation.json
 
-# 真实 Holdout 评测：只有 readiness=READY 后执行，指标才具备权威性
-python -X utf8 scripts/bench_eval.py evaluate --manifest assets/bench/real/manifest.json --findings findings.json --split real-holdout --out build/bench-real
+# 固定 findings 的真实全分区评测
+python -X utf8 scripts/bench_eval.py evaluate \
+  --manifest assets/bench/real/manifest.json \
+  --findings assets/bench/real/findings/layer1-20261229.json \
+  --split all --require-real-ready --strict --out build/bench-real
 ```
 
 `validate --json` 输出 schema 为 `bench-validation/1.0`：`ok`、`issues`、`issue_codes`、`warnings`、`partitions`、`readiness`（schema `bench-real-readiness/1.0`）。
