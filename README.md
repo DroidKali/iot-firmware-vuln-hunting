@@ -97,7 +97,7 @@
 
     python scripts/selftest.py
 
-当前 40 组、511 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。Phase 0–2/Layer 1 产物可用 `python scripts/e2e_dryrun_check.py --workspace <dir> --firmware <image>` 复核。
+当前 40 组、513 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。Phase 0–2/Layer 1 产物可用 `python scripts/e2e_dryrun_check.py --workspace <dir> --firmware <image>` 复核。
 
 ### 2. 盘点工具
 
@@ -154,6 +154,13 @@
         --require-structural
 
 Coverage 的 strict 档位默认要求 `--manifest` 与 `--audit-task`。phase5_gate 先冻结报告 SHA256，再跑 strict Lint；lint 通过才跑 Coverage，最后跑 Delivery。退出码 0 全部通过，1 阻断，2 用法错误。
+
+    # 交付包不自动生成：打包前检查干净 staging 目录，打包后再检查归档
+    python scripts/delivery_package_check.py \
+        --input fw-audit/$TARGET/50-delivery-package \
+        --json fw-audit/$TARGET/51-package-check.json
+
+交付包检查会阻断 `50-secrets.local` 及其大小写、Unicode 规范化、路径分隔符和 Windows 尾随字符变体；归档支持 ZIP 与 tar（含 gzip/bzip2/xz），嵌套 ZIP/tar 会递归检查。超限、不支持或成员列表无法完整读取的输入以退出码 2 失败关闭。
 
 ### 4. 验证动态环境
 

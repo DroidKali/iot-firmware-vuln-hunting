@@ -12,7 +12,7 @@
 |---|---|---|
 | 确定性流水线 | Phase 0–5 已落地；门禁可阻断 | 保持不变，作为控制平面与最终裁决者 |
 | 黑板 / 动态探索 | M1 已落地：事实/候选/意图/提示持久化，事件日志 + 快照 + 去重 + 状态机；M7 已落地单 Agent 确定性调度（规则、去重、依赖、准入、重试、回写、阶段前进/回退）；多 Agent 并发编排未实现 | Fact / Candidate / Intent / Hint 持久化，可回放、可去重、可预算 |
-| 数据契约 | 26 种 schema，含 Fact / Intent / Hint / EmulationPlan / EmulationResult / BoardState / BoardEvent、QilingPlan / QilingEvent / QilingImport、SchedulerRules / SchedulerResult、ToolIndex、ReportLintRun、DeliveryRecord、`evidence/1.1` 与 `emba-import/1.0`；状态转换由 [`board_transitions.py`](scripts/board_transitions.py) 校验，M6 起强制候选自带 run/固件、证据同 run/同固件/同目标并检查生命周期 | 随适配器扩展 `EmulationResult` 后端字段，保持向后兼容 |
+| 数据契约 | 27 种 schema，含 Fact / Intent / Hint / EmulationPlan / EmulationResult / BoardState / BoardEvent、QilingPlan / QilingEvent / QilingImport、SchedulerRules / SchedulerResult、ToolIndex、ReportLintRun、DeliveryRecord、DeliveryPackageCheck、`evidence/1.1` 与 `emba-import/1.0`；状态转换由 [`board_transitions.py`](scripts/board_transitions.py) 校验，M6 起强制候选自带 run/固件、证据同 run/同固件/同目标并检查生命周期 | 随适配器扩展 `EmulationResult` 后端字段，保持向后兼容 |
 | 沙箱 | [`sandbox_run.py`](scripts/sandbox_run.py) 已 fail-closed；目录与单文件输入、QEMU、Qiling 和解包均经该入口，`exec_paths.py` 清单无未分类调用；宿主机静态分析器仍是显式 opt-in 且触发 Coverage 硬缺口 | 所有不可信输入执行统一入口；隔离失败不回落宿主机 |
 | EMBA / Qiling / QEMU | M3 的 EMBA 适配仅用于导入既有日志；M4 的 [`emu_plan.py`](scripts/emu_plan.py) / [`emu_run.py`](scripts/emu_run.py) 已落地并经沙箱执行 QEMU；Qiling 适配器已落地，静态受控目标已在 Qiling 1.4.6 下执行、动态 `busybox` 已在 Qiling 1.4.11 下执行并产出 Evidence | 适配器只消费既有产物；整机仿真按架构/内核/init/网络判据执行，输出统一 `EmulationResult` |
 | 检测质量评估 | 合成基准 + 回归门禁；真实基准 v0.1.0 已通过 `--require-real-ready`（3 个 curated 片段、3 个 reviewed 标签、真实基线 P/R/FPR）；仍有复核与覆盖边界 | 扩大独立设备 family、完整镜像与双人人工复核 |
@@ -206,7 +206,7 @@ G1–G7 必须是代码校验器，而不是 Prompt、README 或报告模板。�
 记录命令、版本、退出码与结果。重点确认 Strict、Coverage、沙箱和结构化证据的真实调用路径。
 
 **现状**：2026-10 已完成一轮门禁、契约、沙箱入口与合成基准整改；M3/M4/M7 落地后
-selftest 覆盖 40 组 / 511 条断言，[`exec_paths.py`](scripts/exec_paths.py) 已给出 47 个脚本 / 30 条子进程调用的
+selftest 覆盖 40 组 / 513 条断言，[`exec_paths.py`](scripts/exec_paths.py) 已给出 49 个脚本 / 32 条子进程调用的
 分类清单（`host-static-analyzer` 2 条，结构分析器另有 sandbox-client 路径；解包客户端归为 sandbox-client）。2026-11-06 增加 Phase 0 前置的 [`scripts/tool_index.py`](scripts/tool_index.py)：工具与能力清单外置在
 [`assets/tool-registry.json`](assets/tool-registry.json)（`tool-registry/1.0`，41 个工具 / 54 项能力），探测这些实现的版本与
 可用性，输出 `00-tool-index.json`；缺失工具给出官方文档、固定安装配方与 fallback，不让 Agent
@@ -231,7 +231,7 @@ fail-closed、资源准入、超时清理与容器内权限；[`sink_scan.py`](s
 - `validate_transition` 与结构化失败原因；
 - Phase 0–5 的产物可以导入黑板，门禁仍只读原有结构化产物。
 
-**现状（2026-10-27，已落地；2026-11-05 补 M7；2026-11-06 补 ToolIndex）**：[`contracts.py`](scripts/contracts.py) 当时扩到 16 种 schema（含六个黑板对象与 `evidence/1.1`；M3 后为 17 种，M4 后为 21 种，M7 后为 23 种，含 QilingPlan / QilingEvent / QilingImport 与 SchedulerRules / SchedulerResult；增加 Phase 0 工具索引后为 24 种，含 `tool-index/1.0`；M11 后先为 25 种，含 `delivery-record/1.0`；Phase 5 自动 Lint 后为 26 种，增加 `report-lint-run/1.0`）；
+**现状（2026-10-27，已落地；2026-11-05 补 M7；2026-11-06 补 ToolIndex）**：[`contracts.py`](scripts/contracts.py) 当时扩到 16 种 schema（含六个黑板对象与 `evidence/1.1`；M3 后为 17 种，M4 后为 21 种，M7 后为 23 种，含 QilingPlan / QilingEvent / QilingImport 与 SchedulerRules / SchedulerResult；增加 Phase 0 工具索引后为 24 种，含 `tool-index/1.0`；M11 后先为 25 种，含 `delivery-record/1.0`；Phase 5 自动 Lint 后为 26 种，增加 `report-lint-run/1.0`；新增交付包检查后为 27 种，含 `delivery-package-check/1.0`）；
 [`board_events.py`](scripts/board_events.py) 提供 append-only 日志、`seq` 校验与回放；[`board_store.py`](scripts/board_store.py) 提供快照、去重、
 导入与状态转换；[`board_transitions.py`](scripts/board_transitions.py) 提供候选状态机与类型化证据校验。selftest 第 21 组
 覆盖重复事件幂等、非法转换拒绝、跨 run 证据拒绝、快照删除后恢复、坏事件行报错和

@@ -5219,7 +5219,7 @@ sys.exit(0)
           and "不联网" in rr_m35.stdout,
           f"stdout={len(rr_m35.stdout)} bytes")
 
-    print("\n[36/40] delivery_gate.py — Phase 5 最终交付门禁")
+    print("\n[36/40] delivery_gate.py / delivery_package_check.py — 最终交付边界")
     delivery_test = os.path.join(HERE, "delivery_gate_selftest.py")
     rr_m36 = run([delivery_test])
     check("delivery_gate：Lint/Coverage/Evidence 组合门禁独立测试全通过",
@@ -5230,6 +5230,18 @@ sys.exit(0)
           "Traceback" not in (rr_m36.stdout + rr_m36.stderr)
           and "[delivery_gate_selftest]" in rr_m36.stdout,
           f"stdout={len(rr_m36.stdout)} bytes")
+
+    package_test = os.path.join(HERE, "delivery_package_check_selftest.py")
+    rr_pkg36 = run([package_test])
+    check("delivery_package_check：目录/ZIP/tar 与名称变体回归全通过",
+          rr_pkg36.returncode == 0
+          and "通过: 12 失败: 0 总断言: 12" in rr_pkg36.stdout,
+          f"rc={rr_pkg36.returncode} tail={rr_pkg36.stdout.strip()[-160:]}")
+    check("delivery_package_check：结构化结果通过契约且不回显秘密内容",
+          "delivery-package-check 契约校验" in rr_pkg36.stdout
+          and "结果不回显秘密文件内容" in rr_pkg36.stdout
+          and "Traceback" not in (rr_pkg36.stdout + rr_pkg36.stderr),
+          f"stdout={len(rr_pkg36.stdout)} bytes")
 
     print("\n[37/40] phase5_gate.py — Phase 5 正式入口（报告生成后自动 strict Lint）")
     phase5_test = os.path.join(HERE, "phase5_gate_selftest.py")

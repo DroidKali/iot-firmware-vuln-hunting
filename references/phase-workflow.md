@@ -175,8 +175,9 @@ Coverage 的 strict 档位默认要求 `--manifest` 与 `--audit-task`；缺任�
 2. lint 失败不跑 Coverage，但仍写 BLOCKED 的 41-delivery.json 保留现场。
 3. 缺口回对应阶段补审；报告中的结论只能引用已验证证据。
 4. 已确认的漏洞模式沉淀到 50-rules/。
+5. 交付包由外部打包步骤生成；仓库没有自动打包器。打包前对已排除 `50-secrets.local` 的 staging 目录运行 `delivery_package_check.py`，打包后再对最终 ZIP/tar 运行一次，任一次非 0 都不得交付。
 
-**退出**：phase5_gate 退出码 0；40-report-lint.json、40-coverage.md、40-coverage.gate-config.json、41-delivery.json 四件齐全。
+**退出**：phase5_gate 退出码 0；40-report-lint.json、40-coverage.md、40-coverage.gate-config.json、41-delivery.json 四件齐全。若已创建交付包，还须保留最后一次 PASS 的 package-check 结果。
 
 ## 停止条件
 

@@ -26,7 +26,7 @@ python scripts/exec_paths.py --root scripts \
     --json /tmp/exec-paths.json --quiet
 ```
 
-结果：`ok=true`，47 个脚本、30 条子进程调用、0 条未分类路径。
+结果（该提交时）：`ok=true`，47 个脚本、30 条子进程调用、0 条未分类路径。
 
 | 分类 | 数量 | 说明 |
 |---|---:|---|
@@ -91,4 +91,4 @@ Podman 客户端探测通过，但这台机器未完成独立镜像存储中的�
 - `python scripts/exec_paths.py --root scripts --json ... --quiet`：退出 0，
   0 条未分类；
 - `python scripts/contracts.py --kind tool-index --file ...`：退出 0；
-- `PYTHONIOENCODING=utf-8 python scripts/selftest.py`：40 组 / 511 条断言全部通过。
+- `PYTHONIOENCODING=utf-8 python scripts/selftest.py`：该提交时 40 组 / 511 条断言全部通过。

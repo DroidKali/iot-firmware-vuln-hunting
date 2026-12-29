@@ -23,7 +23,7 @@
 | G-03 | P0 | Phase 5 的必需输入（`00-manifest.json`、`20-tasks.json`、`30-stages.json`、`entrypoints.json`、`taint-graph.json`）在 Phase 0–4 产物清单中没有产出归属 | 已修 |
 | G-04 | P1 | `NOT_FOUND` 标题无理由也能满足覆盖门禁 | 已修 |
 | G-05 | P1 | 报告引用的 `E-###` 不与 `evidence_verify` 结果交叉绑定 | 已修 |
-| G-06 | P1 | 凭据脱敏无自动门禁，仅靠 checklist | 已修（report_lint）；打包检查见 #12 |
+| G-06 | P1 | 凭据脱敏无自动门禁，仅靠 checklist | 已修（report_lint + delivery_package_check） |
 | G-07 | P1 | `--require-evidence` 在 `phase5_gate` 中为 opt-in；省略 `--require-manifest`/`--audit-task` 时不强制 | 已修 |
 | G-08 | P2 | `$TARGET`、`fw-audit/` 与脚本运行目录（cwd）约定未定义 | 已修 |
 | G-09 | P2 | 缺少「新审计最小阅读集」，references 共 7,660 行 | 已修 |
@@ -60,7 +60,7 @@
 - **G-01/G-02/G-03**：[SKILL.md](../../SKILL.md) 与 [README.md](../../README.md) 的 Phase 5 命令对齐 [phase-workflow.md](../../references/phase-workflow.md) 的完整 strict 形式（含 `--require-evidence` 与全部必需输入）；统一产物名为 `20-findings-candidates.jsonl`；[phase-workflow.md](../../references/phase-workflow.md) 补齐 `00-manifest.json`、`20-tasks.json`、`entrypoints.json`、`taint-graph.json`、`30-stages.json` 的产出归属与 `40-coverage.gate-config.json` 输出。
 - **G-04**：[coverage_gate.py](../../scripts/coverage_gate.py) 的 `parse_verified` 只在 `NOT_FOUND` 段落带说明正文时计入覆盖；否则列 `not_found_no_reason` 并新增失败检查项「NOT_FOUND 结论附理由」。`selftest` 增加空标题拒绝用例。
 - **G-05**：[delivery_gate.py](../../scripts/delivery_gate.py) 新增 `REPORT_EVIDENCE_UNVERIFIED`：提供 `--evidence` 时，报告里每个 Evidence ID 必须能解析到通过 `evidence_verify` 的记录（`E-###` 与 `[E###]` 归一化匹配）；[delivery_gate_selftest.py](../../scripts/delivery_gate_selftest.py) 增加正/负用例（独立脚本断言 70 → 75）。
-- **G-06（report_lint 侧）**：[report_lint.py](../../scripts/report_lint.py) 新增 `CREDENTIAL_PLAINTEXT`（error）：扫描整份报告（含代码块、表格、HTML 注释）中的赋值式/自然语言式明文口令、PEM 私钥与常见 token；占位符与指纹白名单放行，JSON 不回显命中值；[selftest.py](../../scripts/selftest.py) 第 29 组增加 5 项 CLI 断言（486 → 491）。`50-secrets.local` 的交付包检查拆到 [#12](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/12)。
+- **G-06（report_lint 侧）**：[report_lint.py](../../scripts/report_lint.py) 新增 `CREDENTIAL_PLAINTEXT`（error）：扫描整份报告（含代码块、表格、HTML 注释）中的赋值式/自然语言式明文口令、PEM 私钥与常见 token；占位符与指纹白名单放行，JSON 不回显命中值；[selftest.py](../../scripts/selftest.py) 第 29 组增加 5 项 CLI 断言（486 → 491）。`50-secrets.local` 的交付包检查已由 [#12](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/12) 落地。
 - **G-07**：正式审计命令统一带 `--require-evidence`；`coverage_gate.py --profile strict` 默认要求 `--manifest` 与 `--audit-task`（后者 `manifest_id` 必须与清单一致），`standard` 下 `--require-manifest` 显式强制时缺文件也判失败；`gate-config` 记录有效强制值与 `audit_task` 输入哈希；`selftest.py` 第 13/14 组补齐正负例和文档命令断言（491 → 498）。
 - **G-08/G-09**：[SKILL.md](../../SKILL.md) 新增 §1.1 运行约定（skill 根运行、产物写 `fw-audit/<target>/`、`$TARGET` 定义）与 §7 最小阅读集；[README.md](../../README.md) 快速开始补充 cwd/`$TARGET` 说明。
 - **G-10**：[selftest.py](../../scripts/selftest.py) 第 14 组现在也扫描 README 的缩进代码块，并新增「Phase 5 文档命令包含 strict 必需输入」「文档不再使用旧产物名 20-candidates.jsonl」两项断言；断言总数 482 → 486。
@@ -104,7 +104,7 @@
 
 - 证据：`scripts/report_lint.py` 无口令/密钥模式检查；规则只在 `references/reporting.md:366` 的 checklist 与 `SKILL.md` §2.6。
 - 实现（2026-12-28）：`report_lint` 增加整篇报告的明文凭据扫描（含代码块、表格、HTML 注释）、占位符/指纹白名单、error 级别与不回显输出；`references/report-lint.md` 与 `references/reporting.md` 同步规则。
-- 后续：交付前检查 `50-secrets.local` 不在交付包内，已拆为 [#12](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/12)。
+- 打包侧：交付前由 [`delivery_package_check.py`](../../scripts/delivery_package_check.py) 检查 staging 目录与最终 ZIP/tar，已由 [#12](https://github.com/DroidKali/iot-firmware-vuln-hunting/issues/12) 落地。
 
 ### G-07 严格输入仍可被"少传参数"绕过
 

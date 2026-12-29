@@ -68,7 +68,7 @@ agent_created: true
 ### 2.6 凭据
 
 - 报告不出现明文口令、密钥、token；需要展示时只留指纹并给位置索引。
-- 完整凭据值写入 50-secrets.local，不进入报告、事件日志或提交历史；交付前确认该文件未被打包。
+- 完整凭据值写入 50-secrets.local，不进入报告、事件日志或提交历史。仓库不提供打包器；打包前对干净的交付 staging 目录、打包后再对 ZIP/tar 归档分别运行 `delivery_package_check.py`，必须退出 0 才能交付。检查不读取或回显秘密文件内容。
 
 ## 3. 流水线 Phase 0–5
 
@@ -221,7 +221,7 @@ strict 默认要求 `--manifest` 与 `--audit-task`，缺任一必需输入都�
 python scripts/selftest.py
 ```
 
-当前 40 组、511 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查，并验证 GLOSSARY/ADR 防漂移；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）；第 40 组跑真实固件 dry-run 产物的正负例校验。
+当前 40 组、513 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查，并验证 GLOSSARY/ADR 防漂移；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）；第 40 组跑真实固件 dry-run 产物的正负例校验。
 
 常用入口：
 
@@ -239,5 +239,6 @@ python scripts/selftest.py
 | 覆盖门禁 | [scripts/coverage_gate.py](scripts/coverage_gate.py) |
 | Phase 5 编排 | [scripts/phase5_gate.py](scripts/phase5_gate.py) |
 | 报告 Lint | [scripts/report_lint.py](scripts/report_lint.py) |
+| 交付包检查 | [scripts/delivery_package_check.py](scripts/delivery_package_check.py) |
 
 脚本完整列表与维护说明见 [references/development-guide.md](references/development-guide.md)。

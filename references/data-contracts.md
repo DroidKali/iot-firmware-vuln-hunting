@@ -1,10 +1,10 @@
-# 数据契约（FirmwareManifest / AuditTask / Candidate / Finding / Evidence / GateResult / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent / QilingImport / SchedulerRules / SchedulerResult / ToolIndex / ReportLintRun / DeliveryRecord / 黑板对象 / 执行路径 / 真实基准中间产物）
+# 数据契约（FirmwareManifest / AuditTask / Candidate / Finding / Evidence / GateResult / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent / QilingImport / SchedulerRules / SchedulerResult / ToolIndex / ReportLintRun / DeliveryRecord / DeliveryPackageCheck / 黑板对象 / 执行路径 / 真实基准中间产物）
 
 本文件定义跨阶段传递的结构化数据，以及**校验入口、版本规则、兼容模式边界**。目标是消除「同一事实在 plan、报告、gate-config 里三种写法」的漂移：任何下游脚本要消费上游产物时，先看 schema 版本，再按本文件取字段。
 
-配套校验器：[`scripts/contracts.py`](../scripts/contracts.py)（纯标准库）。`--list` 当前列出 26 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
+配套校验器：[`scripts/contracts.py`](../scripts/contracts.py)（纯标准库）。`--list` 当前列出 27 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
 
-> **例外：agent 工作约定 manifest。** [`docs/agents/issue-tracker.contract.json`](../docs/agents/issue-tracker.contract.json) 是 agent 操作 issue tracker 的机器可读契约，不是 Phase 0–5 的审计数据契约，也不进入审计产物；**不在 [`contracts.py`](../scripts/contracts.py) 的 26 种 schema 内**。其权威校验器是 [`scripts/issue_contract.py`](../scripts/issue_contract.py) 的 `validate_manifest()` 与 `doc_sync_errors()`（selftest 第 39 组做正负例），顶层版本键为 `schema_version` 而非 `schema`。与 `SandboxPolicy`（§8.1）等例外同样在此登记。
+> **例外：agent 工作约定 manifest。** [`docs/agents/issue-tracker.contract.json`](../docs/agents/issue-tracker.contract.json) 是 agent 操作 issue tracker 的机器可读契约，不是 Phase 0–5 的审计数据契约，也不进入审计产物；**不在 [`contracts.py`](../scripts/contracts.py) 的 27 种 schema 内**。其权威校验器是 [`scripts/issue_contract.py`](../scripts/issue_contract.py) 的 `validate_manifest()` 与 `doc_sync_errors()`（selftest 第 39 组做正负例），顶层版本键为 `schema_version` 而非 `schema`。与 `SandboxPolicy`（§8.1）等例外同样在此登记。
 
 ```bash
 # 列出支持的所有 schema
@@ -257,7 +257,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 ### 8.1 SandboxPolicy（`sandbox-policy/1.0`）
 
-由 [`scripts/resource_manager.py`](../scripts/resource_manager.py) 校验，**不在 [`contracts.py`](../scripts/contracts.py) 的 26 种 schema 内**。策略是运维配置，不是每次运行的产物；其规范化 JSON 的 sha256 写入 `admission.policy_sha256`，用于证明「这次执行用的是哪份策略」。
+由 [`scripts/resource_manager.py`](../scripts/resource_manager.py) 校验，**不在 [`contracts.py`](../scripts/contracts.py) 的 27 种 schema 内**。策略是运维配置，不是每次运行的产物；其规范化 JSON 的 sha256 写入 `admission.policy_sha256`，用于证明「这次执行用的是哪份策略」。
 
 | 字段 | 默认 | 约束 | 说明 |
 |---|---|---|---|
@@ -291,7 +291,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 [`scripts/exec_paths.py`](../scripts/exec_paths.py) 用 AST 扫描 `scripts/*.py` 的子进程调用，防止新增执行路径绕过统一入口。字段：`schema` / `tool` / `version` / `generated_at` / `root` / `files_scanned` / `total_paths` / `counts` / `ok` / `paths` / `unclassified`。每条 path 记录 `file` / `line` / `api` / `scope` / `call` / `classification` / `input_trust` / `note`。
 
-分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 47 个脚本共 30 条调用；`sandbox_extract.py`、QEMU 与 Qiling 入口均归为 `sandbox-client`；`sink_scan.py:155` / `sink_scan.py:170` 的 ast-grep / semgrep 仍是显式 opt-in 的 `host-static-analyzer`，Coverage 门禁会把该模式记为硬缺口。
+分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 49 个脚本共 32 条调用；`sandbox_extract.py`、QEMU 与 Qiling 入口均归为 `sandbox-client`；`sink_scan.py:155` / `sink_scan.py:170` 的 ast-grep / semgrep 仍是显式 opt-in 的 `host-static-analyzer`，Coverage 门禁会把该模式记为硬缺口。
 
 ## 9. BenchManifest / BenchResult（`bench-manifest/1.0` / `bench-result/1.0`）
 
@@ -1094,7 +1094,7 @@ Docker 命令，不会自动执行 `cargo install` 装出一个缺提取依赖�
 
 ## 22. 真实基准流水线中间产物（M5）
 
-真实基准工具链的中间文件不在 [`contracts.py`](../scripts/contracts.py) 的 26 种 schema 内，因为它们只存在于采集到组装之间，不进入 Phase 0–5 的审计产物。字段仍按固定 schema 写，跨工具消费。
+真实基准工具链的中间文件不在 [`contracts.py`](../scripts/contracts.py) 的 27 种 schema 内，因为它们只存在于采集到组装之间，不进入 Phase 0–5 的审计产物。字段仍按固定 schema 写，跨工具消费。
 
 ### 22.1 来源候选（bench-source-candidates/1.0）
 
@@ -1227,3 +1227,28 @@ Phase 5 的唯一正式入口是 [`scripts/phase5_gate.py`](../scripts/phase5_ga
 # 校验一次 Phase 5 Lint 运行记录
 uv run scripts/contracts.py --kind report-lint-run --file fw-audit/$TARGET/40-report-lint.json
 ```
+
+## 25. DeliveryPackageCheck（`delivery-package-check/1.0`）
+
+交付包存在时由 [`scripts/delivery_package_check.py`](../scripts/delivery_package_check.py) 生成。打包前输入干净的 staging 目录，打包后再输入最终 ZIP/tar；两次检查都依据成员路径判断，不解析或输出秘密文件正文，也不执行包内内容。该检查不是 Report Lint 的替代品：前者防凭据暂存文件进入交付包，后者防明文凭据进入报告。
+
+```bash
+python scripts/delivery_package_check.py \
+    --input fw-audit/$TARGET/50-delivery-package \
+    --json fw-audit/$TARGET/51-package-check.json
+```
+
+退出码：`0` 未发现禁止项；`1` 阻断；`2` 输入不存在、格式不支持或无法完整扫描。
+
+| 字段 | 规则 |
+|---|---|
+| `schema_version` | 固定 `delivery-package-check/1.0` |
+| `tool` / `tool_version` | `delivery-package-check` / 当前工具版本 |
+| `checked_at` | UTC ISO 8601 |
+| `status` / `passed` | `PASS` 且 `true`，或 `BLOCKED` 且 `false` |
+| `input` | `{path, kind, format, size}`；`kind` 为 `directory` 或 `archive` |
+| `policy` | `{forbidden_names:["50-secrets.local"]}` |
+| `findings` | 每项 `{code, member, match, target?}`；code 为 `FORBIDDEN_SECRET_FILE` 或 `FORBIDDEN_SECRET_LINK` |
+| `summary` | `{entries_scanned>=0, findings>=0}`；`findings` 必须等于明细数组长度 |
+
+检查前会对每一级路径做 Unicode NFKC 与大小写折叠，并把反斜杠视为路径分隔符；Windows 尾随点和空格、ADS 冒号后缀、指向禁止文件名的目录项或归档链接都算命中。`50-secrets.local.example` 等只是前缀相似的名称不命中。支持的归档为 ZIP 与 tar（含 gzip、bzip2、xz）；嵌套 ZIP/tar 会递归检查成员路径，最多 8 层，单个嵌套归档或 ZIP 链接目标最大 128 MiB。超限、未知格式或成员列表无法完整读取的归档退出 2，不能当作 PASS。

@@ -4,12 +4,13 @@
 
 为什么需要它
 ------------
-本 skill 的判定链路里有 26 种 schema：FirmwareManifest / AuditTask / Candidate /
+本 skill 的判定链路里有 27 种 schema：FirmwareManifest / AuditTask / Candidate /
 Finding / Evidence / GateResult / AuditStages / ScanWaiver / SandboxRun /
 BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent /
 QilingImport，黑板层的 Fact / Intent / Hint / EmulationResult / BoardState /
 BoardEvent，M7 调度层的 SchedulerRules / SchedulerResult，Phase 0 的
-ToolIndex，以及 M11 交付门禁的 DeliveryRecord / ReportLintRun。它们此前散落在各自的脚本输出里，字段名、必填项、枚举值、
+ToolIndex，以及 M11 交付门禁的 DeliveryRecord / ReportLintRun /
+DeliveryPackageCheck。它们此前散落在各自的脚本输出里，字段名、必填项、枚举值、
 schema 版本各写各的，Markdown 文案一变就可能影响判定。
 本模块把这些契约收敛到一处：
 
@@ -71,6 +72,7 @@ SUPPORTED: Dict[str, List[str]] = {
     # ── Phase 5 最终交付：Report Lint + Coverage + Evidence 综合记录 ────────
     "delivery-record": ["delivery-record/1.0"],
     "report-lint-run": ["report-lint-run/1.0"],
+    "delivery-package-check": ["delivery-package-check/1.0"],
 }
 
 #: SchedulerResult 当前版本：cmd complete 只接受 1.1。1.0 仍留在 SUPPORTED 里，
@@ -2567,6 +2569,85 @@ def validate_delivery_record(obj: Any) -> List[Dict[str, str]]:
     return out
 
 
+def validate_delivery_package_check(obj: Any) -> List[Dict[str, str]]:
+    out: List[Dict[str, str]] = []
+    if not isinstance(obj, dict):
+        _err(out, "package_check", "BAD_TYPE", "结果必须是 JSON 对象")
+        return out
+    if obj.get("schema_version") != "delivery-package-check/1.0":
+        _err(out, "package_check.schema_version", "UNSUPPORTED",
+             "只支持 delivery-package-check/1.0")
+    _req(out, obj, "package_check", "tool", str)
+    _req(out, obj, "package_check", "tool_version", str)
+    _req(out, obj, "package_check", "checked_at", str)
+    _enum(out, obj, "package_check", "status", ("PASS", "BLOCKED"))
+    _req(out, obj, "package_check", "passed", bool)
+    if isinstance(obj.get("passed"), bool) and isinstance(obj.get("status"), str):
+        if obj["passed"] != (obj["status"] == "PASS"):
+            _err(out, "package_check.passed", "MISMATCH",
+                 "passed 必须等价于 status == PASS")
+
+    source = obj.get("input")
+    if not isinstance(source, dict):
+        _err(out, "package_check.input", "BAD_TYPE", "input 必须是对象")
+    else:
+        _req(out, source, "package_check.input", "path", str)
+        _enum(out, source, "package_check.input", "kind",
+              ("directory", "archive"))
+        if source.get("kind") == "archive":
+            _req(out, source, "package_check.input", "format", str)
+        _opt_str(out, source, "package_check.input", "format")
+        _opt_int(out, source, "package_check.input", "size", minimum=0)
+
+    policy = obj.get("policy")
+    if not isinstance(policy, dict):
+        _err(out, "package_check.policy", "BAD_TYPE", "policy 必须是对象")
+    else:
+        names = _str_list(out, policy, "package_check.policy",
+                          "forbidden_names")
+        if "50-secrets.local" not in names:
+            _err(out, "package_check.policy.forbidden_names", "MISSING",
+                 "必须明确包含 50-secrets.local")
+
+    findings = _list_of_dicts(out, obj, "package_check", "findings")
+    for index, item in enumerate(findings):
+        sub = f"package_check.findings[{index}]"
+        _req(out, item, sub, "code", str)
+        if item.get("code") not in (
+                "FORBIDDEN_SECRET_FILE", "FORBIDDEN_SECRET_LINK"):
+            _err(out, sub + ".code", "BAD_ENUM",
+                 "只允许 FORBIDDEN_SECRET_FILE / FORBIDDEN_SECRET_LINK")
+        _req(out, item, sub, "member", str)
+        _req(out, item, sub, "match", str)
+        _opt_str(out, item, sub, "target")
+
+    summary = obj.get("summary")
+    if not isinstance(summary, dict):
+        _err(out, "package_check.summary", "BAD_TYPE", "summary 必须是对象")
+    else:
+        for key in ("entries_scanned", "findings"):
+            value = summary.get(key)
+            if key not in summary or value is None:
+                _err(out, f"package_check.summary.{key}", "MISSING",
+                     "必填字段缺失")
+            elif isinstance(value, bool) or not isinstance(value, int):
+                _err(out, f"package_check.summary.{key}", "BAD_TYPE",
+                     "必须是非负整数")
+            elif value < 0:
+                _err(out, f"package_check.summary.{key}", "BAD_VALUE",
+                     "不得为负")
+        finding_count = summary.get("findings")
+        if isinstance(finding_count, int) and not isinstance(
+                finding_count, bool) and finding_count != len(findings):
+            _err(out, "package_check.summary.findings", "MISMATCH",
+                 "findings 计数与明细数组不一致")
+        expected = "BLOCKED" if findings else "PASS"
+        if obj.get("status") != expected:
+            _err(out, "package_check.status", "MISMATCH",
+                 "status 必须与 findings 是否为空一致")
+    return out
+
+
 def validate_report_lint_run(obj: Any) -> List[Dict[str, str]]:
     """report-lint-run/1.0：Phase 5 预检 Lint 的运行记录。
 
@@ -2688,6 +2769,7 @@ VALIDATORS = {
     "tool-index": validate_tool_index,
     "delivery-record": validate_delivery_record,
     "report-lint-run": validate_report_lint_run,
+    "delivery-package-check": validate_delivery_package_check,
 }
 
 

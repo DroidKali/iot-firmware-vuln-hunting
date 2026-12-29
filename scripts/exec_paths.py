@@ -85,6 +85,11 @@ KNOWN = {
         "input_trust": "test-only",
         "note": "交付门禁的临时夹具测试；只调用本仓 CLI，不执行固件",
     },
+    "delivery_package_check_selftest.py": {
+        "classification": "test-harness",
+        "input_trust": "test-only",
+        "note": "交付包秘密文件检查的临时夹具测试；只调用本仓 CLI 与契约校验器",
+    },
     "delivery_gate.py": {
         "classification": "trusted-metadata",
         "input_trust": "trusted-local",
