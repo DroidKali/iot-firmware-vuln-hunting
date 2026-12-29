@@ -1,0 +1,3 @@
+__IOT_EMU_PID__=1273 1262
+__IOT_EMU_PROC__=1273 nginx: worker process
+__IOT_EMU_PROC__=1262 nginx: master process /usr/sbin/nginx -c /etc/nginx/nginx.conf -g daemon off;

@@ -1,0 +1,206 @@
+{
+  "schema": "emulation-run-record/1.0",
+  "tool": "emu_service.py",
+  "version": "1.0",
+  "run_id": "RUN-PINEAPPLE-NGINX-001",
+  "intent_id": "INTENT-M4-NGINX-001",
+  "status": "SUCCESS",
+  "capability_level": 4,
+  "capability_assessment": {
+    "target": 4,
+    "verified_before": [
+      1,
+      2
+    ],
+    "verified_by_run": [
+      3,
+      4
+    ],
+    "not_verified": [
+      5,
+      6,
+      7
+    ],
+    "basis": "L3: 固件服务启动脚本经 procd 拉起目标进程；L4: guest 监听 + 受控请求 + 响应 + 服务处理 Access Log Trace；L5-L7 未在本记录内验证"
+  },
+  "started_at": "2026-12-29T03:07:29Z",
+  "finished_at": "2026-12-29T03:08:00Z",
+  "firmware": {
+    "vendor": "Hak5",
+    "model": "WiFi Pineapple Nano",
+    "version": "2.7.0 / OpenWrt 19.07.2 r10947-65030d81f3",
+    "sha256": "c69629ef90c715600e09f22ef12732c593f886db3b0ed145f549de551c48f79d",
+    "source": "owner-provided local upgrade-2.7.0.bin",
+    "authorization": "local authorized lab sample; firmware and rootfs hashes recorded in run record"
+  },
+  "backend": {
+    "name": "qemu-system-mips",
+    "version": "7.2.22",
+    "sandbox": "sandbox_run.py",
+    "sandbox_image": "iot-fw/qemu:latest",
+    "policy_sha256": "3b7ec7f137c87d14d3dd467c7780a481473b9f7eaafa81289765e81238541960"
+  },
+  "rootfs": {
+    "path": "/root/iot-m4/fw/rootfs-service9",
+    "sha256": "55255a3b003ab24f3c544c912936cc764dbe3d013e6059d9f2e581baca46d7da",
+    "distribution": "OpenWrt 19.07.2 (Hak5 WiFi Pineapple Nano)",
+    "architecture": "mips",
+    "endianness": "big"
+  },
+  "target": {
+    "service": "nginx",
+    "binary": "/usr/sbin/nginx",
+    "sha256": "101112ec4e5b8f4808b4f285e54ae8e0bbeb61a39f1fd2acaf0f4a2692de5ed9",
+    "init_script": "/etc/init.d/nginx",
+    "process": "nginx"
+  },
+  "boot": {
+    "kernel": "/firmware/openwrt-19.07.2-malta-be-vmlinux.elf",
+    "kernel_sha256": "de20f4cbb6df11d17058a3fb836b788bae6b4137e9d19df50b3ddd3652e3b7bc",
+    "cmdline": "root=/dev/sda rw console=ttyS0,115200 init=/sbin/init ignore_loglevel panic=5",
+    "init": "/sbin/init",
+    "patches": [
+      "镜像副本移除 /etc/modules-boot.d 与 /etc/modules.d 下的厂商模块清单；通用 Malta 内核加载重复导出符号会触发 panic",
+      "镜像副本把 /etc/inittab 的 askconsole/askfirst 从 /bin/login 改为 /bin/sh；只用于自动化串口控制",
+      "/etc/nginx/nginx.conf 运行时仅把 access_log/error_log 从 /dev/null 改到 /tmp；用于采集服务处理 Trace",
+      "在目标服务之前启动固件原 /etc/init.d/php7-fpm，使 nginx 的 /index.php 能返回 200"
+    ]
+  },
+  "network": {
+    "mode": "user",
+    "guest_ip": "10.0.2.15",
+    "host_port": null,
+    "listen": [
+      {
+        "proto": "tcp",
+        "port": 80,
+        "process": "nginx"
+      }
+    ]
+  },
+  "service_start": {
+    "command": "/etc/init.d/nginx start",
+    "pid": 1262,
+    "observed_at": "2026-12-29T03:08:00Z",
+    "rc": 0,
+    "stdout_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  "request": {
+    "client": "/usr/bin/wget -S -T 5 -O /tmp/emu-http-body http://127.0.0.1/",
+    "request_id": "REQ-PINEAPPLE-NGINX-001",
+    "payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "method": "GET",
+    "path": "/"
+  },
+  "response": {
+    "status_code": 200,
+    "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "headers_sha256": "3935c8459a4f5bb131ec90e77911c18fc94d3d5dcccd826a0682084a8fb4d28d"
+  },
+  "trace": {
+    "path": "service-trace.jsonl",
+    "sha256": "6ef809c6a23292651ebd229851dcc6c9f14c22dc446bb192c327561d5375cf29",
+    "sink_event_ids": [
+      "TRACE-6b5a3e02f3de"
+    ]
+  },
+  "observations": {
+    "expected": "nginx 经启动脚本常驻；guest 内监听 TCP/80；受控请求 REQ-PINEAPPLE-NGINX-001 返回 HTTP 200",
+    "actual": "start_rc=0 listen=True request_rc=0 status=200 handler_trace=True"
+  },
+  "failure_category": null,
+  "failure_reason": null,
+  "artifacts": [
+    {
+      "path": "serial.log",
+      "sha256": "1876aed56b8e0a04f2c58ab5b20f9e9049fb870995cb691e2a4d9dbae39940c7",
+      "size": 17785
+    },
+    {
+      "path": "qemu.stderr",
+      "sha256": "06d954a8061b10aa5ea8a40f6b118f66247c9142071538f19c08e7194dda38e1",
+      "size": 64
+    },
+    {
+      "path": "service-start.log",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1
+    },
+    {
+      "path": "listen.txt",
+      "sha256": "98f89ac0703bcd1b4e4bcd1c53f4afea7ca05cef25a3d4503cd86d323914cfcf",
+      "size": 455
+    },
+    {
+      "path": "process.txt",
+      "sha256": "e5ff88e1e4441631e4ab6878a7c344c3f432c0af6856748dbca26d0518d16f73",
+      "size": 170
+    },
+    {
+      "path": "response.headers",
+      "sha256": "3935c8459a4f5bb131ec90e77911c18fc94d3d5dcccd826a0682084a8fb4d28d",
+      "size": 209
+    },
+    {
+      "path": "response.body",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    {
+      "path": "service-access.log",
+      "sha256": "bca162a15b298ebcc059a4bb136c7b4ec43f6df30fed72d37132c5dadb0f7229",
+      "size": 96
+    },
+    {
+      "path": "service-trace.jsonl",
+      "sha256": "6ef809c6a23292651ebd229851dcc6c9f14c22dc446bb192c327561d5375cf29",
+      "size": 893
+    },
+    {
+      "path": "sandbox-run.json",
+      "sha256": "cb8616d852fdb0e8da09e9ca5c936e45fd48a6f4746341212856f61084f55b79",
+      "size": 5873
+    },
+    {
+      "path": "sandbox-run.md",
+      "sha256": "1e3831dba16bcdb7f91b1a8c2cd367fcfada97ae5abe804a689e7e62676e5963",
+      "size": 4429
+    },
+    {
+      "path": "service-case.json",
+      "sha256": "7638904ddbfe9b4de8f1cd2b183e435fefb7fd0ecdffa7e1b7e521eb43b3263a",
+      "size": 2908
+    },
+    {
+      "path": "source-plan.json",
+      "sha256": "bb054ff2abbb9873ae18cec34e0a554e520e6887851d67fd0271e7c041cc1a67",
+      "size": 4289
+    },
+    {
+      "path": "service-execution-plan.json",
+      "sha256": "03cbac2ffec7c5d89ce909671f81f3d70df50f91bee09a7d46adf3b248a36bf2",
+      "size": 2647
+    }
+  ],
+  "reproduction": [
+    "python3 scripts/emu_service.py --plan /root/iot-m4/service/plan-service-final.json --case /root/iot-firmware-vuln-hunting/assets/qemu/real-run-service/service-case.json --out /root/iot-m4/service/final-run --image iot-fw/qemu:latest --timeout 28 --boot-wait 8"
+  ],
+  "limitations": [
+    "使用 OpenWrt 19.07.2 Malta 通用内核，不是固件 ath79 厂商内核；不证明原机硬件、驱动或无线语义",
+    "QEMU user-mode 网络位于 sandbox_run 的 --network none 容器内；请求只访问 guest loopback，不允许外网",
+    "未覆盖 NVRAM/配置变更（L5）、完整多进程/权限/启动顺序矩阵（L6）或危险 sink 端到端 PoC（L7）",
+    "把 /etc/inittab 控制台临时改为 /bin/sh 是自动化测试补丁，不代表固件原登录行为",
+    "HTTP 200 只证明服务可达与处理入口被触发，不证明漏洞存在或输入到达危险 sink",
+    "端口响应必须在容器内验证；本计划不把 hostfwd 开放到宿主",
+    "QEMU 在观察窗口结束时被沙箱终止；成功只覆盖窗口内已观察到的服务行为"
+  ],
+  "resource_usage": {
+    "duration_s": 30.438,
+    "timeout_s": 28,
+    "exit_code": 124,
+    "timed_out": true,
+    "serial_bytes": 17471,
+    "serial_truncated": false,
+    "retryable": false
+  }
+}

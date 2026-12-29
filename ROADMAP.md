@@ -1,6 +1,6 @@
 # 路线图（Roadmap）
 
-> 状态基线：2026-12-29（M1–M4 已落地；M5 已建立 R03 READY 的 v0.1.0 初始真实基准，仍只有 curated 片段；M6 证据强绑定、M7 动态调度、M8 可靠性整改、M9 复查整改、M10 审计整改、M11 Phase 5 自动 Lint 与交付门禁、M12 文档模块化与渐进加载已落地；Qiling 适配器、契约、黑板导入、1.4.6 静态受控目标与 1.4.11 动态 busybox 真实执行已落地；仿真能力只证到 L2，L3 仅到 shell）。当前仓库已交付 Phase 0–5 确定性流水线、覆盖率/Strict 门禁、
+> 状态基线：2026-12-29（M1–M4 已落地；M5 已建立 R03 READY 的 v0.1.0 初始真实基准，仍只有 curated 片段；M6 证据强绑定、M7 动态调度、M8 可靠性整改、M9 复查整改、M10 审计整改、M11 Phase 5 自动 Lint 与交付门禁、M12 文档模块化与渐进加载已落地；Qiling 适配器、契约、黑板导入、1.4.6 静态受控目标与 1.4.11 动态 busybox 真实执行已落地；仿真 L1–L4 已验证，其中 L3/L4 为 Malta 通用内核下的真实 nginx 服务，L5–L7 未验证）。当前仓库已交付 Phase 0–5 确定性流水线、覆盖率/Strict 门禁、
 > 结构化契约、fail-closed 沙箱入口与合成基准；本文件描述在此之上的 **V2 渐进式架构**。
 >
 > 这是实施计划，不代表下列能力已经全部实现或通过测试。每个里程碑落地前都必须
@@ -12,17 +12,24 @@
 |---|---|---|
 | 确定性流水线 | Phase 0–5 已落地；门禁可阻断 | 保持不变，作为控制平面与最终裁决者 |
 | 黑板 / 动态探索 | M1 已落地：事实/候选/意图/提示持久化，事件日志 + 快照 + 去重 + 状态机；M7 已落地单 Agent 确定性调度（规则、去重、依赖、准入、重试、回写、阶段前进/回退）；多 Agent 并发编排未实现 | Fact / Candidate / Intent / Hint 持久化，可回放、可去重、可预算 |
-| 数据契约 | 27 种 schema，含 Fact / Intent / Hint / EmulationPlan / EmulationResult / BoardState / BoardEvent、QilingPlan / QilingEvent / QilingImport、SchedulerRules / SchedulerResult、ToolIndex、ReportLintRun、DeliveryRecord、DeliveryPackageCheck、`evidence/1.1` 与 `emba-import/1.0`；状态转换由 [`board_transitions.py`](scripts/board_transitions.py) 校验，M6 起强制候选自带 run/固件、证据同 run/同固件/同目标并检查生命周期 | 随适配器扩展 `EmulationResult` 后端字段，保持向后兼容 |
+| 数据契约 | 30 种 schema，含 Fact / Intent / Hint / EmulationPlan / ServiceEmulationCase / EmulationRunRecord / EmulationServiceImport / EmulationResult / BoardState / BoardEvent、QilingPlan / QilingEvent / QilingImport、SchedulerRules / SchedulerResult、ToolIndex、ReportLintRun、DeliveryRecord、DeliveryPackageCheck、`evidence/1.1` 与 `emba-import/1.0`；状态转换由 [`board_transitions.py`](scripts/board_transitions.py) 校验，M6 起强制候选自带 run/固件、证据同 run/同固件/同目标并检查生命周期 | 随适配器扩展 `EmulationResult` 后端字段，保持向后兼容 |
 | 沙箱 | [`sandbox_run.py`](scripts/sandbox_run.py) 已 fail-closed；目录与单文件输入、QEMU、Qiling 和解包均经该入口，`exec_paths.py` 清单无未分类调用；宿主机静态分析器仍是显式 opt-in 且触发 Coverage 硬缺口 | 所有不可信输入执行统一入口；隔离失败不回落宿主机 |
-| EMBA / Qiling / QEMU | M3 的 EMBA 适配仅用于导入既有日志；M4 的 [`emu_plan.py`](scripts/emu_plan.py) / [`emu_run.py`](scripts/emu_run.py) 已落地并经沙箱执行 QEMU；Qiling 适配器已落地，静态受控目标已在 Qiling 1.4.6 下执行、动态 `busybox` 已在 Qiling 1.4.11 下执行并产出 Evidence | 适配器只消费既有产物；整机仿真按架构/内核/init/网络判据执行，输出统一 `EmulationResult` |
+| EMBA / Qiling / QEMU | M3 的 EMBA 适配仅用于导入既有日志；M4 的 [`emu_plan.py`](scripts/emu_plan.py) / [`emu_run.py`](scripts/emu_run.py) 已落地并经沙箱执行 QEMU；[`emu_service.py`](scripts/emu_service.py) 已用真实 nginx 达到 L3/L4；Qiling 适配器已落地，静态受控目标已在 Qiling 1.4.6 下执行、动态 `busybox` 已在 Qiling 1.4.11 下执行并产出 Evidence | 适配器只消费既有产物；整机仿真按架构/内核/init/网络判据执行，输出统一 `EmulationResult` |
 | 检测质量评估 | 合成基准 + 回归门禁；真实基准 v0.1.0 已通过 `--require-real-ready`（3 个 curated 片段、3 个 reviewed 标签、真实基线 P/R/FPR）；仍有复核与覆盖边界 | 扩大独立设备 family、完整镜像与双人人工复核 |
 | EALB | 校准工具已就绪，样本不足时标 `heuristic` | 用真实工时样本校准，并在报告中限定适用范围 |
 
-**近期优先级**：M1（契约与黑板）、M2（资源与沙箱统一）、M3（EMBA 适配器）、M4（整机/定向仿真）已落地；2026-11-05 复查把 **M6 证据强绑定**与 **M7 动态调度闭环**提到 M5 之前并已落地：前者堵住「证据与候选不同 run/固件/目标也能升级」，后者把 Fact→Intent→执行→回写→阶段回退连成可审计闭环。2026-11-10 按 `writing-block.md` 完成 **M8 可靠性整改**（跨进程事务、CAS、确认策略、原子回写、遍历错误、输出权限、分析器隔离、真实基准门禁、故障注入）。2026-11-11 按 `AUDIT-2026-11-11.md` 完成 **M9 复查整改**（判据语义、CWE/真实基准、能力阶梯、哈希链/尾行恢复、CI、租约回收、Python 版本）。2026-11-19 按 `AUDIT-2026-11-19.md` 完成 **M10 审计整改**（fencing token、证据三层验证、真实基准完整契约、`report_lint`、fsync 错误分类、服务级运行记录模板、CI 证据留档）。2026-11-23 落地 **M11 Phase 5 自动 Lint 与交付门禁**：[`phase5_gate.py`](scripts/phase5_gate.py) 成为唯一正式入口，报告生成后先自动 strict `report_lint`，通过才跑 Coverage，最后由 [`delivery_gate.py`](scripts/delivery_gate.py) 把报告哈希、Coverage `gate-config` 绑定与可选 Evidence 复核串成可机器阻断的交付判定；失败写 `BLOCKED` 并保留现场。同日落地 **M5 真实基准工具链**（来源扫描、采集、标签复核、A–F 准入、清单组装、Holdout 隔离、端到端夹具），但真实样本数据仍为空；网络/服务、多 applet 与厂商内核仍未验证。M0 的盘点动作持续进行，不单独占一个版本。
+**近期优先级**：M1（契约与黑板）、M2（资源与沙箱统一）、M3（EMBA 适配器）、M4（整机/定向仿真）已落地；2026-11-05 复查把 **M6 证据强绑定**与 **M7 动态调度闭环**提到 M5 之前并已落地：前者堵住「证据与候选不同 run/固件/目标也能升级」，后者把 Fact→Intent→执行→回写→阶段回退连成可审计闭环。2026-11-10 按 `writing-block.md` 完成 **M8 可靠性整改**（跨进程事务、CAS、确认策略、原子回写、遍历错误、输出权限、分析器隔离、真实基准门禁、故障注入）。2026-11-11 按 `AUDIT-2026-11-11.md` 完成 **M9 复查整改**（判据语义、CWE/真实基准、能力阶梯、哈希链/尾行恢复、CI、租约回收、Python 版本）。2026-11-19 按 `AUDIT-2026-11-19.md` 完成 **M10 审计整改**（fencing token、证据三层验证、真实基准完整契约、`report_lint`、fsync 错误分类、服务级运行记录模板、CI 证据留档）。2026-11-23 落地 **M11 Phase 5 自动 Lint 与交付门禁**：[`phase5_gate.py`](scripts/phase5_gate.py) 成为唯一正式入口，报告生成后先自动 strict `report_lint`，通过才跑 Coverage，最后由 [`delivery_gate.py`](scripts/delivery_gate.py) 把报告哈希、Coverage `gate-config` 绑定与可选 Evidence 复核串成可机器阻断的交付判定；失败写 `BLOCKED` 并保留现场。同日落地 **M5 真实基准工具链**（来源扫描、采集、标签复核、A–F 准入、清单组装、Holdout 隔离、端到端夹具），但真实样本数据仍为空；危险 sink 服务目标、多 applet 与厂商内核仍未验证。M0 的盘点动作持续进行，不单独占一个版本。
 
 2026-12-29：**M5 v0.1.0 初始真实基准**已完成，清单达到 R03 `READY`，固定 `sink_scan` 基线可复现
 Precision / Recall / FPR 与本地成本；真实报告上的 Phase 5 strict 实跑保留为 `BLOCKED` 证据。
 详细结果与边界见 [`docs/audits/2026-12-29-g14-real-benchmark.md`](docs/audits/2026-12-29-g14-real-benchmark.md)。
+
+2026-12-29：**G-15 服务级仿真**已落地真实 L3/L4 记录。`emu_service.py` 经
+`sandbox_run.py` 启动真实 OpenWrt rootfs 与 nginx，保存服务启动、guest 监听、
+受控请求、HTTP 200、Access Log Trace 及所有补丁/限制；`board_store.py
+import --emulation-record` 校验 run、Intent、固件与 artifact 哈希后回写黑板。
+记录见 [`assets/qemu/real-run-service/README.md`](assets/qemu/real-run-service/README.md)。
+它不证明危险 sink（L7）、NVRAM（L5）、完整多进程/IPC（L6）或厂商 ath79 内核。
 
 ## 1. 设计原则
 
@@ -231,7 +238,7 @@ fail-closed、资源准入、超时清理与容器内权限；[`sink_scan.py`](s
 - `validate_transition` 与结构化失败原因；
 - Phase 0–5 的产物可以导入黑板，门禁仍只读原有结构化产物。
 
-**现状（2026-10-27，已落地；2026-11-05 补 M7；2026-11-06 补 ToolIndex）**：[`contracts.py`](scripts/contracts.py) 当时扩到 16 种 schema（含六个黑板对象与 `evidence/1.1`；M3 后为 17 种，M4 后为 21 种，M7 后为 23 种，含 QilingPlan / QilingEvent / QilingImport 与 SchedulerRules / SchedulerResult；增加 Phase 0 工具索引后为 24 种，含 `tool-index/1.0`；M11 后先为 25 种，含 `delivery-record/1.0`；Phase 5 自动 Lint 后为 26 种，增加 `report-lint-run/1.0`；新增交付包检查后为 27 种，含 `delivery-package-check/1.0`）；
+**现状（2026-10-27，已落地；2026-11-05 补 M7；2026-11-06 补 ToolIndex）**：[`contracts.py`](scripts/contracts.py) 当时扩到 16 种 schema（含六个黑板对象与 `evidence/1.1`；M3 后为 17 种，M4 后为 21 种，M7 后为 23 种，含 QilingPlan / QilingEvent / QilingImport 与 SchedulerRules / SchedulerResult；增加 Phase 0 工具索引后为 24 种，含 `tool-index/1.0`；M11 后先为 25 种，含 `delivery-record/1.0`；Phase 5 自动 Lint 后为 26 种，增加 `report-lint-run/1.0`；新增交付包检查后为 27 种，含 `delivery-package-check/1.0`；G-15 增加服务 case、运行记录与导入包后为 30 种）；
 [`board_events.py`](scripts/board_events.py) 提供 append-only 日志、`seq` 校验与回放；[`board_store.py`](scripts/board_store.py) 提供快照、去重、
 导入与状态转换；[`board_transitions.py`](scripts/board_transitions.py) 提供候选状态机与类型化证据校验。selftest 第 21 组
 覆盖重复事件幂等、非法转换拒绝、跨 run 证据拒绝、快照删除后恢复、坏事件行报错和
@@ -450,7 +457,7 @@ M7 落地时 26 组 / 331 条断言；加入工具索引第 27 组后 27 组 / 3
 
 **验收**：`PYTHONIOENCODING=utf-8 python scripts/selftest.py` → EXIT=0，**28 组 / 397 条断言**（复查整改后）；第 28 组全部通过。[`exec_paths.py`](scripts/exec_paths.py) 实测 22 个脚本 / 15 条子进程调用，`host-static-analyzer` 降为 2 条，`_sandbox_structural` 归入 `sandbox-client`。
 
-**边界**：真实固件基准仍未建立（A07 只是门禁，不是数据集）；仓库不附带 semgrep/ast-grep 镜像，sandbox 模式的镜像需自备；真实镜像验证只在 Ubuntu 24.04 + Docker 29.9.3 手工执行，尚未纳入 CI；并发测试只在单机本地文件系统上跑，网络文件系统的 `flock` 语义未验证；WorkspaceLock 本身没有租约/心跳，进程被 SIGKILL 后依赖 OS 释放，长事务会阻塞其他写者（Intent 层已在 2026-11-11 加入租约/心跳/回收）；A08 的能力阶梯是能力声明，L3 只到 shell，用户态服务、多进程、NVRAM 与厂商内核仍未实测。
+**边界**：真实固件基准仍未建立（A07 只是门禁，不是数据集）；仓库不附带 semgrep/ast-grep 镜像，sandbox 模式的镜像需自备；真实镜像验证只在 Ubuntu 24.04 + Docker 29.9.3 手工执行，尚未纳入 CI；并发测试只在单机本地文件系统上跑，网络文件系统的 `flock` 语义未验证；WorkspaceLock 本身没有租约/心跳，进程被 SIGKILL 后依赖 OS 释放，长事务会阻塞其他写者（Intent 层已在 2026-11-11 加入租约/心跳/回收）。A08 当时只到 shell；2026-12-29 的 G-15 已补真实 nginx L3/L4，多进程/NVRAM/危险 sink 与厂商内核仍未验证。
 
 ### M9：复查整改（2026-11-11 已落地）
 
@@ -460,7 +467,7 @@ M7 落地时 26 组 / 331 条断言；加入工具索引第 27 组后 27 组 / 3
 - **P1-01 判据语义**：Evidence 新增 `supports`（criterion / kind / details）。每个 `required_criteria` 都按类型检查 Evidence 类型、kind、必填 details（可达链 `path`、输入来源、sink/`argv` 等），同一 `execve` 不能同时冒充输入可控与 sink 执行。新增 `CONFIRM_CRITERION_TYPE` / `CONFIRM_CRITERION_UNSUPPORTED` / `CONFIRM_CRITERION_SEMANTICS`；结果记录 `criterion_sources` 与 `shared_evidence`。
 - **P1-02 基准匹配**：Finding 新增 `cwe`；匹配拆成定位（同文件、行差 ≤3）/ 类型（类别相等；CWE 相等或已登记父子，缺失按剩余维度并标 missing）/ 证据（符号或文本）三阶段，`matched=type_ok and (location_ok or evidence_ok)`。输出 `matching.policy/stats/decisions`，FN 写未匹配原因；一对一分配，重复命中不计 FP。
 - **P1-03 真实基准**：`--require-real` 逐样本要求厂商/型号/硬件/版本/文件系统、来源 URL、获取日期、授权、分发限制、解包清单、标签依据与独立复核；真实集必须同时含漏洞/安全/困难负样本，`synthetic=false`，指标增加 `by_filesystem` / `by_vendor`。这些是自报元数据，不是第三方鉴证。
-- **P1-04 能力阶梯**：新增 [`references/emulation-capability.md`](references/emulation-capability.md)，把仿真拆成 L1 单函数/基本块 → L7 端到端 PoC，规定每级判据、运行记录字段、失败分类与晋级规则。当前 L1/L2 Verified，L3 Implemented, Not Verified（只到 shell），L4–L7 Designed Only。
+- **P1-04 能力阶梯**：新增 [`references/emulation-capability.md`](references/emulation-capability.md)，把仿真拆成 L1 单函数/基本块 → L7 端到端 PoC，规定每级判据、运行记录字段、失败分类与晋级规则。该里程碑完成时为 L1/L2 Verified、L3 仅到 shell；2026-12-29 G-15 已把 L3/L4 补为 Verified，L5–L7 仍 Designed Only。
 - **P2-01 崩溃恢复**：board event 增加 `prev_hash` / `hash` 哈希链；`read_events` 只允许最后一条无换行尾行不完整并记 `truncated_tail`，中间坏行报 `PARSE_ERROR`；`append_event` 遇中间损坏抛 `LOG_CORRUPT`，遇尾行先隔离为 `.torn-<UTC>` 再截断；事件与快照都 fsync，快照替换后同步父目录。
 - **P2-02 CI**：新增 [`.github/workflows/selftest.yml`](.github/workflows/selftest.yml)，Linux 3.10/3.12、Windows、macOS 跑全量 selftest；另有 Docker 沙箱成功路径与隐藏运行时的 fail-closed 路径。所有 job 失败即红，不设跳过。
 - **P2-03 租约**：`claim` 写租约（默认 900 秒，上限 86400），`heartbeat` 续租，`reclaim` 回收过期 `claimed`，`complete` 过期拒绝；非持有者报 `WORKER_MISMATCH`，过期报 `LEASE_EXPIRED`。旧式无租约的 `claimed` 不误回收。
@@ -468,7 +475,7 @@ M7 落地时 26 组 / 331 条断言；加入工具索引第 27 组后 27 组 / 3
 
 **验收**：`PYTHONIOENCODING=utf-8 python scripts/selftest.py` → EXIT=0，**28 组 / 397 条断言**。
 
-**边界**：真实固件基准数据集仍未建立（P1-03 只是门禁与指标）；CI 配置尚未在 GitHub 实跑；租约回收没有做 SIGKILL 时序注入，只用不完整尾行与中间坏行模拟崩溃；L4–L7 仍无真实服务、网络触发或多进程记录。
+**边界**：真实固件基准数据集仍未建立（P1-03 只是门禁与指标）；CI 配置尚未在 GitHub 实跑；租约回收没有做 SIGKILL 时序注入，只用不完整尾行与中间坏行模拟崩溃；该里程碑当时 L4–L7 无真实记录。当前 G-15 已补 L4 服务记录，L5–L7 仍未验证。
 
 ### M10：审计整改（2026-11-19 已落地）
 

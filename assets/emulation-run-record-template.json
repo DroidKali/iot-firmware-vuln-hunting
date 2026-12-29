@@ -1,10 +1,18 @@
 {
   "schema": "emulation-run-record/1.0",
   "template": true,
-  "note": "模板不是运行记录；所有 <...> 必须替换为真实值，且 artifacts 必须可复核。",
+  "note": "模板不是运行记录；所有 <...> 必须替换为真实值。status 取 SUCCESS|PARTIAL|FAILED|BLOCKED|TIMED_OUT|NOT_RUN；capability_level 取 0..7，0 表示未证明任何级别；artifacts 必须可复核。",
   "run_id": "<run_id>",
-  "capability_level": 3,
+  "intent_id": "<intent_id>",
   "status": "NOT_RUN",
+  "capability_level": 0,
+  "capability_assessment": {
+    "target": 4,
+    "verified_before": [],
+    "verified_by_run": [],
+    "not_verified": [1, 2, 3, 4, 5, 6, 7],
+    "basis": "<本次声明能力的可复核判据；0 级写出尚未证明的原因>"
+  },
   "firmware": {
     "vendor": "<vendor>",
     "model": "<model>",
@@ -36,7 +44,9 @@
     "kernel_sha256": "<64hex>",
     "cmdline": "<cmdline>",
     "init": "<init-path>",
-    "patches": "none"
+    "patches": [
+      "<镜像、配置、控制台或启动链补丁；无补丁写 none>"
+    ]
   },
   "network": {
     "mode": "<none|user|tap>",
@@ -78,10 +88,12 @@
     "actual": "<actual observation>"
   },
   "failure_category": null,
+  "failure_reason": null,
   "artifacts": [
     {
       "path": "<path>",
-      "sha256": "<64hex>"
+      "sha256": "<64hex>",
+      "size": 0
     }
   ],
   "reproduction": [

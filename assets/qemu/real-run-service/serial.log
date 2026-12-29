@@ -1,0 +1,315 @@
+[    0.000000] Linux version 4.14.171 (builder@buildhost) (gcc version 7.5.0 (OpenWrt GCC 7.5.0 r10947-65030d81f3)) #0 SMP Thu Feb 27 21:05:12 2020
+[    0.000000] earlycon: uart8250 at I/O port 0x3f8 (options '38400n8')
+[    0.000000] bootconsole [uart8250] enabled
+[    0.000000] CPU0 revision is: 00019300 (MIPS 24Kc)
+[    0.000000] MIPS: machine is mti,malta
+[    0.000000] Software DMA cache coherency enabled
+[    0.000000] Determined physical RAM map:
+[    0.000000]  memory: 10000000 @ 00000000 (usable)
+[    0.000000]  memory: 0ffff000 @ 90000000 (usable)
+[    0.000000] debug: ignoring loglevel setting.
+[    0.000000] Primary instruction cache 2kB, VIPT, 2-way, linesize 16 bytes.
+[    0.000000] Primary data cache 2kB, 2-way, VIPT, no aliases, linesize 16 bytes
+[    0.000000] Zone ranges:
+[    0.000000]   DMA      [mem 0x0000000000000000-0x0000000000ffffff]
+[    0.000000]   Normal   [mem 0x0000000001000000-0x000000000fffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000000000000-0x000000000fffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000000000000-0x000000000fffffff]
+[    0.000000] On node 0 totalpages: 65536
+[    0.000000] free_area_init_node: node 0, pgdat 8068ef40, node_mem_map 81001b80
+[    0.000000]   DMA zone: 32 pages used for memmap
+[    0.000000]   DMA zone: 0 pages reserved
+[    0.000000]   DMA zone: 4096 pages, LIFO batch:0
+[    0.000000]   Normal zone: 480 pages used for memmap
+[    0.000000]   Normal zone: 61440 pages, LIFO batch:15
+[    0.000000] random: get_random_bytes called from 0x80692740 with crng_init=0
+[    0.000000] percpu: Embedded 15 pages/cpu s29456 r8192 d23792 u61440
+[    0.000000] pcpu-alloc: s29456 r8192 d23792 u61440 alloc=15*4096
+[    0.000000] pcpu-alloc: [0] 0 
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 65024
+[    0.000000] Kernel command line: root=/dev/sda rw console=ttyS0,115200 init=/sbin/init ignore_loglevel panic=5
+[    0.000000] PID hash table entries: 1024 (order: 0, 4096 bytes)
+[    0.000000] Dentry cache hash table entries: 32768 (order: 5, 131072 bytes)
+[    0.000000] Inode-cache hash table entries: 16384 (order: 4, 65536 bytes)
+[    0.000000] Writing ErrCtl register=00000000
+[    0.000000] Readback ErrCtl register=00000000
+[    0.000000] Memory: 252600K/262144K available (4909K kernel code, 197K rwdata, 588K rodata, 248K init, 220K bss, 9544K reserved, 0K cma-reserved)
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+[    0.000000] Hierarchical RCU implementation.
+[    0.000000] 	RCU restricting CPUs from NR_CPUS=2 to nr_cpu_ids=1.
+[    0.000000] RCU: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    0.000000] NR_IRQS: 256
+[    0.000000] CPU frequency 333.34 MHz
+[    0.000000] clocksource: MIPS: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 11467492269 ns
+[    0.000186] sched_clock: 32 bits at 166MHz, resolution 5ns, wraps every 12884823037ns
+[    0.004050] Console: colour dummy device 80x25
+[    0.005097] Calibrating delay loop... 2177.43 BogoMIPS (lpj=10887168)
+[    0.101836] pid_max: default: 32768 minimum: 301
+[    0.102816] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes)
+[    0.103031] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes)
+[    0.124958] Hierarchical SRCU implementation.
+[    0.128195] smp: Bringing up secondary CPUs ...
+[    0.128413] smp: Brought up 1 node, 1 CPU
+[    0.137796] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+[    0.138180] futex hash table entries: 256 (order: 2, 16384 bytes)
+[    0.150611] NET: Registered protocol family 16
+[    0.155869] FPU Affinity set after 43540 emulations
+[    0.178979] SCSI subsystem initialized
+[    0.179988] libata version 3.00 loaded.
+[    0.181356] PCI host bridge to bus 0000:00
+[    0.181934] pci_bus 0000:00: root bus resource [mem 0x10000000-0x17ffffff]
+[    0.182208] pci_bus 0000:00: root bus resource [io  0x1000-0x1fffff]
+[    0.182461] pci_bus 0000:00: root bus resource [??? 0x00000000 flags 0x0]
+[    0.182716] pci_bus 0000:00: No busn resource found for root bus, will use [bus 00-ff]
+[    0.184659] pci 0000:00:00.0: [11ab:4620] type 00 class 0x060000
+[    0.185646] pci 0000:00:00.0: [Firmware Bug]: reg 0x14: invalid BAR (can't size)
+[    0.185879] pci 0000:00:00.0: [Firmware Bug]: reg 0x18: invalid BAR (can't size)
+[    0.186093] pci 0000:00:00.0: [Firmware Bug]: reg 0x1c: invalid BAR (can't size)
+[    0.186318] pci 0000:00:00.0: [Firmware Bug]: reg 0x20: invalid BAR (can't size)
+[    0.186558] pci 0000:00:00.0: [Firmware Bug]: reg 0x24: invalid BAR (can't size)
+[    0.187949] pci 0000:00:0a.0: [8086:7110] type 00 class 0x060100
+[    0.188621] pci 0000:00:0a.1: [8086:7111] type 00 class 0x010180
+[    0.189017] pci 0000:00:0a.1: reg 0x20: [io  0x0000-0x000f]
+[    0.189274] pci 0000:00:0a.1: legacy IDE quirk: reg 0x10: [io  0x01f0-0x01f7]
+[    0.189495] pci 0000:00:0a.1: legacy IDE quirk: reg 0x14: [io  0x03f6]
+[    0.189704] pci 0000:00:0a.1: legacy IDE quirk: reg 0x18: [io  0x0170-0x0177]
+[    0.189922] pci 0000:00:0a.1: legacy IDE quirk: reg 0x1c: [io  0x0376]
+[    0.190317] pci 0000:00:0a.2: [8086:7112] type 00 class 0x0c0300
+[    0.190537] pci 0000:00:0a.2: reg 0x20: [io  0x0000-0x001f]
+[    0.190828] pci 0000:00:0a.3: [8086:7113] type 00 class 0x068000
+[    0.191571] pci 0000:00:0a.3: quirk: [io  0x1000-0x103f] claimed by PIIX4 ACPI
+[    0.191822] pci 0000:00:0a.3: quirk: [io  0x1100-0x110f] claimed by PIIX4 SMB
+[    0.192306] pci 0000:00:12.0: [1013:00b8] type 00 class 0x030000
+[    0.192530] pci 0000:00:12.0: reg 0x10: [mem 0x00000000-0x01ffffff pref]
+[    0.192732] pci 0000:00:12.0: reg 0x14: [mem 0x00000000-0x00000fff]
+[    0.192936] pci 0000:00:12.0: reg 0x30: [mem 0x00000000-0x0000ffff pref]
+[    0.193442] pci 0000:00:13.0: [8086:100e] type 00 class 0x020000
+[    0.193663] pci 0000:00:13.0: reg 0x10: [mem 0x00000000-0x0001ffff]
+[    0.193852] pci 0000:00:13.0: reg 0x14: [io  0x0000-0x003f]
+[    0.194039] pci 0000:00:13.0: reg 0x30: [mem 0x00000000-0x0003ffff pref]
+[    0.194629] pci_bus 0000:00: busn_res: [bus 00-ff] end is updated to 00
+[    0.195860] pci 0000:00:12.0: BAR 0: assigned [mem 0x10000000-0x11ffffff pref]
+[    0.196260] pci 0000:00:13.0: BAR 6: assigned [mem 0x12000000-0x1203ffff pref]
+[    0.196535] pci 0000:00:13.0: BAR 0: assigned [mem 0x12040000-0x1205ffff]
+[    0.196740] pci 0000:00:12.0: BAR 6: assigned [mem 0x12060000-0x1206ffff pref]
+[    0.196953] pci 0000:00:12.0: BAR 1: assigned [mem 0x12070000-0x12070fff]
+[    0.197196] pci 0000:00:13.0: BAR 1: assigned [io  0x1040-0x107f]
+[    0.197395] pci 0000:00:0a.2: BAR 4: assigned [io  0x1080-0x109f]
+[    0.197576] pci 0000:00:0a.1: BAR 4: assigned [io  0x10a0-0x10af]
+[    0.207680] clocksource: Switched to clocksource MIPS
+[    0.208387] VFS: Disk quotas dquot_6.6.0
+[    0.208638] VFS: Dquot-cache hash table entries: 1024 (order 0, 4096 bytes)
+[    0.215650] NET: Registered protocol family 2
+[    0.221338] TCP established hash table entries: 2048 (order: 1, 8192 bytes)
+[    0.221688] TCP bind hash table entries: 2048 (order: 2, 16384 bytes)
+[    0.221969] TCP: Hash tables configured (established 2048 bind 2048)
+[    0.223638] UDP hash table entries: 256 (order: 1, 8192 bytes)
+[    0.223967] UDP-Lite hash table entries: 256 (order: 1, 8192 bytes)
+[    0.225398] NET: Registered protocol family 1
+[    0.226652] PCI: Enabling device 0000:00:0a.2 (0000 -> 0001)
+[    0.227636] PCI: CLS 0 bytes, default 16
+[    0.231750] Crashlog allocated RAM at address 0x3f00000
+[    0.238941] workingset: timestamp_bits=30 max_order=16 bucket_order=0
+[    0.243991] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.244310] jffs2: version 2.2 (NAND) (SUMMARY) (LZMA) (RTIME) (CMODE_PRIORITY) (c) 2001-2006 Red Hat, Inc.
+[    0.253462] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 252)
+[    0.253823] io scheduler noop registered
+[    0.254026] io scheduler deadline registered (default)
+[    0.255454] Serial: 8250/16550 driver, 16 ports, IRQ sharing enabled
+[    0.259492] console [ttyS0] disabled
+[    0.284305] serial8250.0: ttyS0 at I/O 0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+[    0.285665] console [ttyS0] enabled
+[    0.285665] console [ttyS0] enabled
+[    0.286109] bootconsole [uart8250] disabled
+[    0.286109] bootconsole [uart8250] disabled
+[    0.307125] serial8250.0: ttyS1 at I/O 0x2f8 (irq = 3, base_baud = 115200) is a 16550A
+[    0.331716] brd: module loaded
+[    0.332648] ata_piix 0000:00:0a.1: version 2.13
+[    0.333091] PCI: Enabling device 0000:00:0a.1 (0000 -> 0001)
+[    0.340697] scsi host0: ata_piix
+[    0.341717] scsi host1: ata_piix
+[    0.342105] ata1: PATA max UDMA/33 cmd 0x1f0 ctl 0x3f6 bmdma 0x10a0 irq 14
+[    0.342352] ata2: PATA max UDMA/33 cmd 0x170 ctl 0x376 bmdma 0x10a8 irq 15
+[    0.346578] 1e000000.flash: Found 1 x32 devices at 0x0 in 32-bit bank. Manufacturer ID 0x000000 Chip ID 0x000000
+[    0.347297] Intel/Sharp Extended Query Table at 0x0031
+[    0.348369] Using buffer write method
+[    0.348820] erase region 0: offset=0x0,size=0x10000,blocks=64
+[    0.356071] 3 fixed-partitions partitions found on MTD device 1e000000.flash
+[    0.356341] Creating 3 MTD partitions on "1e000000.flash":
+[    0.357013] 0x000000000000-0x000000100000 : "YAMON"
+[    0.363687] 0x000000100000-0x0000003e0000 : "User FS"
+[    0.365525] 0x0000003e0000-0x000000400000 : "Board Config"
+[    0.366917] mousedev: PS/2 mouse device common for all mice
+[    0.369671] rtc_cmos 70.rtc: rtc core: registered rtc_cmos as rtc0
+[    0.370116] rtc_cmos 70.rtc: alarms up to one day, 242 bytes nvram
+[    0.371532] NET: Registered protocol family 10
+[    0.378877] Segment Routing with IPv6
+[    0.379345] NET: Registered protocol family 17
+[    0.380007] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[    0.380414] 8021q: 802.1Q VLAN Support v1.8
+[    0.385437] rtc_cmos 70.rtc: setting system clock to 2026-12-29 03:07:35 UTC (1798513655)
+[    0.525542] ata1.01: NODEV after polling detection
+[    0.527472] ata1.00: ATA-7: QEMU HARDDISK, 2.5+, max UDMA/100
+[    0.527670] ata1.00: 344064 sectors, multi 16: LBA48 
+[    0.529449] ata1.00: configured for UDMA/33
+[    0.537710] ata2.01: NODEV after polling detection
+[    0.538188] ata2.00: ATAPI: QEMU DVD-ROM, 2.5+, max UDMA/100
+[    0.538658] ata2.00: configured for UDMA/33
+[    0.540825] scsi 0:0:0:0: Direct-Access     ATA      QEMU HARDDISK    2.5+ PQ: 0 ANSI: 5
+[    0.545523] scsi 1:0:0:0: CD-ROM            QEMU     QEMU DVD-ROM     2.5+ PQ: 0 ANSI: 5
+[    0.548476] sd 0:0:0:0: [sda] 344064 512-byte logical blocks: (176 MB/168 MiB)
+[    0.549873] sd 0:0:0:0: [sda] Write Protect is off
+[    0.550166] sd 0:0:0:0: [sda] Mode Sense: 00 3a 00 00
+[    0.550702] sd 0:0:0:0: [sda] Write cache: enabled, read cache: enabled, doesn't support DPO or FUA
+[    0.557630] sd 0:0:0:0: [sda] Attached SCSI disk
+[    0.564583] EXT4-fs (sda): mounting ext2 file system using the ext4 subsystem
+[    0.579288] EXT4-fs (sda): mounted filesystem without journal. Opts: (null)
+[    0.580715] VFS: Mounted root (ext2 filesystem) on device 8:0.
+[    0.620099] Freeing unused kernel memory: 248K
+[    0.620299] This architecture does not have kernel memory protection.
+[    0.627440] spurious 8259A interrupt: IRQ7.
+[    0.704082] init: Console is alive
+[    0.774364] random: fast init done
+[    0.823311] kmodloader: loading kernel modules from /etc/modules-boot.d/*
+[    0.824702] kmodloader: done loading kernel modules from /etc/modules-boot.d/*
+[    0.834532] init: - preinit -
+[    1.158621] mount_root: mounting /dev/root
+[    1.160522] EXT4-fs (sda): re-mounted. Opts: (null)
+[    1.161235] mount_root: loading kmods from internal overlay
+[    1.224540] kmodloader: loading kernel modules from //etc/modules-boot.d/*
+[    1.225378] kmodloader: done loading kernel modules from //etc/modules-boot.d/*
+[    1.278811] block: attempting to load /etc/config/fstab
+[    1.280290] block: unable to load configuration (fstab: Entry not found)
+[    1.280613] block: no usable configuration
+[    1.285662] urandom-seed: Seed file not found (/etc/urandom.seed)
+[    1.357118] procd: - early -
+[    1.984857] procd: - ubus -
+[    2.055192] random: ubusd: uninitialized urandom read (4 bytes read)
+[    2.144091] random: ubusd: uninitialized urandom read (4 bytes read)
+[    2.151707] random: ubusd: uninitialized urandom read (4 bytes read)
+[    2.158730] procd: - init -
+Please press Enter to activate this console.
+[    3.128922] kmodloader: loading kernel modules from /etc/modules.d/*
+[    3.196716] kmodloader: done loading kernel modules from /etc/modules.d/*
+mount -t proc proc /proc
+mkdir -p /var/run /var/log/nginx /var/lib/nginx /var/tmp /tmp
+/sbin/ifconfig lo 127.0.0.1 netmask 255.0.0.0 up
+sed -i 's#access_log /dev/null;#access_log /tmp/nginx-access.log;#' /etc/nginx/nginx.conf
+sed -i 's#error_log /dev/null;#error_log /tmp/nginx-error.log;#' /etc/nginx/nginx.conf
+/etc/init.d/php7-fpm start
+sleep 1
+echo __IOT_EMU_SERVICE_START_BEGIN__
+/etc/init.d/nginx start
+echo __IOT_EMU_SERVICE_START_RC__=$?
+sleep 4
+echo __IOT_EMU_LISTEN_BEGIN__
+cat /proc/net/tcp
+echo __IOT_EMU_LISTEN_END__
+echo __IOT_EMU_PROCESS_BEGIN__
+pids="$(pidof nginx 2>/dev/null || true)"
+echo __IOT_EMU_PID__=$pids
+for pid in $pids; do
+  cmd="$(tr '\000' ' ' < /proc/$pid/cmdline 2>/dev/null || true)"
+  echo "__IOT_EMU_PROC__=$pid $cmd"
+done
+echo __IOT_EMU_PROCESS_END__
+echo __IOT_EMU_REQUEST_BEGIN__
+/usr/bin/wget -S -T 5 -O /tmp/emu-http-body http://127.0.0.1/ 2>/tmp/emu-http-headers
+echo __IOT_EMU_REQUEST_RC__=$?
+echo __IOT_EMU_RESPONSE_HEADERS_BEGIN__
+cat /tmp/emu-http-headers
+echo __IOT_EMU_RESPONSE_HEADERS_END__
+echo __IOT_EMU_RESPONSE_BODY_BEGIN__
+cat /tmp/emu-http-body
+echo __IOT_EMU_RESPONSE_BODY_END__
+echo __IOT_EMU_ACCESS_LOG_BEGIN__
+cat /tmp/nginx-access.log 2>/dev/null || true
+echo __IOT_EMU_ACCESS_LOG_END__
+echo __IOT_EMU_DONE__
+
+
+BusyBox v1.30.1 () built-in shell (ash)
+
+/ # mkdir -p /var/run /var/log/nginx /var/lib/nginx /var/tmp /tmp
+/ # /sbin/ifconfig lo 127.0.0.1 netmask 255.0.0.0 up
+/ # sed -i 's#access_log /dev/null;#access_log /tmp/nginx-access.log;#' /etc/ngi
+nx/nginx.conf
+/ # sed -i 's#error_log /dev/null;#error_log /tmp/nginx-error.log;#' /etc/nginx/
+nginx.conf
+/ # /etc/init.d/php7-fpm start
+/ # sleep 1
+/ # echo __IOT_EMU_SERVICE_START_BEGIN__
+__IOT_EMU_SERVICE_START_BEGIN__
+/ # /etc/init.d/nginx start
+/ # echo __IOT_EMU_SERVICE_START_RC__=$?
+__IOT_EMU_SERVICE_START_RC__=0
+/ # sleep 4
+[    9.928057] random: crng init done
+[    9.928427] random: 7 urandom warning(s) missed due to ratelimiting
+/ # echo __IOT_EMU_LISTEN_BEGIN__
+__IOT_EMU_LISTEN_BEGIN__
+/ # cat /proc/net/tcp
+  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode                                                     
+   0: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 779 1 8fd48000 100 0 0 10 0                               
+   1: 7F000001:0035 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1176 1 8fd48c80 100 0 0 10 0                              
+   2: 00000000:05BF 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 780 1 8fd48640 100 0 0 10 0                               
+/ # echo __IOT_EMU_LISTEN_END__
+__IOT_EMU_LISTEN_END__
+/ # echo __IOT_EMU_PROCESS_BEGIN__
+__IOT_EMU_PROCESS_BEGIN__
+/ # pids="$(pidof nginx 2>/dev/null || true)"
+/ # echo __IOT_EMU_PID__=$pids
+__IOT_EMU_PID__=1273 1262
+/ # for pid in $pids; do
+>   cmd="$(tr '\000' ' ' < /proc/$pid/cmdline 2>/dev/null || true)"
+>   echo "__IOT_EMU_PROC__=$pid $cmd"
+> done
+__IOT_EMU_PROC__=1273 nginx: worker process                                   
+__IOT_EMU_PROC__=1262 nginx: master process /usr/sbin/nginx -c /etc/nginx/nginx.conf -g daemon off;
+/ # echo __IOT_EMU_PROCESS_END__
+__IOT_EMU_PROCESS_END__
+/ # echo __IOT_EMU_REQUEST_BEGIN__
+__IOT_EMU_REQUEST_BEGIN__
+/ # /usr/bin/wget -S -T 5 -O /tmp/emu-http-body http://127.0.0.1/ 2>/tmp/emu-htt
+p-headers
+/ # echo __IOT_EMU_REQUEST_RC__=$?
+__IOT_EMU_REQUEST_RC__=0
+/ # echo __IOT_EMU_RESPONSE_HEADERS_BEGIN__
+__IOT_EMU_RESPONSE_HEADERS_BEGIN__
+/ # cat /tmp/emu-http-headers
+--2026-12-29 03:07:47--  http://127.0.0.1/
+Connecting to 127.0.0.1:80... connected.
+HTTP request sent, awaiting response... 
+  HTTP/1.1 200 OK
+  Server: nginx/1.17.7
+  Date: Tue, 29 Dec 2026 03:07:47 GMT
+  Content-Type: text/html; charset=UTF-8
+  Transfer-Encoding: chunked
+  Connection: keep-alive
+  Vary: Accept-Encoding
+  X-Powered-By: PHP/7.2.28
+Length: unspecified [text/html]
+Saving to: '/tmp/emu-http-body'
+
+     0K                                                        0.00 =0s
+
+2026-12-29 03:07:47 (0.00 B/s) - '/tmp/emu-http-body' saved [0]
+
+/ # echo __IOT_EMU_RESPONSE_HEADERS_END__
+__IOT_EMU_RESPONSE_HEADERS_END__
+/ # echo __IOT_EMU_RESPONSE_BODY_BEGIN__
+__IOT_EMU_RESPONSE_BODY_BEGIN__
+/ # cat /tmp/emu-http-body
+/ # echo __IOT_EMU_RESPONSE_BODY_END__
+__IOT_EMU_RESPONSE_BODY_END__
+/ # echo __IOT_EMU_ACCESS_LOG_BEGIN__
+__IOT_EMU_ACCESS_LOG_BEGIN__
+/ # cat /tmp/nginx-access.log 2>/dev/null || true
+127.0.0.1 - - [29/Dec/2026:03:07:47 +0000] "GET / HTTP/1.1" 200 5 "-" "Wget/1.20.3 (linux-gnu)"
+/ # echo __IOT_EMU_ACCESS_LOG_END__
+__IOT_EMU_ACCESS_LOG_END__
+/ # echo __IOT_EMU_DONE__
+__IOT_EMU_DONE__
+/ # 

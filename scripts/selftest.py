@@ -3461,6 +3461,13 @@ sys.exit(0)
           and (res_panic.get("emulation_id") != res_part.get("emulation_id")),
           f"{res_ok.get('emulation_id')} / {res_panic.get('emulation_id')}")
 
+    SERVICE_SELFTEST = os.path.join(HERE, "emu_service_selftest.py")
+    rr_service = run([SERVICE_SELFTEST])
+    check("emu_service_selftest：服务级运行记录与黑板回写",
+          rr_service.returncode == 0
+          and "[emu_service_selftest]" in rr_service.stdout,
+          f"rc={rr_service.returncode} out={rr_service.stdout[-180:]}")
+
     print("\n[25/40] adapter_qiling.py — 计划、事件过滤、证据归一化与黑板导入")
     ADAPTERQ = os.path.join(HERE, "adapter_qiling.py")
     q25 = os.path.join(base, "qiling25")

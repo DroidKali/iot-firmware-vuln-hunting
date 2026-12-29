@@ -54,7 +54,10 @@ try:
     from contracts import summarize as _contract_summary
     from contracts import validate_board_state as _validate_board_state
     from contracts import validate_emba_import as _validate_emba_import
+    from contracts import validate_emulation_run_record as _validate_emulation_run_record
+    from contracts import validate_emulation_service_import as _validate_service_import
     from contracts import validate_qiling_import as _validate_qiling_import
+    import emulation_record as _emulation_record
 except Exception as exc:  # pragma: no cover
     raise SystemExit(f"无法加载同目录模块：{exc}")
 
@@ -902,6 +905,81 @@ class BoardStore:
                 "by_type": by_type,
                 "status": doc.get("status")}
 
+    # ── 服务级运行记录回写 ────────────────────────────────────────────────
+    def _check_emulation_record(self, path: str) -> Dict[str, Any]:
+        doc = _read_json(path)
+        if not isinstance(doc, dict):
+            raise StoreError("EMULATION_RECORD_INVALID",
+                             f"{path}: 顶层必须是对象")
+        errors = _validate_emulation_run_record(doc)
+        if errors:
+            raise StoreError("EMULATION_RECORD_INVALID",
+                             f"{path}: " + _contract_summary(errors))
+        if doc.get("status") == "NOT_RUN":
+            raise StoreError("EMULATION_RECORD_NOT_RUN",
+                             "模板或 NOT_RUN 记录不能回写黑板")
+        if doc.get("run_id") != self.state["run_id"]:
+            raise StoreError("RUN_MISMATCH",
+                             "运行记录 run_id 与黑板不一致")
+        fw = ((doc.get("firmware") or {}).get("sha256") or "").lower()
+        if fw != str(self.state["firmware_sha256"]).lower():
+            raise StoreError("FIRMWARE_MISMATCH",
+                             "运行记录 firmware.sha256 与黑板不一致")
+        intent_id = doc.get("intent_id")
+        if not any(isinstance(row, dict)
+                   and row.get("intent_id") == intent_id
+                   for row in self.state.get("intents") or []):
+            raise StoreError("EMULATION_INTENT_MISSING",
+                             f"运行记录绑定的 Intent 不在黑板：{intent_id}")
+        try:
+            bundle = _emulation_record.build_import(doc, path)
+        except _emulation_record.MaterializeError as exc:
+            raw = str(exc)
+            code = raw.split("：", 1)[0].split(":", 1)[0]
+            raise StoreError(code or "EMULATION_RECORD_INVALID", raw) from exc
+        bundle_errors = _validate_service_import(bundle)
+        if bundle_errors:
+            raise StoreError("EMULATION_IMPORT_INVALID",
+                             _contract_summary(bundle_errors))
+        return bundle
+
+    def _import_emulation_record(
+            self, path: str,
+            bundle: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        bundle = bundle if bundle is not None else self._check_emulation_record(path)
+        ev_added = ev_dup = 0
+        for row in bundle.get("evidence") or []:
+            res = self.record_evidence(row)
+            if res.get("duplicate"):
+                ev_dup += 1
+            else:
+                ev_added += 1
+        fact_added = fact_dup = 0
+        by_type: Dict[str, int] = {}
+        for row in bundle.get("facts") or []:
+            res = self.record_fact(row)
+            typ = str(row.get("type"))
+            by_type[typ] = by_type.get(typ, 0) + 1
+            if res.get("duplicate"):
+                fact_dup += 1
+            else:
+                fact_added += 1
+        result = bundle.get("result") or {}
+        emu = self.record_emulation(result)
+        return {
+            "input": {"evidence": len(bundle.get("evidence") or []),
+                      "facts": len(bundle.get("facts") or []),
+                      "result": 1},
+            "evidence": {"added": ev_added, "duplicates": ev_dup},
+            "facts": {"added": fact_added, "duplicates": fact_dup},
+            "result": {"emulation_id": result.get("emulation_id"),
+                       "status": result.get("status"),
+                       "duplicate": bool(emu.get("duplicate"))},
+            "capability_level": bundle.get("capability_level"),
+            "by_type": by_type,
+            "status": bundle.get("status"),
+        }
+
     def _load_candidates(self, path: str) -> List[Dict[str, Any]]:
         """读取候选：兼容 JSONL 逐行、envelope、裸数组与单个对象。
 
@@ -973,13 +1051,16 @@ class BoardStore:
                          stages: Optional[str] = None,
                          candidates: Optional[str] = None,
                          emba: Optional[str] = None,
-                         qiling: Optional[str] = None) -> Dict[str, Any]:
+                         qiling: Optional[str] = None,
+                         emulation_record: Optional[str] = None) -> Dict[str, Any]:
         report: Dict[str, Any] = {"schema": "board-import/1.0",
                                   "workspace": self.workspace, "items": {}}
         # 先解析最容易出错的输入，避免「导入一半才报错」留下半份状态。
         cand_rows = self._load_candidates(candidates) if candidates else None
         emba_doc = self._check_emba(emba) if emba else None
         qiling_doc = self._check_qiling(qiling) if qiling else None
+        emulation_bundle = (self._check_emulation_record(emulation_record)
+                            if emulation_record else None)
         if manifest:
             report["items"]["manifest"] = self._import_manifest(manifest)
         if layer1:
@@ -992,6 +1073,9 @@ class BoardStore:
             report["items"]["emba"] = self._import_emba(emba, emba_doc)
         if qiling:
             report["items"]["qiling"] = self._import_qiling(qiling, qiling_doc)
+        if emulation_record:
+            report["items"]["emulation_record"] = self._import_emulation_record(
+                emulation_record, emulation_bundle)
         report["summary"] = self.summary()
         return report
 
@@ -1022,6 +1106,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--candidates")
     p.add_argument("--emba", help="adapter_emba.py 输出的 emba-import/1.0")
     p.add_argument("--qiling", help="adapter_qiling.py 输出的 qiling-import/1.0")
+    p.add_argument("--emulation-record",
+                   help="emu_service.py 输出的 emulation-run-record/1.0")
 
     p = sub.add_parser("add", help="追加一条记录")
     p.add_argument("--workspace", required=True)
@@ -1090,7 +1176,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.cmd == "import":
             report = store.import_artifacts(args.manifest, args.layer1,
                                             args.stages, args.candidates,
-                                            args.emba, args.qiling)
+                                            args.emba, args.qiling,
+                                            args.emulation_record)
             print(json.dumps(report, ensure_ascii=False, indent=2))
             return 0
         if args.cmd == "add":

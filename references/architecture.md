@@ -105,6 +105,6 @@
 - [GLOSSARY.md](../GLOSSARY.md)：领域术语与权威来源。
 - [docs/adr/](../docs/adr/)：架构决策记录。
 - [docs/audits/2026-12-28-skill-e2e-dryrun.md](../docs/audits/2026-12-28-skill-e2e-dryrun.md)：真实固件 dry-run 评测与成功标准。
-- [references/data-contracts.md](data-contracts.md)：27 种 schema 的字段与约束。
+- [references/data-contracts.md](data-contracts.md)：30 种 schema 的字段与约束。
 - [ROADMAP.md](../ROADMAP.md)：里程碑与当前能力边界。
 - [references/atomic-capabilities.md](atomic-capabilities.md)：54 项原子能力与缺失替代路径。

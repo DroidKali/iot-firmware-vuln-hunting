@@ -150,7 +150,7 @@ strict 默认要求 `--manifest` 与 `--audit-task`，缺任一必需输入都�
 | 需要全局阶段与规则 | 本文件 + [references/phase-workflow.md](references/phase-workflow.md) |
 | 解包、Tier、EALB、审阅清单 | [references/firmware-ingestion.md](references/firmware-ingestion.md) |
 | Layer 1/2/3、污点、入口覆盖 | [references/static-analysis.md](references/static-analysis.md) |
-| 沙箱、QEMU、Qiling、fuzz、L1–L7 | [references/dynamic-analysis.md](references/dynamic-analysis.md) |
+| 沙箱、QEMU/Qiling、服务级 L3/L4、L1–L7 | [references/dynamic-analysis.md](references/dynamic-analysis.md) |
 | 覆盖判据、G1–G7、档位 | [references/coverage-gate.md](references/coverage-gate.md) |
 | 黑板事件、状态机、租约 | [references/blackboard.md](references/blackboard.md)、[references/scheduler.md](references/scheduler.md) |
 | 证据判据、产物验证 | [references/evidence-contracts.md](references/evidence-contracts.md) |

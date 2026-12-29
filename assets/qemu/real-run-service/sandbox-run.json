@@ -1,0 +1,156 @@
+{
+  "schema": "sandbox-run/1.1",
+  "tool": "sandbox_run.py",
+  "version": "1.1",
+  "mode": "sandbox",
+  "host_fallback": false,
+  "check_only": false,
+  "image": "iot-fw/qemu:latest",
+  "runtime": {
+    "name": "docker",
+    "version": "29.10.2",
+    "available": true,
+    "path": "/usr/bin/docker",
+    "probe": "ok",
+    "requested": "auto",
+    "argv": [
+      "/usr/bin/docker"
+    ],
+    "tried": [
+      {
+        "name": "docker",
+        "path": "/usr/bin/docker",
+        "version": "29.10.2",
+        "available": true,
+        "probe": "ok",
+        "argv": [
+          "/usr/bin/docker"
+        ]
+      }
+    ]
+  },
+  "command": [
+    "/usr/bin/docker",
+    "run",
+    "--rm",
+    "--name",
+    "iotfw-sandbox-bef79122c1a4",
+    "--network",
+    "none",
+    "--read-only",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
+    "--user",
+    "65534:65534",
+    "--memory",
+    "512m",
+    "--cpus",
+    "1",
+    "--pids-limit",
+    "128",
+    "--tmpfs",
+    "/tmp:rw,noexec,nosuid,size=64m",
+    "--tmpfs",
+    "/var/tmp:rw,noexec,nosuid,size=64m",
+    "-e",
+    "TMPDIR=/tmp",
+    "-v",
+    "/root/iot-m4/fw:/firmware:ro",
+    "-v",
+    "/root/iot-m4/service/final-run:/out:rw",
+    "--workdir",
+    "/out",
+    "--entrypoint",
+    "/bin/sh",
+    "iot-fw/qemu:latest",
+    "-c",
+    "(sleep 8; printf %s 'mount -t proc proc /proc\nmkdir -p /var/run /var/log/nginx /var/lib/nginx /var/tmp /tmp\n/sbin/ifconfig lo 127.0.0.1 netmask 255.0.0.0 up\nsed -i '\"'\"'s#access_log /dev/null;#access_log /tmp/nginx-access.log;#'\"'\"' /etc/nginx/nginx.conf\nsed -i '\"'\"'s#error_log /dev/null;#error_log /tmp/nginx-error.log;#'\"'\"' /etc/nginx/nginx.conf\n/etc/init.d/php7-fpm start\nsleep 1\necho __IOT_EMU_SERVICE_START_BEGIN__\n/etc/init.d/nginx start\necho __IOT_EMU_SERVICE_START_RC__=$?\nsleep 4\necho __IOT_EMU_LISTEN_BEGIN__\ncat /proc/net/tcp\necho __IOT_EMU_LISTEN_END__\necho __IOT_EMU_PROCESS_BEGIN__\npids=\"$(pidof nginx 2>/dev/null || true)\"\necho __IOT_EMU_PID__=$pids\nfor pid in $pids; do\n  cmd=\"$(tr '\"'\"'\\000'\"'\"' '\"'\"' '\"'\"' < /proc/$pid/cmdline 2>/dev/null || true)\"\n  echo \"__IOT_EMU_PROC__=$pid $cmd\"\ndone\necho __IOT_EMU_PROCESS_END__\necho __IOT_EMU_REQUEST_BEGIN__\n/usr/bin/wget -S -T 5 -O /tmp/emu-http-body http://127.0.0.1/ 2>/tmp/emu-http-headers\necho __IOT_EMU_REQUEST_RC__=$?\necho __IOT_EMU_RESPONSE_HEADERS_BEGIN__\ncat /tmp/emu-http-headers\necho __IOT_EMU_RESPONSE_HEADERS_END__\necho __IOT_EMU_RESPONSE_BODY_BEGIN__\ncat /tmp/emu-http-body\necho __IOT_EMU_RESPONSE_BODY_END__\necho __IOT_EMU_ACCESS_LOG_BEGIN__\ncat /tmp/nginx-access.log 2>/dev/null || true\necho __IOT_EMU_ACCESS_LOG_END__\necho __IOT_EMU_DONE__\n'; sleep 2) | timeout 26 qemu-system-mips -M malta -cpu 24Kc -m 512m -smp 1 -kernel /firmware/openwrt-19.07.2-malta-be-vmlinux.elf -drive if=ide,file=/firmware/rootfs-service9.img,format=raw -append 'root=/dev/sda rw console=ttyS0,115200 init=/sbin/init ignore_loglevel panic=5' -netdev user,id=n0 -device e1000,netdev=n0 -display none -monitor none -serial stdio -no-reboot -snapshot > /out/serial.log 2> /out/qemu.stderr"
+  ],
+  "mounts": {
+    "firmware": {
+      "path": "/root/iot-m4/fw",
+      "sha256": "d8444226a4c5d5dcab347f63b185b2c2d88e296745b1246cc0433cdc4dca3dae",
+      "read_only": true,
+      "target": "/firmware"
+    },
+    "out": {
+      "path": "/root/iot-m4/service/final-run",
+      "read_only": false,
+      "target": "/out"
+    }
+  },
+  "policy": {
+    "network": "none",
+    "network_requested": "none",
+    "read_only_rootfs": true,
+    "cap_drop": "ALL",
+    "no_new_privileges": true,
+    "user": "65534:65534",
+    "memory": "512m",
+    "cpus": "1",
+    "pids_limit": 128,
+    "tmpfs": "/tmp:rw,noexec,nosuid,size=64m",
+    "tmpfs_var": "/var/tmp:rw,noexec,nosuid,size=64m",
+    "timeout_s": 28,
+    "host_execution": "forbidden"
+  },
+  "admission": {
+    "decision": "admitted",
+    "code": null,
+    "message": null,
+    "policy": {
+      "schema": "sandbox-policy/1.0",
+      "max_concurrency": 1,
+      "queue_timeout_s": 300,
+      "max_total_seconds": 1800,
+      "max_timeout_s": 300,
+      "max_memory_mb": 1024,
+      "max_cpus": 2.0,
+      "max_pids": 256,
+      "allowed_images": null,
+      "allow_host": true
+    },
+    "policy_sha256": "3b7ec7f137c87d14d3dd467c7780a481473b9f7eaafa81289765e81238541960",
+    "policy_source": "defaults",
+    "request": {
+      "mode": "sandbox",
+      "timeout": 28,
+      "memory": "512m",
+      "cpus": "1",
+      "pids": 128,
+      "image": "iot-fw/qemu:latest"
+    },
+    "slots": {
+      "limit": 1,
+      "slot": 0,
+      "wait_s": 0.0,
+      "queued": false,
+      "state_dir": "/tmp/iot-firmware-sandbox-0"
+    },
+    "budget": {
+      "limit_s": 1800.0,
+      "used_s": 0.028,
+      "remaining_s": 1799.972
+    }
+  },
+  "started_at": "2026-12-29T03:07:30Z",
+  "finished_at": "2026-12-29T03:08:00Z",
+  "duration_s": 30.375,
+  "exit_code": null,
+  "timed_out": true,
+  "stdout_bytes": 0,
+  "stderr_bytes": 0,
+  "stdout_head": "",
+  "stderr_head": "",
+  "ok": false,
+  "notes": [
+    "输出目录 /root/iot-m4/service/final-run 已 chmod 0700 并 chown 65534:65534，执行后恢复",
+    "固件目录含符号链接 3139 个，已跳过（不跟随、不计入清单哈希）",
+    "固件目录含非普通文件 8 个，已跳过（不计入清单哈希）",
+    "固件清单哈希覆盖 15351 个文件（按相对路径排序）",
+    "容器不注入任何宿主机环境变量（无凭据）；容器以 uid 65534:65534 运行，输出目录不放宽 other 权限，写入失败仍会如实记录 exit_code",
+    "超时后删除容器 iotfw-sandbox-bef79122c1a4 失败（exit=1）：请手工执行 /usr/bin/docker rm -f iotfw-sandbox-bef79122c1a4",
+    "命令超过 28.0s 未结束，已被 kill（退出码 124）",
+    "输出目录权限已恢复：/root/iot-m4/service/final-run"
+  ]
+}

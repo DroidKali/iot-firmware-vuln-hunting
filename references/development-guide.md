@@ -33,7 +33,7 @@
 
 ## 3. 契约
 
-[contracts.py](../scripts/contracts.py) 是 schema 权威，当前 27 种。新增字段或对象时：
+[contracts.py](../scripts/contracts.py) 是 schema 权威，当前 30 种。新增字段或对象时：
 
 1. 先改 [contracts.py](../scripts/contracts.py) 的 VALIDATORS 与 validate_*；
 2. 更新 [data-contracts.md](data-contracts.md)；

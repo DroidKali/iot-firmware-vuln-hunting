@@ -4,10 +4,11 @@
 
 为什么需要它
 ------------
-本 skill 的判定链路里有 27 种 schema：FirmwareManifest / AuditTask / Candidate /
+本 skill 的判定链路里有 30 种 schema：FirmwareManifest / AuditTask / Candidate /
 Finding / Evidence / GateResult / AuditStages / ScanWaiver / SandboxRun /
 BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent /
-QilingImport，黑板层的 Fact / Intent / Hint / EmulationResult / BoardState /
+QilingImport，服务级的 ServiceEmulationCase / EmulationRunRecord /
+EmulationServiceImport，黑板层的 Fact / Intent / Hint / EmulationResult / BoardState /
 BoardEvent，M7 调度层的 SchedulerRules / SchedulerResult，Phase 0 的
 ToolIndex，以及 M11 交付门禁的 DeliveryRecord / ReportLintRun /
 DeliveryPackageCheck。它们此前散落在各自的脚本输出里，字段名、必填项、枚举值、
@@ -53,6 +54,9 @@ SUPPORTED: Dict[str, List[str]] = {
     "sandbox-run": ["sandbox-run/1.1", "sandbox-run/1.0"],
     "emba-import": ["emba-import/1.0"],
     "emulation-plan": ["emulation-plan/1.0"],
+    "service-emulation-case": ["service-emulation-case/1.0"],
+    "emulation-run-record": ["emulation-run-record/1.0"],
+    "emulation-service-import": ["emulation-service-import/1.0"],
     # ── 黑板（M1）：事实、意图、提示、仿真结果、快照与事件 ──────────────────
     "fact": ["fact/1.0"],
     "intent": ["intent/1.1", "intent/1.0"],
@@ -1597,6 +1601,371 @@ def validate_emulation_result(obj: Any) -> List[Dict[str, str]]:
     return out
 
 
+def validate_emulation_run_record(obj: Any) -> List[Dict[str, str]]:
+    """服务级运行记录：LLM 可读摘要不能替代可复核的本次执行事实。"""
+    out: List[Dict[str, str]] = []
+    if not _schema(out, obj, "record", "emulation-run-record"):
+        return out
+    _req(out, obj, "record", "run_id", str)
+    _req(out, obj, "record", "intent_id", str)
+    _enum(out, obj, "record", "status",
+          ("SUCCESS", "PARTIAL", "FAILED", "BLOCKED", "TIMED_OUT", "NOT_RUN"))
+    cap = obj.get("capability_level")
+    if not isinstance(cap, int) or isinstance(cap, bool) or not (0 <= cap <= 7):
+        _err(out, "record.capability_level", "BAD_VALUE",
+             "capability_level 必须是 0..7 的整数（0 表示本次未证明任何级别）")
+
+    firmware = obj.get("firmware")
+    if not isinstance(firmware, dict):
+        _err(out, "record.firmware", "MISSING", "缺少 firmware 对象")
+    else:
+        _hex(out, firmware, "record.firmware", "sha256")
+        for key in ("vendor", "model", "version", "source", "authorization"):
+            _req(out, firmware, "record.firmware", key, str)
+
+    backend = obj.get("backend")
+    if not isinstance(backend, dict):
+        _err(out, "record.backend", "MISSING", "缺少 backend 对象")
+    else:
+        for key in ("name", "version", "sandbox"):
+            _req(out, backend, "record.backend", key, str)
+        pol = backend.get("policy_sha256")
+        if pol is not None and (not isinstance(pol, str)
+                                or not HEX64.match(pol.lower())):
+            _err(out, "record.backend.policy_sha256", "BAD_HASH",
+                 "policy_sha256 必须是 64 位十六进制或 null")
+
+    rootfs = obj.get("rootfs")
+    if not isinstance(rootfs, dict):
+        _err(out, "record.rootfs", "MISSING", "缺少 rootfs 对象")
+    else:
+        _req(out, rootfs, "record.rootfs", "path", str)
+        _hex(out, rootfs, "record.rootfs", "sha256")
+        for key in ("distribution", "architecture", "endianness"):
+            _req(out, rootfs, "record.rootfs", key, str)
+
+    target = obj.get("target")
+    if not isinstance(target, dict):
+        _err(out, "record.target", "MISSING", "缺少 target 对象")
+    else:
+        for key in ("service", "binary"):
+            _req(out, target, "record.target", key, str)
+        _hex(out, target, "record.target", "sha256")
+
+    boot = obj.get("boot")
+    if not isinstance(boot, dict):
+        _err(out, "record.boot", "MISSING", "缺少 boot 对象")
+    else:
+        for key in ("kernel", "kernel_sha256", "cmdline", "init"):
+            if key in ("kernel_sha256",):
+                _hex(out, boot, "record.boot", key)
+            else:
+                _req(out, boot, "record.boot", key, str)
+        patches = boot.get("patches")
+        if not isinstance(patches, (str, list)) or not patches:
+            _err(out, "record.boot.patches", "MISSING",
+                 "patches 必须是非空字符串或字符串数组；无补丁写 none")
+        elif isinstance(patches, list) and any(
+                not isinstance(x, str) or not x.strip() for x in patches):
+            _err(out, "record.boot.patches", "BAD_VALUE",
+                 "patches 数组元素必须是非空字符串")
+
+    network = obj.get("network")
+    listen_count = 0
+    if not isinstance(network, dict):
+        _err(out, "record.network", "MISSING", "缺少 network 对象")
+    else:
+        _enum(out, network, "record.network", "mode",
+              ("none", "loopback", "user", "tap"))
+        listens = _list_of_dicts(out, network, "record.network", "listen",
+                                 required=True)
+        listen_count = len(listens)
+        for i, row in enumerate(listens):
+            sub = "record.network.listen[%d]" % i
+            _req(out, row, sub, "proto", str)
+            port = row.get("port")
+            if not isinstance(port, int) or isinstance(port, bool) \
+                    or not (1 <= port <= 65535):
+                _err(out, sub + ".port", "BAD_VALUE",
+                     "监听端口必须是 1..65535 的整数")
+            _req(out, row, sub, "process", str)
+
+    service_start = obj.get("service_start")
+    if not isinstance(service_start, dict):
+        _err(out, "record.service_start", "MISSING", "缺少 service_start 对象")
+    else:
+        _req(out, service_start, "record.service_start", "command", str)
+        pid = service_start.get("pid")
+        if pid is not None and (not isinstance(pid, int)
+                                or isinstance(pid, bool) or pid <= 0):
+            _err(out, "record.service_start.pid", "BAD_VALUE",
+                 "PID 必须是正整数或 null")
+        _req(out, service_start, "record.service_start", "observed_at", str)
+        if service_start.get("stdout_sha256") is not None:
+            _hex(out, service_start, "record.service_start", "stdout_sha256")
+
+    request = obj.get("request")
+    if not isinstance(request, dict):
+        _err(out, "record.request", "MISSING", "缺少 request 对象")
+    else:
+        for key in ("client", "request_id"):
+            _req(out, request, "record.request", key, str)
+        _hex(out, request, "record.request", "payload_sha256")
+        for key in ("method", "path"):
+            if key in request and not isinstance(request[key], str):
+                _err(out, f"record.request.{key}", "BAD_TYPE",
+                     f"{key} 必须是字符串")
+
+    response = obj.get("response")
+    status_code = None
+    if not isinstance(response, dict):
+        _err(out, "record.response", "MISSING", "缺少 response 对象")
+    else:
+        status_code = response.get("status_code")
+        if status_code is not None and (
+                not isinstance(status_code, int) or isinstance(status_code, bool)
+                or not (100 <= status_code <= 599)):
+            _err(out, "record.response.status_code", "BAD_VALUE",
+                 "status_code 必须是 100..599 的整数或 null")
+        if response.get("body_sha256") is not None:
+            _hex(out, response, "record.response", "body_sha256")
+        if response.get("headers_sha256") is not None:
+            _hex(out, response, "record.response", "headers_sha256")
+
+    trace = obj.get("trace")
+    if not isinstance(trace, dict):
+        _err(out, "record.trace", "MISSING", "缺少 trace 对象")
+    else:
+        _req(out, trace, "record.trace", "path", str)
+        _hex(out, trace, "record.trace", "sha256")
+        if not isinstance(trace.get("sink_event_ids"), list) or any(
+                not isinstance(x, str) or not x.strip()
+                for x in trace.get("sink_event_ids") or []):
+            _err(out, "record.trace.sink_event_ids", "BAD_TYPE",
+                 "sink_event_ids 必须是字符串数组")
+
+    observations = obj.get("observations")
+    if not isinstance(observations, dict):
+        _err(out, "record.observations", "MISSING", "缺少 observations 对象")
+    else:
+        _req(out, observations, "record.observations", "expected", str)
+        _req(out, observations, "record.observations", "actual", str)
+
+    failure = obj.get("failure_category")
+    status = obj.get("status")
+    if failure is not None and not isinstance(failure, str):
+        _err(out, "record.failure_category", "BAD_TYPE",
+             "failure_category 必须是字符串或 null")
+    if status in ("FAILED", "BLOCKED", "TIMED_OUT") and not failure:
+        _err(out, "record.failure_category", "MISSING",
+             "失败/阻断/超时必须给出 failure_category")
+
+    artifacts = _list_of_dicts(out, obj, "record", "artifacts", required=True)
+    for i, row in enumerate(artifacts):
+        sub = "record.artifacts[%d]" % i
+        _req(out, row, sub, "path", str)
+        _hex(out, row, sub, "sha256")
+        if row.get("size") is not None and (
+                not isinstance(row["size"], int) or isinstance(row["size"], bool)
+                or row["size"] < 0):
+            _err(out, sub + ".size", "BAD_VALUE",
+                 "size 必须是非负整数")
+    _str_list(out, obj, "record", "reproduction")
+    _str_list(out, obj, "record", "limitations", required=False,
+              allow_empty=True)
+    if obj.get("verified_by") is not None:
+        if not isinstance(obj["verified_by"], dict):
+            _err(out, "record.verified_by", "BAD_TYPE", "verified_by 必须是对象")
+        else:
+            _req(out, obj["verified_by"], "record.verified_by", "reviewer", str)
+            _req(out, obj["verified_by"], "record.verified_by", "reviewed_at", str)
+
+    assessment = obj.get("capability_assessment")
+    if assessment is not None:
+        if not isinstance(assessment, dict):
+            _err(out, "record.capability_assessment", "BAD_TYPE",
+                 "capability_assessment 必须是对象")
+        else:
+            for key in ("verified_before", "verified_by_run", "not_verified"):
+                vals = assessment.get(key)
+                if not isinstance(vals, list) or any(
+                        not isinstance(x, int) or isinstance(x, bool)
+                        or not (0 <= x <= 7) for x in vals or []):
+                    _err(out, f"record.capability_assessment.{key}", "BAD_VALUE",
+                         f"{key} 必须是 0..7 的整数数组")
+            _req(out, assessment, "record.capability_assessment", "basis", str)
+
+    if status == "SUCCESS" and isinstance(cap, int) and cap >= 4:
+        if not listen_count:
+            _err(out, "record.network.listen", "EMPTY",
+                 "达到 L4 的成功记录必须有 guest 内监听项")
+        if status_code is None:
+            _err(out, "record.response.status_code", "MISSING",
+                 "达到 L4 的成功记录必须有响应状态码")
+        if not isinstance(trace, dict) or not trace.get("sink_event_ids"):
+            _err(out, "record.trace.sink_event_ids", "EMPTY",
+                 "达到 L4 的成功记录必须绑定服务处理 Trace 事件")
+    if status == "PARTIAL":
+        lim = obj.get("limitations")
+        if not isinstance(lim, list) or not lim:
+            _err(out, "record.limitations", "MISSING",
+                 "PARTIAL 记录必须列出未覆盖内容")
+    if status not in ("NOT_RUN", "BLOCKED") and not artifacts:
+        _err(out, "record.artifacts", "EMPTY",
+             "非 BLOCKED 运行记录必须保留原始产物")
+    return out
+
+
+def validate_service_emulation_case(obj: Any) -> List[Dict[str, str]]:
+    """服务级运行计划：声明目标、受控请求与预期观察，不证明运行成功。"""
+    out: List[Dict[str, str]] = []
+    if not _schema(out, obj, "case", "service-emulation-case"):
+        return out
+
+    firmware = obj.get("firmware")
+    if not isinstance(firmware, dict):
+        _err(out, "case.firmware", "MISSING", "缺少 firmware 对象")
+    else:
+        for key in ("vendor", "model", "version", "source", "authorization"):
+            _req(out, firmware, "case.firmware", key, str)
+
+    target = obj.get("target")
+    if not isinstance(target, dict):
+        _err(out, "case.target", "MISSING", "缺少 target 对象")
+    else:
+        for key in ("service", "binary", "start_command"):
+            _req(out, target, "case.target", key, str)
+        _hex(out, target, "case.target", "sha256")
+        for key in ("init_script", "process"):
+            if key in target and target[key] is not None \
+                    and not isinstance(target[key], str):
+                _err(out, "case.target." + key, "BAD_TYPE",
+                     key + " 必须是字符串或 null")
+
+    request = obj.get("request")
+    if not isinstance(request, dict):
+        _err(out, "case.request", "MISSING", "缺少 request 对象")
+    else:
+        for key in ("client", "request_id"):
+            _req(out, request, "case.request", key, str)
+        args = request.get("args")
+        if not isinstance(args, list) or any(not isinstance(x, str) for x in args):
+            _err(out, "case.request.args", "BAD_TYPE",
+                 "request.args 必须是字符串数组")
+        for key in ("method", "path", "headers_path", "body_path",
+                    "body_base64"):
+            if key in request and request[key] is not None \
+                    and not isinstance(request[key], str):
+                _err(out, "case.request." + key, "BAD_TYPE",
+                     key + " 必须是字符串或 null")
+
+    expected = obj.get("expected")
+    if not isinstance(expected, dict):
+        _err(out, "case.expected", "MISSING", "缺少 expected 对象")
+    else:
+        port = expected.get("port")
+        if not isinstance(port, int) or isinstance(port, bool) \
+                or not (1 <= port <= 65535):
+            _err(out, "case.expected.port", "BAD_VALUE",
+                 "expected.port 必须是 1..65535 的整数")
+        status = expected.get("status_code")
+        if not isinstance(status, int) or isinstance(status, bool) \
+                or not (100 <= status <= 599):
+            _err(out, "case.expected.status_code", "BAD_VALUE",
+                 "expected.status_code 必须是 100..599 的整数")
+
+    trace = obj.get("trace")
+    if not isinstance(trace, dict):
+        _err(out, "case.trace", "MISSING", "缺少 trace 对象")
+    else:
+        _req(out, trace, "case.trace", "access_log", str)
+
+    for key in ("setup_commands", "patches", "limitations"):
+        value = obj.get(key)
+        if value is not None and (
+                not isinstance(value, list)
+                or any(not isinstance(x, str) or not x.strip() for x in value)):
+            _err(out, "case." + key, "BAD_TYPE",
+                 key + " 必须是非空字符串数组")
+    for key in ("settle_seconds", "boot_wait_seconds"):
+        value = obj.get(key)
+        if value is not None and (
+                not isinstance(value, int) or isinstance(value, bool)
+                or value < 0):
+            _err(out, "case." + key, "BAD_VALUE",
+                 key + " 必须是非负整数")
+
+    capability = obj.get("capability")
+    if capability is not None:
+        if not isinstance(capability, dict):
+            _err(out, "case.capability", "BAD_TYPE", "capability 必须是对象")
+        else:
+            target_cap = capability.get("target")
+            if not isinstance(target_cap, int) or isinstance(target_cap, bool) \
+                    or not (0 <= target_cap <= 7):
+                _err(out, "case.capability.target", "BAD_VALUE",
+                     "capability.target 必须是 0..7 的整数")
+            prior = capability.get("prior_verified")
+            if not isinstance(prior, list) or any(
+                    not isinstance(x, int) or isinstance(x, bool)
+                    or not (1 <= x <= 7) for x in prior):
+                _err(out, "case.capability.prior_verified", "BAD_TYPE",
+                     "prior_verified 必须是 1..7 的整数数组")
+    return out
+
+
+def validate_emulation_service_import(obj: Any) -> List[Dict[str, str]]:
+    """服务运行记录物化出的黑板导入包。"""
+    out: List[Dict[str, str]] = []
+    if not _schema(out, obj, "import", "emulation-service-import"):
+        return out
+    for key in ("record_id", "record_sha256", "run_id", "intent_id"):
+        if key in ("record_sha256",):
+            _hex(out, obj, "import", key)
+        else:
+            _req(out, obj, "import", key, str)
+    _hex(out, obj, "import", "firmware_sha256")
+    _enum(out, obj, "import", "status", EMULATION_STATUSES)
+    cap = obj.get("capability_level")
+    if not isinstance(cap, int) or isinstance(cap, bool) or not (0 <= cap <= 7):
+        _err(out, "import.capability_level", "BAD_VALUE",
+             "capability_level 必须是 0..7 的整数")
+    evidence = _list_of_dicts(out, obj, "import", "evidence", required=True)
+    facts = _list_of_dicts(out, obj, "import", "facts", required=True)
+    if not evidence:
+        _err(out, "import.evidence", "EMPTY", "导入包必须包含证据")
+    if not facts:
+        _err(out, "import.facts", "EMPTY", "导入包必须包含事实")
+    ev_ids = set()
+    for i, row in enumerate(evidence):
+        out.extend(validate_evidence(row, "import.evidence[%d]" % i))
+        if isinstance(row, dict) and row.get("evidence_id"):
+            ev_ids.add(row["evidence_id"])
+    fact_ids = set()
+    for i, row in enumerate(facts):
+        out.extend(validate_fact(row))
+        if isinstance(row, dict) and row.get("fact_id"):
+            if row["fact_id"] in fact_ids:
+                _err(out, "import.facts[%d].fact_id" % i, "DUPLICATE_ID",
+                     "重复的 fact_id")
+            fact_ids.add(row["fact_id"])
+    result = obj.get("result")
+    if not isinstance(result, dict):
+        _err(out, "import.result", "MISSING", "缺少 EmulationResult")
+    else:
+        out.extend(validate_emulation_result(result))
+        refs = result.get("evidence_refs") or []
+        for ref in refs:
+            if ref not in ev_ids:
+                _err(out, "import.result.evidence_refs", "DANGLING_REF",
+                     f"EmulationResult 引用了导入包之外的证据：{ref}")
+    for key in ("run_id", "intent_id", "firmware_sha256", "status"):
+        if isinstance(result, dict) and result.get(key) != obj.get(key):
+            _err(out, "import.result." + key, "MISMATCH",
+                 f"result.{key} 必须与导入包一致")
+    return out
+
+
 def validate_emulation_plan(obj: Any) -> List[Dict[str, str]]:
     """EmulationPlan：启动前的可复核计划，不代表已经启动成功。
 
@@ -2755,6 +3124,9 @@ VALIDATORS = {
     "sandbox-run": validate_sandbox_run,
     "emba-import": validate_emba_import,
     "emulation-plan": validate_emulation_plan,
+    "service-emulation-case": validate_service_emulation_case,
+    "emulation-run-record": validate_emulation_run_record,
+    "emulation-service-import": validate_emulation_service_import,
     "fact": validate_fact,
     "intent": validate_intent,
     "hint": validate_hint,

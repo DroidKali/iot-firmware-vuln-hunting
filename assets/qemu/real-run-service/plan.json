@@ -1,0 +1,143 @@
+{
+  "schema": "emulation-plan/1.0",
+  "tool": "emu_plan.py",
+  "version": "1.0",
+  "plan_id": "PLAN-5ae443994262",
+  "run_id": "RUN-PINEAPPLE-NGINX-001",
+  "intent_id": "INTENT-M4-NGINX-001",
+  "firmware_sha256": "c69629ef90c715600e09f22ef12732c593f886db3b0ed145f549de551c48f79d",
+  "status": "ready",
+  "blockers": [],
+  "warnings": [
+    "网络为 user-mode 但没有 hostfwd；guest 可出网，宿主无法访问服务"
+  ],
+  "firmware_root": "/root/iot-m4/fw",
+  "rootfs": {
+    "path": "/root/iot-m4/fw/rootfs-service9",
+    "kind": "directory",
+    "sha256": "55255a3b003ab24f3c544c912936cc764dbe3d013e6059d9f2e581baca46d7da",
+    "files": 1901,
+    "bytes": 42147229,
+    "arch": "mips",
+    "bits": 32,
+    "endian": "big",
+    "abi": null,
+    "interpreter": "/lib/ld-musl-mips-sf.so.1",
+    "libc": [
+      "/lib/ld-musl-mips-sf.so.1",
+      "/lib/libc.so",
+      "/usr/lib/libuClibc++-0.2.5.so",
+      "/usr/lib/libuClibc++.so.0"
+    ],
+    "selected_init": "/sbin/init",
+    "init_source": "operator",
+    "init_candidates": [
+      {
+        "path": "/sbin/init",
+        "kind": "elf",
+        "executable": true,
+        "selected": true,
+        "interpreter": "/lib/ld-musl-mips-sf.so.1"
+      }
+    ],
+    "inittab": true,
+    "evidence": [
+      {
+        "path": "/bin/busybox",
+        "size": 303157,
+        "sha256": "0fdc7d06b5068d3e80f05b6069eeff9ae70deeb37d254a67b5f297a86ff35716"
+      },
+      {
+        "path": "/sbin/init",
+        "size": 12469,
+        "sha256": "8cddc6c64befbdf039fb82058f60712b5ac32f62c64cfd76442a24fae0e5fa8b"
+      },
+      {
+        "path": "/bin/procps-ng-ps",
+        "size": 61653,
+        "sha256": "f9fdab05abdbf769f379d5648b5ebb5974897d233d2009f812cea41988672ad0"
+      }
+    ]
+  },
+  "kernel": {
+    "path": "/root/iot-m4/fw/openwrt-19.07.2-malta-be-vmlinux.elf",
+    "mount_path": "/firmware/openwrt-19.07.2-malta-be-vmlinux.elf",
+    "sha256": "de20f4cbb6df11d17058a3fb836b788bae6b4137e9d19df50b3ddd3652e3b7bc",
+    "size": 6088460,
+    "format": "vmlinux"
+  },
+  "image": {
+    "path": "/root/iot-m4/fw/rootfs-service9.img",
+    "mount_path": "/firmware/rootfs-service9.img",
+    "exists": true,
+    "sha256": "c8af70568f40a49d89bd41854bec4be21f7cb62e6d5c40dab3f7710f9237b409",
+    "size": 176160768,
+    "fs": "ext2"
+  },
+  "build": null,
+  "qemu": {
+    "binary": "qemu-system-mips",
+    "path": "/usr/bin/qemu-system-mips",
+    "available": true,
+    "version": "7.2.22",
+    "machine": "malta",
+    "cpu": "24Kc",
+    "kernel_format": "vmlinux",
+    "console": "ttyS0",
+    "root_device": "/dev/sda",
+    "disk_bus": "ide",
+    "argv": [
+      "qemu-system-mips",
+      "-M",
+      "malta",
+      "-cpu",
+      "24Kc",
+      "-m",
+      "512m",
+      "-smp",
+      "1",
+      "-kernel",
+      "/firmware/openwrt-19.07.2-malta-be-vmlinux.elf",
+      "-drive",
+      "if=ide,file=/firmware/rootfs-service9.img,format=raw",
+      "-append",
+      "root=/dev/sda rw console=ttyS0,115200 init=/sbin/init ignore_loglevel panic=5",
+      "-netdev",
+      "user,id=n0",
+      "-device",
+      "e1000,netdev=n0",
+      "-display",
+      "none",
+      "-monitor",
+      "none",
+      "-serial",
+      "file:/out/serial.log",
+      "-no-reboot",
+      "-snapshot"
+    ],
+    "cmdline": "root=/dev/sda rw console=ttyS0,115200 init=/sbin/init ignore_loglevel panic=5",
+    "sandbox_cmd": "qemu-system-mips -M malta -cpu 24Kc -m 512m -smp 1 -kernel /firmware/openwrt-19.07.2-malta-be-vmlinux.elf -drive if=ide,file=/firmware/rootfs-service9.img,format=raw -append 'root=/dev/sda rw console=ttyS0,115200 init=/sbin/init ignore_loglevel panic=5' -netdev user,id=n0 -device e1000,netdev=n0 -display none -monitor none -serial file:/out/serial.log -no-reboot -snapshot",
+    "mounts": {
+      "firmware": "/firmware",
+      "out": "/out"
+    }
+  },
+  "network": {
+    "mode": "user",
+    "hostfwd": [],
+    "guest_ip": "10.0.2.15",
+    "host_forward_reachable": false,
+    "notes": [
+      "user-mode 的 hostfwd 只在容器内监听；当前 sandbox_run 不发布端口，不能从宿主直接访问 guest 服务"
+    ]
+  },
+  "budget": {
+    "timeout_s": 120,
+    "memory": "512m",
+    "cpus": "1",
+    "attempts": 1
+  },
+  "limitations": [
+    "端口响应必须在容器内验证；本计划不把 hostfwd 开放到宿主"
+  ]
+}

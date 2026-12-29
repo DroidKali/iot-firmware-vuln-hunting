@@ -1,10 +1,10 @@
-# 数据契约（FirmwareManifest / AuditTask / Candidate / Finding / Evidence / GateResult / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / QilingPlan / QilingEvent / QilingImport / SchedulerRules / SchedulerResult / ToolIndex / ReportLintRun / DeliveryRecord / DeliveryPackageCheck / 黑板对象 / 执行路径 / 真实基准中间产物）
+# 数据契约（FirmwareManifest / AuditTask / Candidate / Finding / Evidence / GateResult / SandboxRun / BenchManifest / EmbaImport / EmulationPlan / ServiceEmulation / QilingPlan / QilingEvent / QilingImport / SchedulerRules / SchedulerResult / ToolIndex / ReportLintRun / DeliveryRecord / DeliveryPackageCheck / 黑板对象 / 执行路径 / 真实基准中间产物）
 
 本文件定义跨阶段传递的结构化数据，以及**校验入口、版本规则、兼容模式边界**。目标是消除「同一事实在 plan、报告、gate-config 里三种写法」的漂移：任何下游脚本要消费上游产物时，先看 schema 版本，再按本文件取字段。
 
-配套校验器：[`scripts/contracts.py`](../scripts/contracts.py)（纯标准库）。`--list` 当前列出 27 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
+配套校验器：[`scripts/contracts.py`](../scripts/contracts.py)（纯标准库）。`--list` 当前列出 30 种 schema；候选的整文件 envelope 由 `candidates` 文档校验器单独处理。
 
-> **例外：agent 工作约定 manifest。** [`docs/agents/issue-tracker.contract.json`](../docs/agents/issue-tracker.contract.json) 是 agent 操作 issue tracker 的机器可读契约，不是 Phase 0–5 的审计数据契约，也不进入审计产物；**不在 [`contracts.py`](../scripts/contracts.py) 的 27 种 schema 内**。其权威校验器是 [`scripts/issue_contract.py`](../scripts/issue_contract.py) 的 `validate_manifest()` 与 `doc_sync_errors()`（selftest 第 39 组做正负例），顶层版本键为 `schema_version` 而非 `schema`。与 `SandboxPolicy`（§8.1）等例外同样在此登记。
+> **例外：agent 工作约定 manifest。** [`docs/agents/issue-tracker.contract.json`](../docs/agents/issue-tracker.contract.json) 是 agent 操作 issue tracker 的机器可读契约，不是 Phase 0–5 的审计数据契约，也不进入审计产物；**不在 [`contracts.py`](../scripts/contracts.py) 的 30 种 schema 内**。其权威校验器是 [`scripts/issue_contract.py`](../scripts/issue_contract.py) 的 `validate_manifest()` 与 `doc_sync_errors()`（selftest 第 39 组做正负例），顶层版本键为 `schema_version` 而非 `schema`。与 `SandboxPolicy`（§8.1）等例外同样在此登记。
 
 ```bash
 # 列出支持的所有 schema
@@ -257,7 +257,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 ### 8.1 SandboxPolicy（`sandbox-policy/1.0`）
 
-由 [`scripts/resource_manager.py`](../scripts/resource_manager.py) 校验，**不在 [`contracts.py`](../scripts/contracts.py) 的 27 种 schema 内**。策略是运维配置，不是每次运行的产物；其规范化 JSON 的 sha256 写入 `admission.policy_sha256`，用于证明「这次执行用的是哪份策略」。
+由 [`scripts/resource_manager.py`](../scripts/resource_manager.py) 校验，**不在 [`contracts.py`](../scripts/contracts.py) 的 30 种 schema 内**。策略是运维配置，不是每次运行的产物；其规范化 JSON 的 sha256 写入 `admission.policy_sha256`，用于证明「这次执行用的是哪份策略」。
 
 | 字段 | 默认 | 约束 | 说明 |
 |---|---|---|---|
@@ -410,6 +410,9 @@ Finding 与 Label 的 `cwe` 都接受 `CWE-78`、`cwe_78`、`78` 等写法，比
 8. `board_store.py import --workspace ... --manifest ... --layer1 ... --stages ... --candidates ...` 把 Phase 0–5 的结构化产物导入黑板；已有 EMBA 日志时追加 `--emba 05-emba-import.json`。导入只新增 Fact / Evidence / Candidate，不改写原文件；门禁仍读原来的 manifest / layer1 / stages / candidates。
 9. 候选状态只能经 `board_store.py transition`（内部调用 `board_transitions.validate_transition`）；回退用 `board_store.py backtrack`，且 `from_phase` 必须等于黑板当前 `phase`。
 10. 已有 EMBA 产物先经 `adapter_emba.py parse` 生成 `emba-import/1.0`，再 `board_store.py import --emba`；适配阶段不启动 EMBA、Qiling 或 QEMU。
+11. 服务级仿真先由 `emu_service.py` 生成 `emulation-run-record/1.0`，再由
+    `board_store.py import --emulation-record` 校验 run、Intent、固件与产物哈希并
+    物化 `emulation-service-import/1.0`；记录不能回写 `NOT_RUN`，也不能由模板替代。
 
 ## 12. 黑板事件与快照（`board-event/1.0`）
 
@@ -754,6 +757,69 @@ EMBA 日志的**离线**解析结果，由 `scripts/adapter_emba.py parse` 产�
 
 该记录只支持「真实 rootfs 用户态启动到 shell」；不证明完整固件、厂商原机行为、网络/服务或漏洞成立。
 
+### 18.3 ServiceEmulationCase（`service-emulation-case/1.0`）
+
+[`emu_service.py`](../scripts/emu_service.py) 的受控服务用例。它只描述要观察什么，
+不代表服务已启动；`--check` 校验该契约与计划后即可退出，不执行 QEMU。
+
+| 字段 | 类型 | 必需 | 说明 |
+|---|---|---|---|
+| `schema` | string | ✅ | `service-emulation-case/1.0` |
+| `firmware` | object | ✅ | `vendor` / `model` / `version` / `source` / `authorization` |
+| `target` | object | ✅ | `service` / `binary` / `sha256` / `start_command`；可选 `init_script` / `process` |
+| `setup_commands` | array | — | guest 内受控准备命令；不包含宿主机命令 |
+| `patches` | array | — | 镜像、控制台、配置或启动链修改；无补丁时写 `none` |
+| `request` | object | ✅ | `client` / `request_id`；`args` 为字符串数组，可声明 method、path 与临时响应文件 |
+| `expected` | object | ✅ | `port`、`status_code` 与可选的协议声明 |
+| `trace` | object | ✅ | `access_log`，用于把服务处理行为绑定回同一 `request_id` |
+| `settle_seconds` / `boot_wait_seconds` | integer | — | 非负；CLI 未显式覆盖时读取这两个值 |
+| `capability` | object | — | `target`（0..7）与 `prior_verified`（1..7 数组） |
+| `limitations` | array | — | 未覆盖的内核、配置、网络或权限边界 |
+
+### 18.4 EmulationRunRecord（`emulation-run-record/1.0`）
+
+一次真实服务级执行的机器可读记录。模板见
+[`assets/emulation-run-record-template.json`](../assets/emulation-run-record-template.json)；
+模板和 `NOT_RUN` 不能被导入黑板。
+
+| 字段 | 类型 | 必需 | 说明 |
+|---|---|---|---|
+| `schema` / `run_id` / `intent_id` | string | ✅ | 绑定审计 run、Intent 与固件 |
+| `status` | enum | ✅ | `SUCCESS` / `PARTIAL` / `FAILED` / `BLOCKED` / `TIMED_OUT` / `NOT_RUN` |
+| `capability_level` | integer | ✅ | 0..7；0 表示本次没有证明任何级别 |
+| `capability_assessment` | object | 建议 | 记录运行前已有级别、本次证明级别、未证明级别与判据依据 |
+| `started_at` / `finished_at` | string | ✅ | ISO 8601 |
+| `firmware` / `rootfs` / `target` | object | ✅ | 来源与 64 位 SHA256；rootfs 同时记录发行版、架构、端序 |
+| `backend` | object | ✅ | QEMU/Qiling 名称、版本、沙箱与可选策略哈希 |
+| `boot` | object | ✅ | 内核、内核哈希、cmdline、init，以及非空 `patches` 数组 |
+| `network` | object | ✅ | 网络模式、guest 信息与实际监听数组 `{proto,port,process}` |
+| `service_start` | object | ✅ | 启动命令、PID、观察时间与启动输出哈希 |
+| `request` / `response` | object | ✅ | 受控客户端、`request_id`、响应状态与 body/header 哈希 |
+| `trace` | object | ✅ | `service-trace.jsonl` 路径、哈希与 `sink_event_ids` |
+| `observations` | object | ✅ | 运行前预期的 `expected` 与实际 `actual` |
+| `failure_category` / `failure_reason` | string/null | 失败时必填 | 失败必须可分类，不能写成「没发现」 |
+| `artifacts` | array | 非 BLOCKED 必填 | `{path, sha256, size}`；路径相对记录所在目录，可逐一复核 |
+| `reproduction` / `limitations` | array | ✅ / PARTIAL 必填 | 最短复现命令与未覆盖范围 |
+
+`SUCCESS` 且 `capability_level >= 4` 时，契约强制同时存在 guest 监听、响应状态和
+带事件 ID 的服务处理 Trace。记录不登记自身或由自身派生的 import/result 哈希，
+避免自引用；原始串口、QEMU、进程、响应和服务 Trace 才是可复核 artifact。
+
+### 18.5 EmulationServiceImport（`emulation-service-import/1.0`）
+
+`emulation_record.py` 从一份已校验记录物化出的黑板导入包：
+
+- 顶层绑定 `record_id` / `record_sha256` / `run_id` / `intent_id` /
+  `firmware_sha256` / `status` / `capability_level`；
+- `evidence` 与 `facts` 引用记录中的原始 artifact，不把「端口开放」冒充漏洞；
+- `result` 是 `emulation-result/1.0`，其 `evidence_refs` 必须全部位于本包；
+- 黑板回写必须已有匹配 Intent，并重新核对记录 run、固件与所有 artifact 哈希；
+  篡改任一产物以 `ARTIFACT_HASH_MISMATCH` 拒绝。
+
+真实记录见 [`assets/qemu/real-run-service/`](../assets/qemu/real-run-service/README.md)：
+`RUN-PINEAPPLE-NGINX-001` 达到 L3/L4，保留真实 init、nginx 启动、监听、HTTP 200、
+Access Log Trace、补丁和限制，但不证明危险 sink 或 L5–L7。
+
 ## 19. QilingPlan / QilingEvent / QilingImport（`qiling-*/1.0`）与定向仿真边界
 
 Qiling 分支用于「目标二进制明确、依赖可构建、可用受控输入定向验证」的用户态执行。三个 schema 分别约束计划、归一化事件和交付包；适配器 [`scripts/adapter_qiling.py`](../scripts/adapter_qiling.py) 只做计划与离线解析，容器内 runner [`scripts/qiling_runner.py`](../scripts/qiling_runner.py) 只由 [`scripts/sandbox_run.py`](../scripts/sandbox_run.py) 启动。**计划 ready 只表示参数齐全，不代表能跑，更不代表漏洞成立。**
@@ -1094,7 +1160,7 @@ Docker 命令，不会自动执行 `cargo install` 装出一个缺提取依赖�
 
 ## 22. 真实基准流水线中间产物（M5）
 
-真实基准工具链的中间文件不在 [`contracts.py`](../scripts/contracts.py) 的 27 种 schema 内，因为它们只存在于采集到组装之间，不进入 Phase 0–5 的审计产物。字段仍按固定 schema 写，跨工具消费。
+真实基准工具链的中间文件不在 [`contracts.py`](../scripts/contracts.py) 的 30 种 schema 内，因为它们只存在于采集到组装之间，不进入 Phase 0–5 的审计产物。字段仍按固定 schema 写，跨工具消费。
 
 ### 22.1 来源候选（bench-source-candidates/1.0）
 

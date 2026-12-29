@@ -1,0 +1,5 @@
+{"command": "/etc/init.d/nginx start", "event_id": "TRACE-af04a33c7d19", "kind": "service-start", "pid": 1262, "rc": 0, "schema": "emulation-trace/1.0", "service": "nginx"}
+{"event_id": "TRACE-5930468278ce", "kind": "network-listen", "port": 80, "protocol": "tcp", "schema": "emulation-trace/1.0", "service": "nginx"}
+{"event_id": "TRACE-1bd7c889eab9", "kind": "request", "request_id": "REQ-PINEAPPLE-NGINX-001", "schema": "emulation-trace/1.0"}
+{"event_id": "TRACE-9a49eca55344", "kind": "response", "request_id": "REQ-PINEAPPLE-NGINX-001", "schema": "emulation-trace/1.0", "status_code": 200}
+{"event_id": "TRACE-6b5a3e02f3de", "kind": "service-handler", "method": "GET", "path": "/", "raw": "127.0.0.1 - - [29/Dec/2026:03:07:47 +0000] \"GET / HTTP/1.1\" 200 5 \"-\" \"Wget/1.20.3 (linux-gnu)\"", "request_id": "REQ-PINEAPPLE-NGINX-001", "schema": "emulation-trace/1.0", "status_code": 200}

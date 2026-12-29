@@ -54,6 +54,23 @@ KNOWN = {
         "input_trust": "untrusted-firmware",
         "note": "只通过 sandbox_run.py 启动 QEMU；自身不组装容器参数、不回退宿主机",
     },
+    "emu_service.py": {
+        "classification": "sandbox-client",
+        "input_trust": "untrusted-firmware",
+        "note": "只通过 sandbox_run.py 启动 QEMU 并采集服务级运行记录；"
+                "宿主机只解析串口产物，不执行固件",
+    },
+    "emulation_record.py": {
+        "classification": "trusted-metadata",
+        "input_trust": "trusted-local",
+        "note": "读取并校验服务运行记录、计算产物哈希并物化黑板导入包，"
+                "不执行固件、不联网",
+    },
+    "emu_service_selftest.py": {
+        "classification": "test-harness",
+        "input_trust": "test-only",
+        "note": "服务级运行记录的临时夹具测试；只调用本仓 CLI 与假沙箱",
+    },
     "sandbox_extract.py": {
         "classification": "sandbox-client",
         "input_trust": "untrusted-firmware",

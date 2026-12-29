@@ -136,6 +136,39 @@ python scripts/emu_run.py --plan fw-audit/$TARGET/45-emu/plan.json \
 
 边界：能到 shell 不等于服务可用；端口监听不等于请求可达；HTTP 响应不等于输入进入 sink。达到 L3 才能说「服务启动」，达到 L4 才能说「请求触达」。
 
+#### 4.3.1 服务级验证与黑板回写
+
+`emu_service.py` 在 `emu_run.py` 的计划与沙箱边界之上启动真实服务、发送受控请求，
+并输出 `emulation-run-record/1.0`。它要求 guest 内同时出现服务启动、预期监听、
+客户端返回码、响应状态和服务处理 Trace，才声明 L4。
+
+```bash
+python scripts/emu_service.py \
+    --plan fw-audit/$TARGET/45-emu/plan.json \
+    --case assets/qemu/real-run-service/service-case.json \
+    --out fw-audit/$TARGET/45-emu/service --check
+
+python scripts/emu_service.py \
+    --plan fw-audit/$TARGET/45-emu/plan.json \
+    --case assets/qemu/real-run-service/service-case.json \
+    --out fw-audit/$TARGET/45-emu/service \
+    --image iot-fw/qemu:latest --timeout 28 --boot-wait 8
+
+python scripts/board_store.py import --workspace fw-audit/$TARGET/board \
+    --emulation-record fw-audit/$TARGET/45-emu/service/emulation-run-record.json
+```
+
+`--check` 只校验计划与 case，不启动 QEMU；非 `--check` 模式只经 `sandbox_run.py`
+执行，没有宿主机回退。`service-case.json` 声明目标、受控请求、预期观察、镜像补丁
+与限制；运行记录保留串口、监听、响应、Access Log、Trace 和沙箱报告的哈希。
+`board_store.py import --emulation-record` 会重新核对固件、run、Intent 与产物哈希，
+再物化 Evidence / Fact / EmulationResult。
+
+真实记录见 [`assets/qemu/real-run-service/README.md`](../assets/qemu/real-run-service/README.md)：
+真实 OpenWrt rootfs 经 `/sbin/init` 启动，原 `/etc/init.d/nginx` 拉起 nginx，
+guest loopback 请求返回 HTTP 200，Access Log 证明服务处理入口被触发。该记录
+达到 L3/L4，但不证明危险 sink、NVRAM、完整 IPC 权限矩阵或厂商 ath79 内核。
+
 ### 4.4 硬件接口
 
 UART、JTAG、SPI、SWD 的探测与接线属于硬件阶段；发现接口后回到 Phase 1 补资产与启动参数，不在 Phase 4 直接改硬件状态。
@@ -195,8 +228,8 @@ SUCCESS 只表示 Qiling 跑完，不是漏洞结论；FAILED/BLOCKED/TIMED_OUT 
 |---|---|---|
 | L1 | 单 ELF 函数/基本块 | Verified（Qiling 1.4.6 静态 MIPS） |
 | L2 | 单进程依赖库/环境 | Verified（Qiling 1.4.11 动态 musl busybox） |
-| L3 | BusyBox/服务进程 | Implemented, Not Verified（QEMU Malta 到 shell） |
-| L4 | 网络监听/请求触发 | Designed Only |
+| L3 | BusyBox/服务进程 | Verified（真实 OpenWrt init 拉起 nginx） |
+| L4 | 网络监听/请求触发 | Verified（nginx 监听、HTTP 200、Access Log Trace） |
 | L5 | NVRAM/配置 | Designed Only |
 | L6 | 多进程/IPC/权限/启动脚本 | Designed Only |
 | L7 | 端到端 PoC | Designed Only |
