@@ -285,13 +285,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         Path(os.path.abspath(args.json_out)) if args.json_out else None)
     if output_path is not None:
         try:
-            resolved_output = output_path.resolve()
+            output_candidates = (
+                output_path,
+                output_path.parent.resolve() / output_path.name,
+                output_path.resolve(),
+            )
         except (OSError, RuntimeError) as exc:
             print("[error] 无法解析 --json 路径：" + str(exc),
                   file=sys.stderr)
             return 2
-        if (_path_within(output_path, source)
-                or _path_within(resolved_output, source)):
+        if any(_path_within(path, source) for path in output_candidates):
             print("[error] --json 不得写入交付输入：" + str(output_path),
                   file=sys.stderr)
             return 2
