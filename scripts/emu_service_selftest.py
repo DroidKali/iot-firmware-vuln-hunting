@@ -90,6 +90,7 @@ __IOT_EMU_PID__=4242 4241
 > done
 __IOT_EMU_PROC__=4242 nginx: worker process
 __IOT_EMU_PROC__=4241 nginx: master process /usr/sbin/nginx
+__IOT_EMU_SOCKET__=4241 socket:[749]
 __IOT_EMU_PROCESS_END__
 __IOT_EMU_REQUEST_BEGIN__
 __IOT_EMU_REQUEST_RC__=0
@@ -124,6 +125,7 @@ __IOT_EMU_LISTEN_END__
 __IOT_EMU_PROCESS_BEGIN__
 __IOT_EMU_PID__=4241
 __IOT_EMU_PROC__=4241 nginx: master process /usr/sbin/nginx
+__IOT_EMU_SOCKET__=4241 socket:[749]
 __IOT_EMU_PROCESS_END__
 __IOT_EMU_REQUEST_RC__=0
 __IOT_EMU_RESPONSE_HEADERS_BEGIN__
@@ -137,6 +139,40 @@ __IOT_EMU_ACCESS_LOG_BEGIN__
 __IOT_EMU_ACCESS_LOG_END__
 __IOT_EMU_DONE__
 """,
+    "mismatch": """Linux version 4.14.171
+__IOT_EMU_SERVICE_START_BEGIN__
+__IOT_EMU_SERVICE_START_RC__=0
+__IOT_EMU_LISTEN_BEGIN__
+   0: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 749 1 8fd64000 100 0 0 10 0
+__IOT_EMU_LISTEN_END__
+__IOT_EMU_PROCESS_BEGIN__
+__IOT_EMU_PROC__=4241 nginx: master process /usr/sbin/nginx
+__IOT_EMU_SOCKET__=4241 socket:[749]
+__IOT_EMU_PROCESS_END__
+__IOT_EMU_REQUEST_RC__=0
+__IOT_EMU_RESPONSE_HEADERS_BEGIN__
+HTTP/1.1 200 OK
+Server: nginx/1.17.7
+__IOT_EMU_RESPONSE_HEADERS_END__
+__IOT_EMU_RESPONSE_BODY_BEGIN__
+service-ok
+__IOT_EMU_RESPONSE_BODY_END__
+__IOT_EMU_ACCESS_LOG_BEGIN__
+127.0.0.1 - - [29/Dec/2026:02:57:29 +0000] "GET /other HTTP/1.1" 200 10 "-" "Wget/1.20.3"
+__IOT_EMU_ACCESS_LOG_END__
+__IOT_EMU_DONE__
+""",
+    "unowned": """Linux version 4.14.171
+__IOT_EMU_SERVICE_START_BEGIN__
+__IOT_EMU_SERVICE_START_RC__=0
+__IOT_EMU_LISTEN_BEGIN__
+   0: 00000000:0050 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 749 1 8fd64000 100 0 0 10 0
+__IOT_EMU_LISTEN_END__
+__IOT_EMU_PROCESS_BEGIN__
+__IOT_EMU_PROC__=4241 nginx: master process /usr/sbin/nginx
+__IOT_EMU_PROCESS_END__
+__IOT_EMU_DONE__
+""",
     "not-started": """Linux version 4.14.171
 __IOT_EMU_SERVICE_START_BEGIN__
 __IOT_EMU_SERVICE_START_RC__=1
@@ -148,15 +184,19 @@ __IOT_EMU_DONE__
 / # /etc/init.d/nginx start
 __IOT_EMU_DONE__
 """,
+    "timeout": "",
 }.get(mode, "")
 os.makedirs(a.out, exist_ok=True)
+serial_preexisting = os.path.exists(os.path.join(a.out, "serial.log"))
 with open(os.path.join(a.out, "serial.log"), "w", encoding="utf-8", newline="\n") as fh:
     fh.write(serial)
 doc = {
     "schema": "sandbox-run/1.1", "tool": "sandbox_run.py", "version": "1.1",
     "mode": "sandbox", "host_fallback": False, "image": a.image,
-    "command": a.cmd, "exit_code": 0, "timed_out": False, "ok": True,
+    "command": a.cmd, "exit_code": 124 if mode == "timeout" else 0,
+    "timed_out": mode == "timeout", "ok": mode != "timeout",
     "stderr_head": "", "duration_s": 2.0,
+    "serial_preexisting": serial_preexisting,
     "admission": {"decision": "admitted", "policy_sha256": "a" * 64},
 }
 with open(a.json, "w", encoding="utf-8", newline="\n") as fh:
@@ -258,6 +298,17 @@ def main() -> int:
         check("emu_service：--check 只校验计划与 case，不执行沙箱",
               rr_check.returncode == 0 and "[ready]" in rr_check.stdout,
               f"rc={rr_check.returncode} err={rr_check.stderr[:200]}")
+        bad_case_path = os.path.join(base, "bad-case.json")
+        bad_case = read_json(case)
+        bad_case["request"].pop("args", None)
+        write_json(bad_case_path, bad_case)
+        rr_bad_case = run([EMU_SERVICE, "--plan", plan, "--case", bad_case_path,
+                           "--check", "--sandbox-script",
+                           os.path.join(base, "must-not-execute.py")])
+        check("emu_service：--check 使用权威 Case 契约并拒绝畸形输入",
+              rr_bad_case.returncode != 0
+              and "request.args" in rr_bad_case.stderr,
+              f"rc={rr_bad_case.returncode} err={rr_bad_case.stderr[:200]}")
         out = os.path.join(base, "out")
         record_path = os.path.join(out, "emulation-run-record.json")
         rr = run([EMU_SERVICE, "--plan", plan, "--case", case, "--out", out,
@@ -266,12 +317,24 @@ def main() -> int:
         check("emu_service：成功服务运行返回 0 并写出运行记录",
               rr.returncode == 0 and os.path.isfile(record_path),
               f"rc={rr.returncode} err={rr.stderr[:200]}")
+        sandbox_doc = read_json(os.path.join(out, "sandbox-run.json"))
+        serial_command = sandbox_doc.get("command") or ""
+        check("emu_service：guest 命令逐行注入串口，避免一次性写入被截断",
+              "while IFS= read -r line; do" in serial_command
+              and "printf '%s\\n' \"$line\"" in serial_command
+              and "sleep 0.1" in serial_command
+              and "printf %s " not in serial_command,
+              serial_command[:240])
         rr_reuse = run([EMU_SERVICE, "--plan", plan, "--case", case,
                         "--out", out, "--sandbox-script", fake,
                         "--timeout", "20", "--quiet"])
         check("emu_service：同一输出目录重跑不会让记录自引用失效",
               rr_reuse.returncode == 0,
               f"rc={rr_reuse.returncode} err={rr_reuse.stderr[:300]}")
+        reuse_sandbox = read_json(os.path.join(out, "sandbox-run.json"))
+        check("emu_service：重跑前清除无根容器无法覆盖的旧串口产物",
+              reuse_sandbox.get("serial_preexisting") is False,
+              str(reuse_sandbox.get("serial_preexisting")))
         record = read_json(record_path) if os.path.isfile(record_path) else {}
         check("emu_service：记录达到 L4，含监听、请求、响应与 Trace",
               record.get("schema") == "emulation-run-record/1.0"
@@ -338,6 +401,56 @@ def main() -> int:
               and bool(result.get("evidence_refs"))
               and set(result.get("evidence_refs") or []) <= ev_ids,
               str(result.get("evidence_refs")))
+        evidence_artifacts = {
+            (row.get("artifact") or {}).get("path")
+            for row in imported.get("evidence") or []
+        }
+        check("emu_service：Evidence 引用专用启动与 Trace 产物",
+              {"service-start.log", "service-trace.jsonl"}
+              <= evidence_artifacts,
+              str(evidence_artifacts))
+
+        def contract_negative(name: str, mutate, code: str) -> None:
+            doc = json.loads(json.dumps(record))
+            mutate(doc)
+            path = os.path.join(base, "bad-record-" + name + ".json")
+            write_json(path, doc)
+            rr_bad = run([CONTRACTS, "--kind", "emulation-run-record",
+                          "--file", path])
+            check("contracts.py：运行记录负例 %s → %s" % (name, code),
+                  rr_bad.returncode == 1 and code in rr_bad.stdout,
+                  f"rc={rr_bad.returncode} out={rr_bad.stdout[:240]}")
+
+        contract_negative("missing-started-at",
+                          lambda doc: doc.pop("started_at", None), "MISSING")
+        contract_negative("string-patches",
+                          lambda doc: doc["boot"].__setitem__("patches", "none"),
+                          "MISSING")
+        contract_negative("absolute-artifact",
+                          lambda doc: doc["artifacts"][0].__setitem__(
+                              "path", "/tmp/serial.log"), "BAD_VALUE")
+        contract_negative("capability-l7",
+                          lambda doc: doc.__setitem__("capability_level", 7),
+                          "EVIDENCE_UNSUPPORTED")
+
+        def missing_failure_reason(doc) -> None:
+            doc["status"] = "FAILED"
+            doc["failure_category"] = "service-not-started"
+            doc["failure_reason"] = None
+
+        contract_negative("failure-reason", missing_failure_reason, "MISSING")
+        bad_import = json.loads(json.dumps(imported))
+        bad_import["evidence"].append(
+            json.loads(json.dumps(bad_import["evidence"][0])))
+        bad_import_path = os.path.join(base, "bad-service-import.json")
+        write_json(bad_import_path, bad_import)
+        rr_bad_import = run([CONTRACTS, "--kind",
+                             "emulation-service-import",
+                             "--file", bad_import_path])
+        check("contracts.py：导入包重复 evidence_id 被拒绝",
+              rr_bad_import.returncode == 1
+              and "DUPLICATE_ID" in rr_bad_import.stdout,
+              f"rc={rr_bad_import.returncode}")
 
         board = os.path.join(base, "board")
         rr_init = run([BOARD, "init", "--workspace", board,
@@ -419,6 +532,18 @@ def main() -> int:
         check("board_store：服务回写后的黑板事件链可验证",
               rr_verify.returncode == 0,
               f"rc={rr_verify.returncode} out={rr_verify.stdout[:200]}")
+        bad_trace_path = os.path.join(out, "bad-trace.json")
+        bad_trace = json.loads(json.dumps(record))
+        bad_trace["trace"]["sha256"] = "0" * 64
+        write_json(bad_trace_path, bad_trace)
+        rr_bad_trace = run([BOARD, "import", "--workspace", board,
+                            "--emulation-record", bad_trace_path])
+        check("board_store：Trace 哈希与产物不一致时拒绝回写",
+              rr_bad_trace.returncode != 0
+              and "TRACE_HASH_MISMATCH" in
+              (rr_bad_trace.stdout + rr_bad_trace.stderr),
+              f"rc={rr_bad_trace.returncode} "
+              f"err={rr_bad_trace.stderr[:240]}")
         with open(os.path.join(out, "serial.log"), "a",
                   encoding="utf-8", newline="\n") as fh:
             fh.write("tampered\n")
@@ -431,6 +556,9 @@ def main() -> int:
 
         for mode, status, category, capability in (
                 ("partial", "PARTIAL", "trigger-not-observed", 3),
+                ("mismatch", "PARTIAL", "trigger-not-observed", 3),
+                ("unowned", "PARTIAL", "listener-unattributed", 3),
+                ("timeout", "TIMED_OUT", "timeout", 0),
                 ("not-started", "FAILED", "service-not-started", 0),
                 ("missing-marker", "FAILED", "service-not-started", 0)):
             with open(os.path.join(base, "mode.txt"), "w",

@@ -291,7 +291,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 [`scripts/exec_paths.py`](../scripts/exec_paths.py) 用 AST 扫描 `scripts/*.py` 的子进程调用，防止新增执行路径绕过统一入口。字段：`schema` / `tool` / `version` / `generated_at` / `root` / `files_scanned` / `total_paths` / `counts` / `ok` / `paths` / `unclassified`。每条 path 记录 `file` / `line` / `api` / `scope` / `call` / `classification` / `input_trust` / `note`。
 
-分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 49 个脚本共 32 条调用；`sandbox_extract.py`、QEMU 与 Qiling 入口均归为 `sandbox-client`；`sink_scan.py:155` / `sink_scan.py:170` 的 ast-grep / semgrep 仍是显式 opt-in 的 `host-static-analyzer`，Coverage 门禁会把该模式记为硬缺口。
+分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 52 个脚本共 34 条调用；`sandbox_extract.py`、QEMU 与 Qiling 入口均归为 `sandbox-client`；`sink_scan.py:155` / `sink_scan.py:170` 的 ast-grep / semgrep 仍是显式 opt-in 的 `host-static-analyzer`，Coverage 门禁会把该模式记为硬缺口。
 
 ## 9. BenchManifest / BenchResult（`bench-manifest/1.0` / `bench-result/1.0`）
 
@@ -804,6 +804,13 @@ EMBA 日志的**离线**解析结果，由 `scripts/adapter_emba.py parse` 产�
 `SUCCESS` 且 `capability_level >= 4` 时，契约强制同时存在 guest 监听、响应状态和
 带事件 ID 的服务处理 Trace。记录不登记自身或由自身派生的 import/result 哈希，
 避免自引用；原始串口、QEMU、进程、响应和服务 Trace 才是可复核 artifact。
+
+`service-execution-plan/1.0`（`service-execution-plan.json`）与
+`emulation-trace/1.0`（`service-trace.jsonl` 行对象）是由 `emu_service.py`
+生成的**内部中间产物**：它们随运行记录保留并受 artifact 哈希约束，但不是独立
+可导入的顶层契约，因此不在 `contracts.py --list` 的 `SUPPORTED` 中。消费方必须
+以 `emulation-run-record/1.0` 为入口；回写黑板只接受由
+`emulation-service-import/1.0` 物化的结果。
 
 ### 18.5 EmulationServiceImport（`emulation-service-import/1.0`）
 

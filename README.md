@@ -97,7 +97,7 @@
 
     python scripts/selftest.py
 
-当前 40 组、513 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。Phase 0–2/Layer 1 产物可用 `python scripts/e2e_dryrun_check.py --workspace <dir> --firmware <image>` 复核。
+当前 40 组、514 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。Phase 0–2/Layer 1 产物可用 `python scripts/e2e_dryrun_check.py --workspace <dir> --firmware <image>` 复核。
 
 ### 2. 盘点工具
 

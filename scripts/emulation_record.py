@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 import contracts
@@ -51,8 +52,11 @@ def _inside(path: str, root: str) -> bool:
 def _resolve_artifact(base_dir: str, raw_path: Any) -> str:
     if not isinstance(raw_path, str) or not raw_path.strip():
         raise MaterializeError("ARTIFACT_PATH_INVALID：artifact 路径为空")
-    if os.path.isabs(raw_path):
-        return os.path.abspath(raw_path)
+    if os.path.isabs(raw_path) or re.match(r"^[A-Za-z]:", raw_path) \
+            or ".." in re.split(r"[\\/]", raw_path):
+        raise MaterializeError(
+            "ARTIFACT_PATH_INVALID：artifact 必须是记录目录内的相对路径：%s"
+            % raw_path)
     candidate = os.path.abspath(os.path.join(base_dir, raw_path))
     if not _inside(candidate, base_dir):
         raise MaterializeError(
@@ -95,12 +99,95 @@ def _verify_artifacts(record: Dict[str, Any],
 
 
 def _pick_artifact(verified: Dict[str, Dict[str, Any]],
-                   suffixes: Tuple[str, ...]) -> Optional[Dict[str, Any]]:
-    for path, row in verified.items():
-        name = os.path.basename(path.replace("\\", "/"))
-        if name in suffixes:
-            return row
+                   names: Tuple[str, ...]) -> Optional[Dict[str, Any]]:
+    by_name = {
+        os.path.basename(path.replace("\\", "/")): row
+        for path, row in verified.items()
+    }
+    for name in names:
+        if name in by_name:
+            return by_name[name]
     return None
+
+
+def _verify_metadata(record: Dict[str, Any],
+                     verified: Dict[str, Dict[str, Any]]) -> None:
+    trace = record.get("trace") or {}
+    trace_path = trace.get("path")
+    if trace_path not in verified:
+        raise MaterializeError(
+            "TRACE_ARTIFACT_MISSING：trace.path 未登记为 artifact：%s"
+            % trace_path)
+    if verified[trace_path]["sha256"] != str(trace.get("sha256") or "").lower():
+        raise MaterializeError(
+            "TRACE_HASH_MISMATCH：trace.sha256 与 artifact 实际哈希不一致")
+
+    events: Dict[str, Dict[str, Any]] = {}
+    try:
+        with open(verified[trace_path]["abs_path"], encoding="utf-8") as fh:
+            for lineno, line in enumerate(fh, 1):
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                if not isinstance(row, dict):
+                    raise ValueError("trace 第 %d 行不是对象" % lineno)
+                event_id = row.get("event_id")
+                if not isinstance(event_id, str) or not event_id:
+                    raise ValueError("trace 第 %d 行缺 event_id" % lineno)
+                if event_id in events:
+                    raise ValueError("trace 事件 ID 重复：%s" % event_id)
+                events[event_id] = row
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        raise MaterializeError("TRACE_INVALID：%s" % exc) from exc
+
+    request = record.get("request") or {}
+    response = record.get("response") or {}
+    for event_id in trace.get("sink_event_ids") or []:
+        event = events.get(event_id)
+        if not event:
+            raise MaterializeError(
+                "TRACE_EVENT_MISSING：sink_event_ids 引用了不存在的事件：%s"
+                % event_id)
+        if event.get("kind") != "service-handler":
+            raise MaterializeError(
+                "TRACE_EVENT_INVALID：%s 不是 service-handler" % event_id)
+        if event.get("request_id") != request.get("request_id"):
+            raise MaterializeError(
+                "TRACE_REQUEST_MISMATCH：%s 未绑定本次请求" % event_id)
+        if response.get("status_code") is not None \
+                and event.get("status_code") != response.get("status_code"):
+            raise MaterializeError(
+                "TRACE_STATUS_MISMATCH：%s 的响应状态与记录不一致" % event_id)
+        for key in ("method", "path"):
+            if request.get(key) is not None and event.get(key) != request.get(key):
+                raise MaterializeError(
+                    "TRACE_REQUEST_MISMATCH：%s 的 %s 与受控请求不一致"
+                    % (event_id, key))
+
+    for field, filename in (
+            ("stdout_sha256", "service-start.log"),
+            ("headers_sha256", "response.headers"),
+            ("body_sha256", "response.body")):
+        group = (record.get("service_start")
+                 if field == "stdout_sha256" else response)
+        digest = (group or {}).get(field)
+        if digest is None:
+            continue
+        row = _pick_artifact(verified, (filename,))
+        if row is None:
+            raise MaterializeError(
+                "ARTIFACT_MISSING：缺少 %s 对应的 artifact" % filename)
+        if row["sha256"] != str(digest).lower():
+            raise MaterializeError(
+                "METADATA_HASH_MISMATCH：%s 与 %s 不一致" % (field, filename))
+
+    if record.get("status") == "SUCCESS" \
+            and int(record.get("capability_level") or 0) >= 4:
+        for name in ("service-start.log", "response.headers",
+                     "response.body", "service-trace.jsonl"):
+            if _pick_artifact(verified, (name,)) is None:
+                raise MaterializeError(
+                    "L4_ARTIFACT_MISSING：L4 成功记录缺少 %s" % name)
 
 
 def _evidence_status(record_status: str) -> str:
@@ -109,12 +196,6 @@ def _evidence_status(record_status: str) -> str:
     if record_status == "PARTIAL":
         return "partial"
     return "failed"
-
-
-def _artifact_ref(row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    if not row:
-        return None
-    return {"path": row["path"], "sha256": row["sha256"], "size": row["size"]}
 
 
 def _evidence_artifact(row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
@@ -140,6 +221,7 @@ def build_import(record: Dict[str, Any],
     else:
         base_dir = os.path.dirname(os.path.abspath(record_path_or_dir))
     verified = _verify_artifacts(record, base_dir)
+    _verify_metadata(record, verified)
     record_sha = (sha256_file(record_path)
                   if os.path.isfile(record_path) else None)
     if record_sha is None:
@@ -169,7 +251,7 @@ def build_import(record: Dict[str, Any],
     short = _short(seed)
     start_row = (_pick_artifact(verified, ("service-start.log", "serial.log"))
                  or next(iter(verified.values()), None))
-    trace_row = _pick_artifact(verified, ("trace.jsonl", "service-trace.jsonl",
+    trace_row = _pick_artifact(verified, ("service-trace.jsonl", "trace.jsonl",
                                           "serial.log"))
     source_base = {
         "type": "emulation",
@@ -345,7 +427,7 @@ def build_import(record: Dict[str, Any],
         "run_id": run_id,
         "intent_id": intent_id,
         "firmware_sha256": firmware_sha,
-        "backend": "qemu-system",
+        "backend": str(backend.get("name") or "qemu-system"),
         "backend_version": str(backend.get("version") or "unverified"),
         "status": status,
         "environment": {

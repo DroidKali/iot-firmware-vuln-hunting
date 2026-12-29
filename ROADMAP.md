@@ -29,7 +29,8 @@ Precision / Recall / FPR 与本地成本；真实报告上的 Phase 5 strict 实
 受控请求、HTTP 200、Access Log Trace 及所有补丁/限制；`board_store.py
 import --emulation-record` 校验 run、Intent、固件与 artifact 哈希后回写黑板。
 记录见 [`assets/qemu/real-run-service/README.md`](assets/qemu/real-run-service/README.md)。
-它不证明危险 sink（L7）、NVRAM（L5）、完整多进程/IPC（L6）或厂商 ath79 内核。
+本次服务级路径是 QEMU 全系统；Qiling 仍只覆盖单二进制 / 单 applet 的 L1/L2。
+该记录不证明危险 sink（L7）、NVRAM（L5）、完整多进程/IPC（L6）或厂商 ath79 内核。
 
 ## 1. 设计原则
 
@@ -213,7 +214,7 @@ G1–G7 必须是代码校验器，而不是 Prompt、README 或报告模板。�
 记录命令、版本、退出码与结果。重点确认 Strict、Coverage、沙箱和结构化证据的真实调用路径。
 
 **现状**：2026-10 已完成一轮门禁、契约、沙箱入口与合成基准整改；M3/M4/M7 落地后
-selftest 覆盖 40 组 / 513 条断言，[`exec_paths.py`](scripts/exec_paths.py) 已给出 49 个脚本 / 32 条子进程调用的
+selftest 覆盖 40 组 / 514 条断言，[`exec_paths.py`](scripts/exec_paths.py) 已给出 52 个脚本 / 34 条子进程调用的
 分类清单（`host-static-analyzer` 2 条，结构分析器另有 sandbox-client 路径；解包客户端归为 sandbox-client）。2026-11-06 增加 Phase 0 前置的 [`scripts/tool_index.py`](scripts/tool_index.py)：工具与能力清单外置在
 [`assets/tool-registry.json`](assets/tool-registry.json)（`tool-registry/1.0`，41 个工具 / 54 项能力），探测这些实现的版本与
 可用性，输出 `00-tool-index.json`；缺失工具给出官方文档、固定安装配方与 fallback，不让 Agent

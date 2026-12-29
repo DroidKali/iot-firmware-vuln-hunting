@@ -34,7 +34,7 @@
     "run",
     "--rm",
     "--name",
-    "iotfw-sandbox-bef79122c1a4",
+    "iotfw-sandbox-4419d1084749",
     "--network",
     "none",
     "--read-only",
@@ -57,14 +57,14 @@
     "-v",
     "/root/iot-m4/fw:/firmware:ro",
     "-v",
-    "/root/iot-m4/service/final-run:/out:rw",
+    "/root/iot-firmware-vuln-hunting/assets/qemu/real-run-service:/out:rw",
     "--workdir",
     "/out",
     "--entrypoint",
     "/bin/sh",
     "iot-fw/qemu:latest",
     "-c",
-    "(sleep 8; printf %s 'mount -t proc proc /proc\nmkdir -p /var/run /var/log/nginx /var/lib/nginx /var/tmp /tmp\n/sbin/ifconfig lo 127.0.0.1 netmask 255.0.0.0 up\nsed -i '\"'\"'s#access_log /dev/null;#access_log /tmp/nginx-access.log;#'\"'\"' /etc/nginx/nginx.conf\nsed -i '\"'\"'s#error_log /dev/null;#error_log /tmp/nginx-error.log;#'\"'\"' /etc/nginx/nginx.conf\n/etc/init.d/php7-fpm start\nsleep 1\necho __IOT_EMU_SERVICE_START_BEGIN__\n/etc/init.d/nginx start\necho __IOT_EMU_SERVICE_START_RC__=$?\nsleep 4\necho __IOT_EMU_LISTEN_BEGIN__\ncat /proc/net/tcp\necho __IOT_EMU_LISTEN_END__\necho __IOT_EMU_PROCESS_BEGIN__\npids=\"$(pidof nginx 2>/dev/null || true)\"\necho __IOT_EMU_PID__=$pids\nfor pid in $pids; do\n  cmd=\"$(tr '\"'\"'\\000'\"'\"' '\"'\"' '\"'\"' < /proc/$pid/cmdline 2>/dev/null || true)\"\n  echo \"__IOT_EMU_PROC__=$pid $cmd\"\ndone\necho __IOT_EMU_PROCESS_END__\necho __IOT_EMU_REQUEST_BEGIN__\n/usr/bin/wget -S -T 5 -O /tmp/emu-http-body http://127.0.0.1/ 2>/tmp/emu-http-headers\necho __IOT_EMU_REQUEST_RC__=$?\necho __IOT_EMU_RESPONSE_HEADERS_BEGIN__\ncat /tmp/emu-http-headers\necho __IOT_EMU_RESPONSE_HEADERS_END__\necho __IOT_EMU_RESPONSE_BODY_BEGIN__\ncat /tmp/emu-http-body\necho __IOT_EMU_RESPONSE_BODY_END__\necho __IOT_EMU_ACCESS_LOG_BEGIN__\ncat /tmp/nginx-access.log 2>/dev/null || true\necho __IOT_EMU_ACCESS_LOG_END__\necho __IOT_EMU_DONE__\n'; sleep 2) | timeout 26 qemu-system-mips -M malta -cpu 24Kc -m 512m -smp 1 -kernel /firmware/openwrt-19.07.2-malta-be-vmlinux.elf -drive if=ide,file=/firmware/rootfs-service9.img,format=raw -append 'root=/dev/sda rw console=ttyS0,115200 init=/sbin/init ignore_loglevel panic=5' -netdev user,id=n0 -device e1000,netdev=n0 -display none -monitor none -serial stdio -no-reboot -snapshot > /out/serial.log 2> /out/qemu.stderr"
+    "(sleep 8\nwhile IFS= read -r line; do\n  printf '%s\\n' \"$line\"\n  sleep 0.1\ndone <<'__IOT_EMU_SERIAL_INPUT_EOF__'\nmount -t proc proc /proc\nmkdir -p /var/run /var/log/nginx /var/lib/nginx /var/tmp /tmp\n/sbin/ifconfig lo 127.0.0.1 netmask 255.0.0.0 up\nsed -i 's#access_log /dev/null;#access_log /tmp/nginx-access.log;#' /etc/nginx/nginx.conf\nsed -i 's#error_log /dev/null;#error_log /tmp/nginx-error.log;#' /etc/nginx/nginx.conf\n/etc/init.d/php7-fpm start\nsleep 1\necho __IOT_EMU_SERVICE_START_BEGIN__\n/etc/init.d/nginx start\necho __IOT_EMU_SERVICE_START_RC__=$?\nsleep 4\necho __IOT_EMU_LISTEN_BEGIN__\ncat /proc/net/tcp\necho __IOT_EMU_LISTEN_END__\necho __IOT_EMU_PROCESS_BEGIN__\npids=\"$(pidof nginx 2>/dev/null || true)\"\necho __IOT_EMU_PID__=$pids\nfor pid in $pids; do\n  cmd=\"$(tr '\\000' ' ' < /proc/$pid/cmdline 2>/dev/null || true)\"\n  echo \"__IOT_EMU_PROC__=$pid $cmd\"\ndone\nfor pid in $pids; do\n  for fd in /proc/$pid/fd/*; do\n    target=\"$(readlink \"$fd\" 2>/dev/null || true)\"\n    case \"$target\" in socket:*)\n      echo \"__IOT_EMU_SOCKET__=$pid $target\"\n      ;;\n    esac\n  done\ndone\necho __IOT_EMU_PROCESS_END__\necho __IOT_EMU_REQUEST_BEGIN__\n/usr/bin/wget -S -T 5 -O /tmp/emu-http-body http://127.0.0.1/ 2>/tmp/emu-http-headers\necho __IOT_EMU_REQUEST_RC__=$?\necho __IOT_EMU_RESPONSE_HEADERS_BEGIN__\ncat /tmp/emu-http-headers\necho __IOT_EMU_RESPONSE_HEADERS_END__\necho __IOT_EMU_RESPONSE_BODY_BEGIN__\ncat /tmp/emu-http-body\necho __IOT_EMU_RESPONSE_BODY_END__\necho __IOT_EMU_ACCESS_LOG_BEGIN__\ncat /tmp/nginx-access.log 2>/dev/null || true\necho __IOT_EMU_ACCESS_LOG_END__\necho __IOT_EMU_DONE__\n__IOT_EMU_SERIAL_INPUT_EOF__\nsleep 2) | timeout 26 qemu-system-mips -M malta -cpu 24Kc -m 512m -smp 1 -kernel /firmware/openwrt-19.07.2-malta-be-vmlinux.elf -drive if=ide,file=/firmware/rootfs-service9.img,format=raw -append 'root=/dev/sda rw console=ttyS0,115200 init=/sbin/init ignore_loglevel panic=5' -netdev user,id=n0 -device e1000,netdev=n0 -display none -monitor none -serial stdio -no-reboot -snapshot > /out/serial.log 2> /out/qemu.stderr"
   ],
   "mounts": {
     "firmware": {
@@ -74,7 +74,7 @@
       "target": "/firmware"
     },
     "out": {
-      "path": "/root/iot-m4/service/final-run",
+      "path": "/root/iot-firmware-vuln-hunting/assets/qemu/real-run-service",
       "read_only": false,
       "target": "/out"
     }
@@ -129,13 +129,13 @@
     },
     "budget": {
       "limit_s": 1800.0,
-      "used_s": 0.028,
-      "remaining_s": 1799.972
+      "used_s": 0.035,
+      "remaining_s": 1799.965
     }
   },
-  "started_at": "2026-12-29T03:07:30Z",
-  "finished_at": "2026-12-29T03:08:00Z",
-  "duration_s": 30.375,
+  "started_at": "2026-12-29T03:32:39Z",
+  "finished_at": "2026-12-29T03:33:15Z",
+  "duration_s": 36.844,
   "exit_code": null,
   "timed_out": true,
   "stdout_bytes": 0,
@@ -144,13 +144,13 @@
   "stderr_head": "",
   "ok": false,
   "notes": [
-    "输出目录 /root/iot-m4/service/final-run 已 chmod 0700 并 chown 65534:65534，执行后恢复",
+    "输出目录 /root/iot-firmware-vuln-hunting/assets/qemu/real-run-service 已 chmod 0700 并 chown 65534:65534，执行后恢复",
     "固件目录含符号链接 3139 个，已跳过（不跟随、不计入清单哈希）",
     "固件目录含非普通文件 8 个，已跳过（不计入清单哈希）",
     "固件清单哈希覆盖 15351 个文件（按相对路径排序）",
     "容器不注入任何宿主机环境变量（无凭据）；容器以 uid 65534:65534 运行，输出目录不放宽 other 权限，写入失败仍会如实记录 exit_code",
-    "超时后删除容器 iotfw-sandbox-bef79122c1a4 失败（exit=1）：请手工执行 /usr/bin/docker rm -f iotfw-sandbox-bef79122c1a4",
+    "超时后已删除可能残留的容器：iotfw-sandbox-4419d1084749",
     "命令超过 28.0s 未结束，已被 kill（退出码 124）",
-    "输出目录权限已恢复：/root/iot-m4/service/final-run"
+    "输出目录权限已恢复：/root/iot-firmware-vuln-hunting/assets/qemu/real-run-service"
   ]
 }

@@ -22,6 +22,79 @@
 固件、rootfs 与镜像二进制不纳入仓库；上表哈希和命令用于复现。运行记录中的
 artifact 路径均相对于本目录。
 
+## 从原始固件重建输入
+
+以下步骤只提取与准备输入，不执行固件代码。需要 `unsquashfs`、`mke2fs`
+与 `e2fsck`；先在受控工作目录执行。路径是本次复现使用的示例。
+
+```bash
+FW=/path/to/upgrade-2.7.0.bin
+WORK=/path/to/iot-m4/fw
+ROOTFS="$WORK/rootfs-service9"
+SQUASHFS="$WORK/rootfs.squashfs"
+mkdir -p "$WORK"
+
+# 1. 核对原始固件；SquashFS 位于 offset 0x18657c，大小 13,619,288 字节。
+sha256sum "$FW"
+dd if="$FW" of="$SQUASHFS" bs=1 skip=$((0x18657c)) count=13619288 status=none
+sha256sum "$SQUASHFS"
+
+# 2. 解包出可写副本。
+unsquashfs -no-progress -d "$ROOTFS" "$SQUASHFS"
+
+# 3. 移除厂商模块清单，并让串口控制台直接进入 shell；空目录保留。
+rm -f "$ROOTFS"/etc/modules-boot.d/* "$ROOTFS"/etc/modules.d/*
+sed -i \
+  -e 's#^\([0-9]\+:::askconsole:\)/bin/login#\1/bin/sh#' \
+  -e 's#^\([0-9]\+:::askfirst:\)/bin/login#\1/bin/sh#' \
+  "$ROOTFS/etc/inittab"
+
+# 4. 构建整盘 ext2；不需要 loop mount。
+truncate -s 168M "$WORK/rootfs-service9.img"
+mke2fs -q -F -t ext2 -b 4096 -d "$ROOTFS" "$WORK/rootfs-service9.img"
+e2fsck -fn "$WORK/rootfs-service9.img"
+```
+
+再把匹配 OpenWrt 19.07.2 Malta BE 的 `openwrt-19.07.2-malta-be-vmlinux.elf`
+放入 `$WORK`；它的 hash 必须与上表一致。它不是从厂商固件中提取的 ath79 内核。
+在命令行运行阶段，`service-case.json` 还会把 nginx 的 access/error log 临时改到
+`/tmp`，并在 nginx 前启动固件原 `/etc/init.d/php7-fpm`；这些修改不会写回输入
+镜像。
+
+`mke2fs` 的 UUID、inode 布局和时间戳会使重建镜像的 hash 与本次不同；此时应重新
+运行 `emu_plan.py`，生成绑定新 hash 的计划和新运行记录，不能沿用本次记录的 hash。
+
+## 生成计划与运行
+
+从本仓库根目录执行：
+
+```bash
+python3 scripts/emu_plan.py \
+  --rootfs "$ROOTFS" \
+  --kernel "$WORK/openwrt-19.07.2-malta-be-vmlinux.elf" \
+  --firmware-root "$WORK" \
+  --image-out "$WORK/rootfs-service9.img" \
+  --init /sbin/init \
+  --network user \
+  --timeout 28 \
+  --machine malta --cpu 24Kc \
+  --run-id RUN-PINEAPPLE-NGINX-001 \
+  --intent-id INTENT-M4-NGINX-001 \
+  --firmware-sha256 c69629ef90c715600e09f22ef12732c593f886db3b0ed145f549de551c48f79d \
+  --json assets/qemu/real-run-service/plan.json
+
+python3 scripts/emu_service.py \
+  --plan assets/qemu/real-run-service/plan.json \
+  --case assets/qemu/real-run-service/service-case.json \
+  --out assets/qemu/real-run-service \
+  --image iot-fw/qemu:latest \
+  --timeout 28 \
+  --boot-wait 8
+```
+
+第二条命令只通过 `scripts/sandbox_run.py` 启动容器内 QEMU；`--boot-wait` 若省略，
+则读取 case 的 `boot_wait_seconds`。`--check` 可先用于离线核对 case 与计划。
+
 ## 镜像与运行时补丁
 
 这些补丁均记录在 `service-case.json` 与 `emulation-run-record.json` 中：
@@ -46,25 +119,10 @@ artifact 路径均相对于本目录。
   L5/L6/L7 保持未验证。
 
 响应体为 **0 字节**；HTTP 状态来自 wget 响应头和 nginx Access Log，不把空响应体
-解释为应用具体内容。`response.headers`、`response.body`、`listen.txt` 与
-`process.txt` 已去除串口命令回显。
-
-## 成功命令
-
-以下命令在仓库根目录执行；`--out` 不可见时先创建目录，工具也会自动建立。
-
-```bash
-python3 scripts/emu_service.py \
-  --plan assets/qemu/real-run-service/plan.json \
-  --case assets/qemu/real-run-service/service-case.json \
-  --out assets/qemu/real-run-service \
-  --image iot-fw/qemu:latest \
-  --timeout 28 \
-  --boot-wait 8
-```
-
-该命令只通过 `scripts/sandbox_run.py` 启动容器内 QEMU，不改用宿主机执行固件。
-`--boot-wait` 若省略，则读取 case 的 `boot_wait_seconds`。
+解释为应用具体内容。该样例的 `/index.php` 不输出内容；HTTP/1.1 使用 chunked 传输，
+wget 解码后保存 0 字节，Access Log 的 `5` 是 nginx 记录的线上 body 字节数，
+不等同于解码后的应用响应体。`response.headers`、`response.body`、`listen.txt`
+与 `process.txt` 已去除串口命令回显。
 
 ## 判据与限制
 
@@ -74,6 +132,8 @@ python3 scripts/emu_service.py \
   同时存在，并通过同一 `request_id` 形成 Trace。
 - 使用 Malta 通用内核而非固件 ath79 厂商内核；不证明原机硬件、驱动、无线行为，
   也不能据此断言厂商内核在原机上不可启动。
+- 本次只实现并验证了 **QEMU 全系统**服务级路径；Qiling 分支仍只覆盖单二进制 /
+  单 applet 的 L1/L2，不覆盖 init、procd、nginx 常驻或网络服务。
 - 未覆盖 NVRAM/配置状态（L5）、完整多进程/IPC/权限/启动顺序矩阵（L6）或危险
   sink 端到端 PoC（L7）。
 - L4 只证明服务处理入口可达；危险 sink 到达、输入可控与漏洞成立属于 L7，

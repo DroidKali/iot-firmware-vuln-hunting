@@ -23,8 +23,8 @@
     ],
     "basis": "L3: 固件服务启动脚本经 procd 拉起目标进程；L4: guest 监听 + 受控请求 + 响应 + 服务处理 Access Log Trace；L5-L7 未在本记录内验证"
   },
-  "started_at": "2026-12-29T03:07:29Z",
-  "finished_at": "2026-12-29T03:08:00Z",
+  "started_at": "2026-12-29T03:32:39Z",
+  "finished_at": "2026-12-29T03:33:15Z",
   "firmware": {
     "vendor": "Hak5",
     "model": "WiFi Pineapple Nano",
@@ -80,8 +80,8 @@
   },
   "service_start": {
     "command": "/etc/init.d/nginx start",
-    "pid": 1262,
-    "observed_at": "2026-12-29T03:08:00Z",
+    "pid": 1224,
+    "observed_at": "2026-12-29T03:33:15Z",
     "rc": 0,
     "stdout_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
   },
@@ -95,11 +95,11 @@
   "response": {
     "status_code": 200,
     "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "headers_sha256": "3935c8459a4f5bb131ec90e77911c18fc94d3d5dcccd826a0682084a8fb4d28d"
+    "headers_sha256": "28f80fa5245a867db7159221f0d7401d51240c888be51d2a54b4a4f8b0dc9513"
   },
   "trace": {
     "path": "service-trace.jsonl",
-    "sha256": "6ef809c6a23292651ebd229851dcc6c9f14c22dc446bb192c327561d5375cf29",
+    "sha256": "c60bad23a3b9bc108e5b604309ce7665ffaf2e80b929f0cb30afd8492e313bfb",
     "sink_event_ids": [
       "TRACE-6b5a3e02f3de"
     ]
@@ -113,13 +113,13 @@
   "artifacts": [
     {
       "path": "serial.log",
-      "sha256": "1876aed56b8e0a04f2c58ab5b20f9e9049fb870995cb691e2a4d9dbae39940c7",
-      "size": 17785
+      "sha256": "eb6dc5f4f31af99f8b506263d6652c23ca65d3eeb0d5b881787949d578540b57",
+      "size": 18247
     },
     {
       "path": "qemu.stderr",
-      "sha256": "06d954a8061b10aa5ea8a40f6b118f66247c9142071538f19c08e7194dda38e1",
-      "size": 64
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
     },
     {
       "path": "service-start.log",
@@ -128,17 +128,17 @@
     },
     {
       "path": "listen.txt",
-      "sha256": "98f89ac0703bcd1b4e4bcd1c53f4afea7ca05cef25a3d4503cd86d323914cfcf",
+      "sha256": "af5b851da3301e02005de4d4d582427e77a95c6a4bb58980bba50a340056f5dd",
       "size": 455
     },
     {
       "path": "process.txt",
-      "sha256": "e5ff88e1e4441631e4ab6878a7c344c3f432c0af6856748dbca26d0518d16f73",
-      "size": 170
+      "sha256": "6d7800e8fa2988a4a480c870d88239c7587dc4a5449b76ff6aeb54b41b1a9010",
+      "size": 429
     },
     {
       "path": "response.headers",
-      "sha256": "3935c8459a4f5bb131ec90e77911c18fc94d3d5dcccd826a0682084a8fb4d28d",
+      "sha256": "28f80fa5245a867db7159221f0d7401d51240c888be51d2a54b4a4f8b0dc9513",
       "size": 209
     },
     {
@@ -148,28 +148,28 @@
     },
     {
       "path": "service-access.log",
-      "sha256": "bca162a15b298ebcc059a4bb136c7b4ec43f6df30fed72d37132c5dadb0f7229",
+      "sha256": "d195398b0d922c480c0f20c2029dcaca9386ebec3ec4607afc6ab0d2f30b1508",
       "size": 96
     },
     {
       "path": "service-trace.jsonl",
-      "sha256": "6ef809c6a23292651ebd229851dcc6c9f14c22dc446bb192c327561d5375cf29",
-      "size": 893
+      "sha256": "c60bad23a3b9bc108e5b604309ce7665ffaf2e80b929f0cb30afd8492e313bfb",
+      "size": 921
     },
     {
       "path": "sandbox-run.json",
-      "sha256": "cb8616d852fdb0e8da09e9ca5c936e45fd48a6f4746341212856f61084f55b79",
-      "size": 5873
+      "sha256": "a3e8dd6d368d99abb2d34e657b7d91ee0dfaa8d9452b179bd22c894146558058",
+      "size": 6232
     },
     {
       "path": "sandbox-run.md",
-      "sha256": "1e3831dba16bcdb7f91b1a8c2cd367fcfada97ae5abe804a689e7e62676e5963",
-      "size": 4429
+      "sha256": "c5d896db55165b8436f8758804c3242d8b90cac160722edd2f387ca89c9cc5c4",
+      "size": 4722
     },
     {
       "path": "service-case.json",
-      "sha256": "7638904ddbfe9b4de8f1cd2b183e435fefb7fd0ecdffa7e1b7e521eb43b3263a",
-      "size": 2908
+      "sha256": "cfd786cf4355d9568fc311f3ff3cdfbf8fb847f936d387f3bf924ae99a22abab",
+      "size": 3082
     },
     {
       "path": "source-plan.json",
@@ -178,12 +178,12 @@
     },
     {
       "path": "service-execution-plan.json",
-      "sha256": "03cbac2ffec7c5d89ce909671f81f3d70df50f91bee09a7d46adf3b248a36bf2",
-      "size": 2647
+      "sha256": "f7c8d42e240cbaf1dc0710a3a4dbfaa29a5de1a3d3901d20ad1d60aa95bf1c39",
+      "size": 2875
     }
   ],
   "reproduction": [
-    "python3 scripts/emu_service.py --plan /root/iot-m4/service/plan-service-final.json --case /root/iot-firmware-vuln-hunting/assets/qemu/real-run-service/service-case.json --out /root/iot-m4/service/final-run --image iot-fw/qemu:latest --timeout 28 --boot-wait 8"
+    "python3 scripts/emu_service.py --plan assets/qemu/real-run-service/plan.json --case assets/qemu/real-run-service/service-case.json --out assets/qemu/real-run-service --image iot-fw/qemu:latest --timeout 28 --boot-wait 8"
   ],
   "limitations": [
     "使用 OpenWrt 19.07.2 Malta 通用内核，不是固件 ath79 厂商内核；不证明原机硬件、驱动或无线语义",
@@ -191,15 +191,16 @@
     "未覆盖 NVRAM/配置变更（L5）、完整多进程/权限/启动顺序矩阵（L6）或危险 sink 端到端 PoC（L7）",
     "把 /etc/inittab 控制台临时改为 /bin/sh 是自动化测试补丁，不代表固件原登录行为",
     "HTTP 200 只证明服务可达与处理入口被触发，不证明漏洞存在或输入到达危险 sink",
+    "目标 /index.php 不输出应用内容；HTTP/1.1 chunked 解码后的响应体为 0 字节，Access Log 中的 5 字节是线上 body 计数，不代表应用内容",
     "端口响应必须在容器内验证；本计划不把 hostfwd 开放到宿主",
     "QEMU 在观察窗口结束时被沙箱终止；成功只覆盖窗口内已观察到的服务行为"
   ],
   "resource_usage": {
-    "duration_s": 30.438,
+    "duration_s": 36.907,
     "timeout_s": 28,
     "exit_code": 124,
     "timed_out": true,
-    "serial_bytes": 17471,
+    "serial_bytes": 17912,
     "serial_truncated": false,
     "retryable": false
   }

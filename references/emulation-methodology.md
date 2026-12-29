@@ -502,7 +502,7 @@ python scripts/emu_run.py --plan plan.json --out ./out \
 - **Phase 4 的 D1**：先按本文起整机；起不来再按 [`references/emulation-fuzzing.md`](emulation-fuzzing.md) §3 转 Qiling / qemu-user 单二进制。
 - **快速起步**：[`references/emulation-fuzzing.md`](emulation-fuzzing.md) §2 有最短命令和故障表；本文是完整方法与判据。
 - **EMBA 产物**：只有已经跑过 EMBA、手里有日志时，才用 [`scripts/adapter_emba.py`](../scripts/adapter_emba.py) 离线导入；**不要为了导入去跑 EMBA**。
-- **M4 工具（已落地并有一次真实启动记录）**：[`emu_plan.py`](../scripts/emu_plan.py) 只读探测并生成 `emulation-plan/1.0`（不执行），[`emu_run.py`](../scripts/emu_run.py) 经 [`sandbox_run.py`](../scripts/sandbox_run.py) 执行 QEMU 并输出 `emulation-result/1.0`，二者已接入 [`contracts.py`](../scripts/contracts.py)；真实记录见 `assets/qemu/real-run-malta/`。计划 `ready` 只表示参数齐全，串口 `SUCCESS` 只表示观察到 shell/init，二者都不能当成漏洞结论。
+- **M4 工具（已落地并有真实启动与服务记录）**：[`emu_plan.py`](../scripts/emu_plan.py) 只读探测并生成 `emulation-plan/1.0`（不执行），[`emu_run.py`](../scripts/emu_run.py) 经 [`sandbox_run.py`](../scripts/sandbox_run.py) 执行 QEMU 并输出 `emulation-result/1.0`，[`emu_service.py`](../scripts/emu_service.py) 在真实 init/服务启动后采集 guest 监听、请求响应与服务 Trace，经 `emulation-run-record/1.0` 驱动 `EmulationResult` / Evidence 回写；启动记录见 `assets/qemu/real-run-malta/`，QEMU 服务级 L3/L4 记录见 `assets/qemu/real-run-service/`。计划 `ready` 只表示参数齐全，串口 `SUCCESS` 只表示观察到 shell/init，二者都不能当成漏洞结论；Qiling 仍只覆盖用户态单二进制 / 单 applet，不等同于服务级证明。
 
 ---
 

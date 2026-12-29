@@ -30,10 +30,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import emu_run
 import emulation_record
+import contracts
 
 VERSION = "1.0"
 TOOL = "emu_service.py"
-CASE_SCHEMA = "service-emulation-case/1.0"
 RECORD_SCHEMA = "emulation-run-record/1.0"
 EXEC_SCHEMA = "service-execution-plan/1.0"
 DEFAULT_IMAGE = "iot-fw/qemu:latest"
@@ -45,8 +45,6 @@ EXIT_OK = 0
 EXIT_FAILED = 1
 EXIT_USAGE = 2
 EXIT_BLOCKED = 3
-EXIT_POLICY = 4
-EXIT_ADMISSION = 5
 EXIT_TIMEOUT = 124
 
 M_START_BEGIN = "__IOT_EMU_SERVICE_START_BEGIN__"
@@ -57,6 +55,7 @@ M_PROCESS_BEGIN = "__IOT_EMU_PROCESS_BEGIN__"
 M_PROCESS_END = "__IOT_EMU_PROCESS_END__"
 M_PID = "__IOT_EMU_PID__="
 M_PROC = "__IOT_EMU_PROC__="
+M_SOCKET = "__IOT_EMU_SOCKET__="
 M_REQUEST_BEGIN = "__IOT_EMU_REQUEST_BEGIN__"
 M_REQUEST_RC = "__IOT_EMU_REQUEST_RC__="
 M_HEADERS_BEGIN = "__IOT_EMU_RESPONSE_HEADERS_BEGIN__"
@@ -66,11 +65,9 @@ M_BODY_END = "__IOT_EMU_RESPONSE_BODY_END__"
 M_ACCESS_BEGIN = "__IOT_EMU_ACCESS_LOG_BEGIN__"
 M_ACCESS_END = "__IOT_EMU_ACCESS_LOG_END__"
 M_DONE = "__IOT_EMU_DONE__"
+SERIAL_INPUT_EOF = "__IOT_EMU_SERIAL_INPUT_EOF__"
 
 STATUS_RE = re.compile(r"HTTP/\d(?:\.\d)?\s+(\d{3})\b")
-LISTEN_RE = re.compile(
-    r"^\s*\d+:\s+[0-9A-F]{8}:([0-9A-F]{4})\s+"
-    r"[0-9A-F]{8}:[0-9A-F]{4}\s+([0-9A-F]{2})\b", re.IGNORECASE)
 ACCESS_RE = re.compile(
     r'"(?P<method>[A-Z]+)\s+(?P<path>\S+)\s+HTTP/[^"]+"\s+(?P<status>\d{3})\b')
 
@@ -128,60 +125,10 @@ def load_json(path: str) -> Dict[str, Any]:
 
 
 def validate_case(case: Dict[str, Any]) -> List[str]:
-    errors: List[str] = []
-    if case.get("schema") != CASE_SCHEMA:
-        errors.append("CASE_SCHEMA：必须是 %s" % CASE_SCHEMA)
-    for key in ("firmware", "target", "request", "expected", "trace"):
-        if not isinstance(case.get(key), dict):
-            errors.append("CASE_%s_MISSING：缺少 %s 对象" % (
-                key.upper(), key))
-    firmware = case.get("firmware") if isinstance(case.get("firmware"), dict) else {}
-    for key in ("vendor", "model", "version", "source", "authorization"):
-        if not isinstance(firmware.get(key), str) or not firmware.get(key, "").strip():
-            errors.append("CASE_FIRMWARE_%s：缺少非空 %s" % (
-                key.upper(), key))
-    target = case.get("target") if isinstance(case.get("target"), dict) else {}
-    for key in ("service", "binary", "start_command"):
-        if not isinstance(target.get(key), str) or not target.get(key, "").strip():
-            errors.append("CASE_TARGET_%s：缺少非空 %s" % (
-                key.upper(), key))
-    sha = target.get("sha256")
-    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", sha):
-        errors.append("CASE_TARGET_SHA256：target.sha256 必须是 64 位十六进制")
-    request = case.get("request") if isinstance(case.get("request"), dict) else {}
-    if not isinstance(request.get("client"), str) or not request.get("client", "").strip():
-        errors.append("CASE_REQUEST_CLIENT：缺少 request.client")
-    if not isinstance(request.get("request_id"), str) \
-            or not request.get("request_id", "").strip():
-        errors.append("CASE_REQUEST_ID：缺少 request.request_id")
-    if not isinstance(request.get("args", []), list):
-        errors.append("CASE_REQUEST_ARGS：request.args 必须是数组")
-    expected = case.get("expected") if isinstance(case.get("expected"), dict) else {}
-    port = expected.get("port")
-    if not isinstance(port, int) or isinstance(port, bool) or not (1 <= port <= 65535):
-        errors.append("CASE_EXPECTED_PORT：expected.port 必须是 1..65535")
-    status = expected.get("status_code")
-    if not isinstance(status, int) or isinstance(status, bool) \
-            or not (100 <= status <= 599):
-        errors.append("CASE_EXPECTED_STATUS：expected.status_code 必须是 100..599")
-    trace = case.get("trace") if isinstance(case.get("trace"), dict) else {}
-    if not isinstance(trace.get("access_log"), str) or not trace.get("access_log"):
-        errors.append("CASE_TRACE_LOG：trace.access_log 必填")
-    for key in ("settle_seconds", "boot_wait_seconds"):
-        value = case.get(key)
-        if value is not None and (
-                not isinstance(value, int) or isinstance(value, bool)
-                or value < 0):
-            errors.append("CASE_%s：%s 必须是非负整数" % (
-                key.upper(), key))
-    for key in ("setup_commands", "patches", "limitations"):
-        value = case.get(key)
-        if value is not None and (
-                not isinstance(value, list)
-                or any(not isinstance(x, str) for x in value)):
-            errors.append("CASE_%s：%s 必须是字符串数组" % (
-                key.upper(), key))
-    return errors
+    return [
+        "%s：%s" % (row.get("code"), row.get("message"))
+        for row in contracts.validate_service_emulation_case(case)
+    ]
 
 
 def build_guest_commands(case: Dict[str, Any]) -> str:
@@ -211,6 +158,15 @@ def build_guest_commands(case: Dict[str, Any]) -> str:
             "  cmd=\"$(tr '\\000' ' ' < /proc/$pid/cmdline 2>/dev/null "
             "|| true)\"",
             "  echo \"%s$pid $cmd\"" % M_PROC,
+            "done",
+            "for pid in $pids; do",
+            "  for fd in /proc/$pid/fd/*; do",
+            "    target=\"$(readlink \"$fd\" 2>/dev/null || true)\"",
+            "    case \"$target\" in socket:*)",
+            "      echo \"%s$pid $target\"" % M_SOCKET,
+            "      ;;",
+            "    esac",
+            "  done",
             "done",
         ]
     lines += [
@@ -270,12 +226,21 @@ def build_sandbox_argv(plan: Dict[str, Any], case: Dict[str, Any],
                        queue_timeout: Optional[float]) -> Tuple[List[str], List[str]]:
     qargv = _qemu_stdio_argv(plan)
     guest_commands = build_guest_commands(case)
+    if SERIAL_INPUT_EOF in guest_commands:
+        raise ValueError("guest 命令不得包含串口输入分隔符")
     inner_timeout = max(5, timeout - 2)
     command = (
-        "(sleep %d; printf %%s %s; sleep 2) | timeout %d %s "
+        "(sleep %d\n"
+        "while IFS= read -r line; do\n"
+        "  printf '%%s\\n' \"$line\"\n"
+        "  sleep 0.1\n"
+        "done <<'%s'\n"
+        "%s"
+        "%s\n"
+        "sleep 2) | timeout %d %s "
         "> /out/serial.log 2> /out/qemu.stderr"
-        % (boot_wait, shlex.quote(guest_commands), inner_timeout,
-           shlex.join(qargv)))
+        % (boot_wait, SERIAL_INPUT_EOF, guest_commands, SERIAL_INPUT_EOF,
+           inner_timeout, shlex.join(qargv)))
     budget = plan.get("budget") or {}
     argv = [
         sys.executable, sandbox_script,
@@ -447,14 +412,42 @@ def _prefixed_value(lines: List[str], prefix: str) -> Optional[str]:
     return None
 
 
-def _listening_port(lines: List[str], port: int) -> bool:
+def _listening_inodes(lines: List[str], port: int) -> List[int]:
+    inodes: List[int] = []
     for line in lines:
-        match = LISTEN_RE.match(line)
-        if not match:
+        parts = line.split()
+        if len(parts) < 10:
             continue
-        if int(match.group(1), 16) == port and match.group(2).upper() == "0A":
-            return True
-    return False
+        local = parts[1].rsplit(":", 1)
+        if len(local) != 2 or parts[3].upper() != "0A":
+            continue
+        try:
+            local_port = int(local[1], 16)
+            inode = int(parts[9])
+        except ValueError:
+            continue
+        if local_port == port and inode > 0 and inode not in inodes:
+            inodes.append(inode)
+    return inodes
+
+
+def _socket_owner_pids(lines: List[str],
+                       listen_inodes: List[int]) -> List[int]:
+    wanted = set(listen_inodes)
+    owners: List[int] = []
+    for line in lines:
+        clean = line.strip()
+        if not clean.startswith(M_SOCKET):
+            continue
+        match = re.match(
+            r"^(\d+)\s+socket:\[(\d+)\]$",
+            clean[len(M_SOCKET):].strip())
+        if not match or int(match.group(2)) not in wanted:
+            continue
+        pid = int(match.group(1))
+        if pid not in owners:
+            owners.append(pid)
+    return owners
 
 
 def _short_id(seed: str, n: int = 12) -> str:
@@ -465,7 +458,10 @@ def _extract_trace(record_seed: str, service: str, port: int,
                    listen_ok: bool, request_id: str,
                    status_code: Optional[int], access_lines: List[str],
                    service_start_rc: Optional[int], pid: Optional[int],
-                   start_command: str) -> Tuple[
+                   start_command: str, request_observed: bool,
+                   request_method: Optional[str],
+                   request_path: Optional[str],
+                   listen_owners: List[int]) -> Tuple[
                        List[Dict[str, Any]], List[str], Optional[Dict[str, Any]]]:
     events: List[Dict[str, Any]] = []
 
@@ -480,16 +476,23 @@ def _extract_trace(record_seed: str, service: str, port: int,
     event("service-start", service=service, command=start_command,
           rc=service_start_rc, pid=pid)
     if listen_ok:
-        event("network-listen", service=service, protocol="tcp", port=port)
-    if request_id:
+        event("network-listen", service=service, protocol="tcp", port=port,
+              owner_pids=list(listen_owners))
+    if request_observed and request_id:
         event("request", request_id=request_id)
-    if status_code is not None:
+    if request_observed and status_code is not None:
         event("response", request_id=request_id, status_code=status_code)
     sink_ids: List[str] = []
     handler: Optional[Dict[str, Any]] = None
     for line in access_lines:
         match = ACCESS_RE.search(line)
         if not match:
+            continue
+        if request_method and match.group("method") != request_method.upper():
+            continue
+        if request_path and match.group("path").split("?", 1)[0] != request_path:
+            continue
+        if status_code is not None and int(match.group("status")) != status_code:
             continue
         handler = {"method": match.group("method"),
                    "path": match.group("path"),
@@ -513,10 +516,6 @@ def _copy_input(src: str, out_dir: str, name: str) -> None:
     if os.path.abspath(src) == os.path.abspath(dst):
         return
     shutil.copyfile(src, dst)
-
-
-def _result_path_for(record_path: str, name: str) -> str:
-    return os.path.join(os.path.dirname(os.path.abspath(record_path)), name)
 
 
 def _sandbox_blocker(sb: Optional[Dict[str, Any]], rc: int) -> Optional[Tuple[str, str]]:
@@ -560,10 +559,13 @@ def _build_record(plan: Dict[str, Any], case: Dict[str, Any], out_dir: str,
     request_rc = _prefixed_int(lines, M_REQUEST_RC)
     pid_text = _prefixed_value(lines, M_PID) or ""
     service = str(case["target"]["service"])
+    process_observed = bool(_process_candidates(process_lines))
     pid = _service_pid(
         process_lines, str(case["target"].get("process") or service), pid_text)
     expected_port = int(case["expected"]["port"])
-    listen_ok = _listening_port(listen_lines, expected_port)
+    listen_inodes = _listening_inodes(listen_lines, expected_port)
+    listen_owners = _socket_owner_pids(process_lines, listen_inodes)
+    listen_ok = bool(listen_owners)
     status_code: Optional[int] = None
     for line in header_lines:
         match = STATUS_RE.search(line)
@@ -572,12 +574,15 @@ def _build_record(plan: Dict[str, Any], case: Dict[str, Any], out_dir: str,
             break
     expected_status = int(case["expected"]["status_code"])
     request_id = str(case["request"]["request_id"])
+    request_observed = request_rc is not None
     seed = "|".join([str(plan.get("run_id")), str(plan.get("intent_id")),
                      str(plan.get("firmware_sha256")), service, request_id])
     trace_events, sink_ids, handler = _extract_trace(
         seed, service, expected_port, listen_ok, request_id, status_code,
         access_lines, service_start_rc, pid,
-        str(case["target"]["start_command"]))
+        str(case["target"]["start_command"]), request_observed,
+        case["request"].get("method"), case["request"].get("path"),
+        listen_owners)
     trace_text = _jsonl(trace_events)
     _write_text(os.path.join(out_dir, "service-trace.jsonl"), trace_text)
     _write_text(os.path.join(out_dir, "service-start.log"),
@@ -611,27 +616,45 @@ def _build_record(plan: Dict[str, Any], case: Dict[str, Any], out_dir: str,
     capability_by_run: List[int] = []
     extra_limitations: List[str] = []
     blocker = _sandbox_blocker(sb, rc)
+    timed_out = bool((sb or {}).get("timed_out"))
     if blocker:
         status = "BLOCKED"
         failure_category = blocker[0]
         failure_reason = blocker[1]
     elif service_start_rc is None:
         classified = emu_run.classify_serial(
-            serial, bool((sb or {}).get("timed_out")), rc,
+            serial, timed_out, rc,
             str((sb or {}).get("stderr_head") or ""))
-        status = "FAILED"
-        failure_category = "service-not-started"
-        failure_reason = ("未观察到服务启动标记；串口分类=%s/%s"
-                          % (classified.get("status"),
-                             classified.get("reason")))
+        if timed_out:
+            status = "TIMED_OUT"
+            failure_category = "timeout"
+            failure_reason = "观察窗口耗尽，仍未观察到服务启动标记"
+        else:
+            status = "FAILED"
+            failure_category = "service-not-started"
+            failure_reason = ("未观察到服务启动标记；串口分类=%s/%s"
+                              % (classified.get("status"),
+                                 classified.get("reason")))
     elif service_start_rc != 0:
         status = "FAILED"
         failure_category = "service-not-started"
         failure_reason = "服务启动脚本返回 %s" % service_start_rc
-    elif not listen_ok:
+    elif not process_observed:
         status = "FAILED"
+        failure_category = "service-not-started"
+        failure_reason = "服务启动脚本返回 0，但未观察到目标进程及完整启动命令"
+    elif not listen_inodes:
+        status = "PARTIAL"
+        capability_by_run = [3]
         failure_category = "network-unavailable"
         failure_reason = "服务启动脚本返回 0，但 guest 内未观察到 TCP/%d 监听" % expected_port
+        extra_limitations.append(failure_reason)
+    elif not listen_ok:
+        status = "PARTIAL"
+        capability_by_run = [3]
+        failure_category = "listener-unattributed"
+        failure_reason = "TCP/%d 有监听，但无法从目标进程 fd 绑定到该 socket" % expected_port
+        extra_limitations.append(failure_reason)
     else:
         capability_by_run = [3]
         if request_rc == 0 and status_code == expected_status \
@@ -651,7 +674,6 @@ def _build_record(plan: Dict[str, Any], case: Dict[str, Any], out_dir: str,
             else:
                 failure_reason = "响应已返回，但未从服务 Access Log 绑定处理 Trace"
             extra_limitations.append(failure_reason)
-    timed_out = bool((sb or {}).get("timed_out"))
     if timed_out and status == "SUCCESS":
         extra_limitations.append(
             "QEMU 在观察窗口结束时被沙箱终止；成功只覆盖窗口内已观察到的服务行为")
@@ -699,7 +721,12 @@ def _build_record(plan: Dict[str, Any], case: Dict[str, Any], out_dir: str,
             "L4: guest 监听 + 受控请求 + 响应 + 服务处理 Access Log Trace；"
             "L5-L7 未在本记录内验证"
             if capability_by_run == [3, 4]
-            else "本次只证明服务启动（L3）或更少"
+            else (
+                "L3: 固件服务启动脚本拉起目标进程并观察到完整启动命令；"
+                "L4 未满足"
+                if capability_by_run == [3]
+                else "本次未证明任何能力级别"
+            )
         ),
     }
     record: Dict[str, Any] = {
@@ -804,9 +831,9 @@ def _build_record(plan: Dict[str, Any], case: Dict[str, Any], out_dir: str,
         "reproduction": [
             shlex.join([
                 "python3", "scripts/emu_service.py",
-                "--plan", os.path.abspath(args.plan),
-                "--case", os.path.abspath(args.case),
-                "--out", os.path.abspath(args.out),
+                "--plan", args.plan,
+                "--case", args.case,
+                "--out", args.out,
                 "--image", args.image,
                 "--timeout", str(args.timeout),
                 "--boot-wait", str(args.boot_wait),
@@ -890,6 +917,16 @@ def _run_sandbox(argv: List[str], timeout: int) -> Tuple[int, bool]:
         return EXIT_TIMEOUT, True
     except OSError:
         return EXIT_USAGE, False
+
+
+def _clear_container_outputs(out_dir: str) -> None:
+    """移除容器直接写入的旧产物，避免 root 属主文件挡住无根容器重跑。"""
+    for name in ("serial.log", "qemu.stderr"):
+        path = os.path.join(out_dir, name)
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
 
 
 def _case_copy(case: Dict[str, Any], out_dir: str) -> None:
@@ -1040,6 +1077,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         plan, case, out_dir, args.image, args.timeout, args.boot_wait,
         args.sandbox_script, sandbox_json, sandbox_md,
         args.policy, args.state_dir, args.queue_timeout)
+    _clear_container_outputs(out_dir)
     started_at = utc_now()
     t0 = time.monotonic()
     rc, wait_timeout = _run_sandbox(argv_sb, args.timeout)

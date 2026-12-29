@@ -1,3 +1,10 @@
-__IOT_EMU_PID__=1273 1262
-__IOT_EMU_PROC__=1273 nginx: worker process
-__IOT_EMU_PROC__=1262 nginx: master process /usr/sbin/nginx -c /etc/nginx/nginx.conf -g daemon off;
+__IOT_EMU_PID__=1236 1224
+__IOT_EMU_PROC__=1236 nginx: worker process
+__IOT_EMU_PROC__=1224 nginx: master process /usr/sbin/nginx -c /etc/nginx/nginx.conf -g daemon off;
+__IOT_EMU_SOCKET__=1236 socket:[775]
+__IOT_EMU_SOCKET__=1236 socket:[776]
+__IOT_EMU_SOCKET__=1236 socket:[782]
+__IOT_EMU_SOCKET__=1224 socket:[781]
+__IOT_EMU_SOCKET__=1224 socket:[775]
+__IOT_EMU_SOCKET__=1224 socket:[776]
+__IOT_EMU_SOCKET__=1224 socket:[782]

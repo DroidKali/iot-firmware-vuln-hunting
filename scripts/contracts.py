@@ -1610,10 +1610,16 @@ def validate_emulation_run_record(obj: Any) -> List[Dict[str, str]]:
     _req(out, obj, "record", "intent_id", str)
     _enum(out, obj, "record", "status",
           ("SUCCESS", "PARTIAL", "FAILED", "BLOCKED", "TIMED_OUT", "NOT_RUN"))
+    _req(out, obj, "record", "started_at", str)
+    _req(out, obj, "record", "finished_at", str)
     cap = obj.get("capability_level")
     if not isinstance(cap, int) or isinstance(cap, bool) or not (0 <= cap <= 7):
         _err(out, "record.capability_level", "BAD_VALUE",
              "capability_level 必须是 0..7 的整数（0 表示本次未证明任何级别）")
+    elif cap > 4:
+        _err(out, "record.capability_level", "EVIDENCE_UNSUPPORTED",
+             "emulation-run-record/1.0 没有 L5-L7 所需的可复核字段；"
+             "不能把 L5-L7 声明为本次已证明级别")
 
     firmware = obj.get("firmware")
     if not isinstance(firmware, dict):
@@ -1662,10 +1668,10 @@ def validate_emulation_run_record(obj: Any) -> List[Dict[str, str]]:
             else:
                 _req(out, boot, "record.boot", key, str)
         patches = boot.get("patches")
-        if not isinstance(patches, (str, list)) or not patches:
+        if not isinstance(patches, list) or not patches:
             _err(out, "record.boot.patches", "MISSING",
-                 "patches 必须是非空字符串或字符串数组；无补丁写 none")
-        elif isinstance(patches, list) and any(
+                 "patches 必须是非空字符串数组；无补丁写 [\"none\"]")
+        elif any(
                 not isinstance(x, str) or not x.strip() for x in patches):
             _err(out, "record.boot.patches", "BAD_VALUE",
                  "patches 数组元素必须是非空字符串")
@@ -1752,19 +1758,35 @@ def validate_emulation_run_record(obj: Any) -> List[Dict[str, str]]:
         _req(out, observations, "record.observations", "actual", str)
 
     failure = obj.get("failure_category")
+    failure_reason = obj.get("failure_reason")
     status = obj.get("status")
     if failure is not None and not isinstance(failure, str):
         _err(out, "record.failure_category", "BAD_TYPE",
              "failure_category 必须是字符串或 null")
+    if failure_reason is not None and not isinstance(failure_reason, str):
+        _err(out, "record.failure_reason", "BAD_TYPE",
+             "failure_reason 必须是字符串或 null")
     if status in ("FAILED", "BLOCKED", "TIMED_OUT") and not failure:
         _err(out, "record.failure_category", "MISSING",
              "失败/阻断/超时必须给出 failure_category")
+    if status in ("FAILED", "BLOCKED", "TIMED_OUT") \
+            and not str(failure_reason or "").strip():
+        _err(out, "record.failure_reason", "MISSING",
+             "失败/阻断/超时必须给出 failure_reason")
 
-    artifacts = _list_of_dicts(out, obj, "record", "artifacts", required=True)
+    artifacts = _list_of_dicts(out, obj, "record", "artifacts",
+                               required=False)
     for i, row in enumerate(artifacts):
         sub = "record.artifacts[%d]" % i
         _req(out, row, sub, "path", str)
         _hex(out, row, sub, "sha256")
+        path = row.get("path")
+        if isinstance(path, str) and (
+                not path.strip() or os.path.isabs(path)
+                or re.match(r"^[A-Za-z]:", path)
+                or ".." in re.split(r"[\\/]", path)):
+            _err(out, sub + ".path", "BAD_VALUE",
+                 "artifact 路径必须是非空相对路径，且不得逃出记录目录")
         if row.get("size") is not None and (
                 not isinstance(row["size"], int) or isinstance(row["size"], bool)
                 or row["size"] < 0):
@@ -1781,19 +1803,47 @@ def validate_emulation_run_record(obj: Any) -> List[Dict[str, str]]:
             _req(out, obj["verified_by"], "record.verified_by", "reviewed_at", str)
 
     assessment = obj.get("capability_assessment")
-    if assessment is not None:
-        if not isinstance(assessment, dict):
-            _err(out, "record.capability_assessment", "BAD_TYPE",
-                 "capability_assessment 必须是对象")
-        else:
-            for key in ("verified_before", "verified_by_run", "not_verified"):
-                vals = assessment.get(key)
-                if not isinstance(vals, list) or any(
-                        not isinstance(x, int) or isinstance(x, bool)
-                        or not (0 <= x <= 7) for x in vals or []):
-                    _err(out, f"record.capability_assessment.{key}", "BAD_VALUE",
-                         f"{key} 必须是 0..7 的整数数组")
-            _req(out, assessment, "record.capability_assessment", "basis", str)
+    if isinstance(cap, int) and not isinstance(cap, bool) and cap > 0 \
+            and not isinstance(assessment, dict):
+        _err(out, "record.capability_assessment", "MISSING",
+             "声明已达能力级时必须给 capability_assessment")
+    if isinstance(assessment, dict):
+        groups: Dict[str, List[int]] = {}
+        for key in ("verified_before", "verified_by_run", "not_verified"):
+            vals = assessment.get(key)
+            if not isinstance(vals, list) or any(
+                    not isinstance(x, int) or isinstance(x, bool)
+                    or not (1 <= x <= 7) for x in vals or []):
+                _err(out, f"record.capability_assessment.{key}", "BAD_VALUE",
+                     f"{key} 必须是 1..7 的整数数组")
+            else:
+                groups[key] = vals
+                if len(set(vals)) != len(vals):
+                    _err(out, f"record.capability_assessment.{key}",
+                         "DUPLICATE_ID", f"{key} 不得包含重复级别")
+        _req(out, assessment, "record.capability_assessment", "basis", str)
+        if len(groups) == 3:
+            before = set(groups["verified_before"])
+            by_run = set(groups["verified_by_run"])
+            not_verified = set(groups["not_verified"])
+            if before & by_run:
+                _err(out, "record.capability_assessment", "OVERLAP",
+                     "verified_before 与 verified_by_run 不得重叠")
+            union = before | by_run
+            if union & not_verified:
+                _err(out, "record.capability_assessment.not_verified",
+                     "OVERLAP", "not_verified 不得包含已验证级别")
+            if not_verified != set(range(1, 8)) - union:
+                _err(out, "record.capability_assessment.not_verified",
+                     "MISMATCH", "not_verified 必须恰好覆盖尚未证明的级别")
+            if isinstance(cap, int) and not isinstance(cap, bool) and cap > 0:
+                if not set(range(1, cap + 1)) <= union:
+                    _err(out, "record.capability_assessment",
+                         "CAPABILITY_GAP", "声明级别必须逐级有已证明记录")
+                if cap not in by_run:
+                    _err(out, "record.capability_assessment.verified_by_run",
+                         "CAPABILITY_NOT_PROVEN",
+                         "本次声明级别必须由 verified_by_run 直接证明")
 
     if status == "SUCCESS" and isinstance(cap, int) and cap >= 4:
         if not listen_count:
@@ -1938,17 +1988,42 @@ def validate_emulation_service_import(obj: Any) -> List[Dict[str, str]]:
         _err(out, "import.facts", "EMPTY", "导入包必须包含事实")
     ev_ids = set()
     for i, row in enumerate(evidence):
-        out.extend(validate_evidence(row, "import.evidence[%d]" % i))
-        if isinstance(row, dict) and row.get("evidence_id"):
-            ev_ids.add(row["evidence_id"])
+        sub = "import.evidence[%d]" % i
+        out.extend(validate_evidence(row, sub))
+        if isinstance(row, dict):
+            eid = row.get("evidence_id")
+            if eid in ev_ids:
+                _err(out, sub + ".evidence_id", "DUPLICATE_ID",
+                     "重复的 evidence_id")
+            if isinstance(eid, str):
+                ev_ids.add(eid)
+            if row.get("run_id") != obj.get("run_id"):
+                _err(out, sub + ".run_id", "RUN_MISMATCH",
+                     "证据 run_id 与导入包不一致")
+            if row.get("firmware_sha256") != obj.get("firmware_sha256"):
+                _err(out, sub + ".firmware_sha256", "FIRMWARE_MISMATCH",
+                     "证据固件哈希与导入包不一致")
     fact_ids = set()
     for i, row in enumerate(facts):
+        sub = "import.facts[%d]" % i
         out.extend(validate_fact(row))
-        if isinstance(row, dict) and row.get("fact_id"):
-            if row["fact_id"] in fact_ids:
-                _err(out, "import.facts[%d].fact_id" % i, "DUPLICATE_ID",
+        if isinstance(row, dict):
+            fid = row.get("fact_id")
+            if fid in fact_ids:
+                _err(out, sub + ".fact_id", "DUPLICATE_ID",
                      "重复的 fact_id")
-            fact_ids.add(row["fact_id"])
+            if isinstance(fid, str):
+                fact_ids.add(fid)
+            if row.get("run_id") != obj.get("run_id"):
+                _err(out, sub + ".run_id", "RUN_MISMATCH",
+                     "事实 run_id 与导入包不一致")
+            if row.get("firmware_sha256") != obj.get("firmware_sha256"):
+                _err(out, sub + ".firmware_sha256", "FIRMWARE_MISMATCH",
+                     "事实固件哈希与导入包不一致")
+            for ref in row.get("evidence_refs") or []:
+                if ref not in ev_ids:
+                    _err(out, sub + ".evidence_refs", "DANGLING_REF",
+                         f"事实引用了导入包之外的证据：{ref}")
     result = obj.get("result")
     if not isinstance(result, dict):
         _err(out, "import.result", "MISSING", "缺少 EmulationResult")

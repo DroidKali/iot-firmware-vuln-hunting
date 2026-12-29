@@ -1,11 +1,13 @@
 {
   "schema": "emulation-run-record/1.0",
   "template": true,
-  "note": "模板不是运行记录；所有 <...> 必须替换为真实值。status 取 SUCCESS|PARTIAL|FAILED|BLOCKED|TIMED_OUT|NOT_RUN；capability_level 取 0..7，0 表示未证明任何级别；artifacts 必须可复核。",
+  "note": "模板不是运行记录；所有 <...> 必须替换为真实值。status 取 SUCCESS|PARTIAL|FAILED|BLOCKED|TIMED_OUT|NOT_RUN；capability_level 取 0..7，但 1.0 记录目前只能证明到 L4，L5-L7 应留在 not_verified；artifacts 必须是相对路径且可复核。",
   "run_id": "<run_id>",
   "intent_id": "<intent_id>",
   "status": "NOT_RUN",
   "capability_level": 0,
+  "started_at": "<ISO-8601>",
+  "finished_at": "<ISO-8601>",
   "capability_assessment": {
     "target": 4,
     "verified_before": [],
