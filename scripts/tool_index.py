@@ -99,7 +99,8 @@ def _fallback(tools: List[str], impact: str) -> Dict[str, Any]:
 # 本脚本只负责：加载并校验注册表 -> 探测版本 -> 渲染索引/安装计划。
 DEFAULT_REGISTRY = os.path.join(ROOT, "assets", "tool-registry.json")
 REGISTRY_SCHEMA = "tool-registry/1.0"
-TOOL_KINDS = ("cli", "family", "python-module", "python-runtime", "container-image")
+TOOL_KINDS = ("cli", "family", "python-module", "python-runtime", "container-image",
+              "mcp-plugin")
 TOOL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 CAP_ID_RE = re.compile(r"^[A-Z][0-9]{1,2}$")
 DEFAULT_FALLBACK_IMPACT = "按 atomic-capabilities.md §11 选择替代路径"
@@ -732,6 +733,57 @@ def _probe_python_runtime(tool: Dict[str, Any], timeout: float) -> Dict[str, Any
     }
 
 
+def _probe_mcp_plugin(tool: Dict[str, Any], timeout: float) -> Dict[str, Any]:
+    """静态探测 Agent/MCP 插件清单，不启动 IDA 或 MCP 会话。
+
+    MCP 插件通常是 Agent 注册文件，而不是 PATH 中的命令。这里只展开注册表
+    显式列出的清单 glob，读取 JSON 中的版本；插件是否已被当前会话加载，仍由
+    Agent 的 MCP 握手负责验证。
+    """
+    paths: List[str] = []
+    for raw in tool.get("extra_paths") or []:
+        pattern = os.path.expandvars(os.path.expanduser(raw))
+        for path in glob.glob(pattern):
+            if os.path.isfile(path):
+                paths.append(os.path.abspath(path))
+    paths = list(dict.fromkeys(sorted(paths)))
+    checked = paths or [
+        os.path.expandvars(os.path.expanduser(raw))
+        for raw in (tool.get("extra_paths") or [])
+    ]
+    for path in paths:
+        try:
+            with open(path, "r", encoding="utf-8-sig") as fh:
+                doc = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        plugin = doc.get("plugin") if isinstance(doc.get("plugin"), dict) else {}
+        version = doc.get("version") or plugin.get("version")
+        if not isinstance(version, str) or not version.strip():
+            version = None
+        return {
+            "found": True,
+            "status": "available" if version else "degraded",
+            "version": version,
+            "path": path,
+            "probe": {"argv": [], "returncode": None, "ok": bool(version),
+                      "duration_ms": 0, "error": None,
+                      "method": "plugin-manifest"},
+        }
+    return {
+        "found": False,
+        "status": "missing",
+        "version": None,
+        "path": None,
+        "probe": {"argv": [], "returncode": None, "ok": False,
+                  "duration_ms": 0,
+                  "error": "plugin-manifest-not-found" if checked else "no-candidate",
+                  "method": "plugin-manifest"},
+    }
+
+
 def _probe_container_image(tool: Dict[str, Any], timeout: float) -> Dict[str, Any]:
     runtime = None
     for name in ("docker", "podman"):
@@ -773,6 +825,8 @@ def probe_tool(tool: Dict[str, Any], timeout: float) -> Dict[str, Any]:
         return _probe_python_module(tool, timeout)
     if kind == "container-image":
         return _probe_container_image(tool, timeout)
+    if kind == "mcp-plugin":
+        return _probe_mcp_plugin(tool, timeout)
     if kind == "family":
         return _probe_family(tool, timeout)
     return _probe_cli(tool, timeout)

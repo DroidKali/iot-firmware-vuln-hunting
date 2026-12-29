@@ -1376,7 +1376,8 @@ def validate_tool_index(obj: Any) -> List[Dict[str, str]]:
     tools = _list_of_dicts(out, obj, "index", "tools")
     tool_ids = set()
     status_counts = {"available": 0, "degraded": 0, "missing": 0}
-    kinds = ("cli", "family", "python-module", "python-runtime", "container-image")
+    kinds = ("cli", "family", "python-module", "python-runtime", "container-image",
+             "mcp-plugin")
     for i, tool in enumerate(tools):
         sub = f"index.tools[{i}]"
         tid = tool.get("id")

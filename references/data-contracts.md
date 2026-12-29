@@ -247,7 +247,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 | `policy` | object | ✅ | 生效的网络/内存/CPU/PID/只读/用户策略 |
 | `admission` | object | 1.1 ✅ | 准入决策、策略哈希、请求资源、槽位等待与预算；见 §8.2 |
 | `runtime` | object | — | 运行时名、版本、路径、探测结果；`argv` 为实际用于启动运行时的前缀 |
-| `mounts.firmware` | object | — | `{path, sha256, read_only, target}`；`sha256` 是目录指纹 |
+| `mounts.firmware` | object | — | `{path, sha256, read_only, target}`；目录输入记录清单指纹，单文件输入记录文件 SHA256；文件只读挂载到 `/firmware/input.bin` |
 | `exit_code` / `timed_out` | int / bool | — | 命令退出码与超时标志 |
 | `stdout_head` / `stderr_head` | string | — | 有界截断的输出摘要 |
 
@@ -291,7 +291,7 @@ python scripts/evidence_verify.py --evidence evidence.json --artifact-root artif
 
 [`scripts/exec_paths.py`](../scripts/exec_paths.py) 用 AST 扫描 `scripts/*.py` 的子进程调用，防止新增执行路径绕过统一入口。字段：`schema` / `tool` / `version` / `generated_at` / `root` / `files_scanned` / `total_paths` / `counts` / `ok` / `paths` / `unclassified`。每条 path 记录 `file` / `line` / `api` / `scope` / `call` / `classification` / `input_trust` / `note`。
 
-分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 46 个脚本共 29 条调用；`sink_scan.py:131` / `sink_scan.py:148` 的 ast-grep / semgrep 仍是 `host-static-analyzer`，是已知残留风险（只解析、不执行）。
+分类：`sandbox-boundary`（固件执行边界，必须经 [`sandbox_run.py`](../scripts/sandbox_run.py)）、`sandbox-client`（只调用 [`sandbox_run.py`](../scripts/sandbox_run.py) 的适配器）、`host-static-analyzer`（只解析不可信字节、不执行）、`host-tool-probe`（只跑 `--version` / 镜像 inspect，不读固件）、`trusted-metadata`（可信本地元数据，或本仓只读 gh 查询：`repo view` 访问 GitHub API 并使用本地登录凭据）、`test-harness`、`inventory`。出现未知文件即 `unclassified` 并退出 1。当前 47 个脚本共 30 条调用；`sandbox_extract.py`、QEMU 与 Qiling 入口均归为 `sandbox-client`；`sink_scan.py:155` / `sink_scan.py:170` 的 ast-grep / semgrep 仍是显式 opt-in 的 `host-static-analyzer`，Coverage 门禁会把该模式记为硬缺口。
 
 ## 9. BenchManifest / BenchResult（`bench-manifest/1.0` / `bench-result/1.0`）
 
@@ -1010,12 +1010,12 @@ Docker 命令，不会自动执行 `cargo install` 装出一个缺提取依赖�
 |---|---|
 | `id` | 稳定工具 ID，与 CLI `--only` / `--require` / `--install` 使用同一套名字 |
 | `aliases` | 可选旧 ID 列表；CLI 的 `--only` / `--require` / `--install` 仍接受，输出与索引始终使用规范 `id` |
-| `kind` | `cli` / `family` / `python-module` / `python-runtime` / `container-image` |
+| `kind` | `cli` / `family` / `python-module` / `python-runtime` / `container-image` / `mcp-plugin` |
 | `capabilities` | 该工具能支撑的能力编号，如 `E2`、`D5` |
 | `argv` / `alternates` | 版本探测命令候选；`alternates` 用于 `sg` 之类命名冲突时的退路 |
 | `module` | `python-module` 的导入名 |
 | `images` | `container-image` 的候选镜像（如 `iot-fw/qiling:1.4.11`、`:latest`） |
-| `prefix` / `prefixes` / `extra_paths` | 非 PATH 安装位置的补充搜索路径 |
+| `prefix` / `prefixes` / `extra_paths` | 非 PATH 安装位置的补充搜索路径；`mcp-plugin` 使用清单 glob，例如官方 IDA MCP 的 Codex 插件清单 |
 | `required` / `recommended` | 是否为硬依赖 / 推荐工具；只影响摘要语气，不改变退出码 |
 | `docs` | 官方文档或仓库 URL |
 | `install` | `kind`（`uv` / `cargo` / `pip` / `docker-build` / `system` / `build-from-source` / `manual`）、`auto`（能否自动执行固定配方）、`argv`、`requires`（前置命令）、`shell`（人工安装命令）、`docs`、`notes` |
@@ -1025,7 +1025,7 @@ Docker 命令，不会自动执行 `cargo install` 装出一个缺提取依赖�
 | `found` | PATH / 模块 / 镜像是否找到；与 `status` 分开，避免把「找到但版本命令失败」误报为 missing |
 | `status` | `available`（找到且探测成功）/ `degraded`（找到但版本未知或探测失败）/ `missing`（未找到） |
 | `version` / `path` | 探测到的版本与可执行文件路径；缺失时为 `null` |
-| `probe` | `argv`（实际执行）、`returncode`、`ok`、`duration_ms`、`error`（`not-found` / `timeout` / 启动错误等） |
+| `probe` | 命令类记录 `argv`（实际执行）、`returncode`、`ok`、`duration_ms`、`error`（`not-found` / `timeout` / 启动错误等）；`mcp-plugin` 以 `method=plugin-manifest`、`argv=[]` 静态读取清单，不启动 IDA 或 MCP 会话 |
 | `phases` | 该工具参与的阶段，如 `["P1"]`；P0 只对 python/file/uv 额外标注 |
 
 探测只执行版本命令或镜像 inspect，不接收固件路径，不执行固件。除 `PATH` 外还检查 `~/.local/bin`、`~/bin`、`~/.cargo/bin`、`/usr/local/bin`、`/opt/homebrew/bin`、`/snap/bin`（只用于查找，不改变进程 `PATH`）。Windows 上的 `.cmd` / `.bat` 经 `COMSPEC /d /s /c` 包装，单次超时默认 5 秒（`--timeout` 可调，限制在 0.5–30 秒）；`unsquashfs` / `afl-fuzz` 的版本命令固定返回 1，只要输出可解析出版本仍记为 `available`。

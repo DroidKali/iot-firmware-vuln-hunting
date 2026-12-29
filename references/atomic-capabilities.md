@@ -102,7 +102,7 @@ uv run script.py                         # 用项目环境跑
 | 环境 | 适用性 | 说明 |
 |---|---|---|
 | Linux 发行版（Kali / Ubuntu） | ★★★★★ | 全部能力原生可用 |
-| Docker | ★★★★★ | 推荐。unblob 官方镜像自带全部解包器；`docker run --rm -v "$PWD:/data" -w /data ghcr.io/onekey-sec/unblob:latest /data/firmware.bin` |
+| Docker | ★★★★★ | 推荐。unblob 官方镜像自带全部解包器；统一经 `sandbox_extract.py`，不要绕过资源准入与隔离参数直接 `docker run` |
 | WSL2 | ★★★★ | 可用，注意 `/mnt/c` 上执行大文件解包会慢 |
 | AttifyOS / EmbedOS / IoT Pentesting OS | ★★★★★ | 预装 Attify 全家桶 |
 | Windows 原生 | ★★ | 本 skill 的 22 个 Python 脚本能原生跑（工具链缺口由 [`tool_index.py`](../scripts/tool_index.py) 报告）；其余走 Docker 或 Linux 主机 |
@@ -367,23 +367,30 @@ system($cmd);               # 真调用
 
 ## 4. 提取与解包的实现细节
 
+> **执行边界**：本节命令是相应容器内的命令模板，不是宿主机执行建议。默认用
+> [`sandbox_extract.py`](../scripts/sandbox_extract.py) 经官方 unblob 容器提取单文件；
+> 其他实现也必须经 [`sandbox_run.py`](../scripts/sandbox_run.py) 的 `--mode sandbox`。
+> 不要直接把不可信镜像交给宿主机上的解包器。
+
 ### 4.1 unblob（E1 首选实现）
 
 ```bash
-uv pip install unblob                              # 或 apt install unblob；uvx unblob 可免安装直跑
-unblob --show-external-dependencies             # 关键：先确认解包器齐全
-unblob -e out/ --report report.json -d 10 -n 2 firmware.bin
-unblob -P ./myplugins/ firmware.bin             # 自定义 handler 插件
+python scripts/sandbox_extract.py \
+    --input firmware.bin \
+    --out 01-extract \
+    --json 01-extract-sandbox.json
+
+# 容器内的等价核心命令（不要照抄到宿主机）
+unblob -e /out/unblob-extracted --report /out/unblob-report.json \
+    --log /out/unblob.log /firmware/input.bin
 ```
 
 - 支持 78+ 归档/压缩/文件系统格式，递归深度默认 10
 - `--report` 产出 JSON：每个 chunk 的偏移、大小、类型、熵、属主、权限、时间戳
-- **SquashFS 需要额外装 sasquatch**，否则整个 SquashFS 解不开（正是 §3.1 的 L2-⑥）：
-  ```bash
-  curl -L -o sasquatch_1.0.deb "https://github.com/onekey-sec/sasquatch/releases/download/sasquatch-v4.5.1-6/sasquatch_1.0_$(dpkg --print-architecture).deb"
-  sudo dpkg -i sasquatch_1.0.deb
-  ```
-- Ubuntu/Debian 依赖：`sudo apt install android-sdk-libsparse-utils e2fsprogs p7zip-full unar zlib1g-dev liblzo2-dev lzop lziprecover libhyperscan-dev zstd lz4`
+- 官方镜像自带外部解包器；宿主安装的 unblob 可能缺
+  `fsck.erofs`、`jefferson`、`ubireader_*` 等依赖，不能据此判断格式无解
+- 容器根文件系统只读、输入文件只读、`/out` 可写、`network=none`；解包器崩溃
+  也留在一次性容器内
 
 ### 4.2 binwalk-ng（R1/R2 与 E1 备选实现）
 

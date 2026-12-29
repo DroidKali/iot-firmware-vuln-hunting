@@ -2854,6 +2854,40 @@ def main() -> int:
           os.path.isfile(s_out)
           and run([CONTRACTS, "--kind", "sandbox-run", "--file", s_out]).returncode == 0)
 
+    input_file = os.path.join(q22, "single-firmware.bin")
+    with open(input_file, "wb") as fh:
+        fh.write(b"single-file-firmware-fixture\n")
+    input_sha = hashlib.sha256(open(input_file, "rb").read()).hexdigest()
+    file_out = os.path.join(q22, "single-firmware.json")
+    rr = run([SANDBOX, "--runtime-bin", fake, "--firmware", input_file,
+              "--policy", slot_pol, "--state-dir", slots, "--timeout", "10",
+              "--json", file_out], env=fenv)
+    fd22 = _r22(file_out)
+    file_mount = (fd22.get("mounts") or {}).get("firmware") or {}
+    file_cmd = fd22.get("command") or []
+    ep_index = file_cmd.index("--entrypoint") if "--entrypoint" in file_cmd else -1
+    check("sandbox：单文件固件只读挂载、记录文件哈希，并覆盖镜像 ENTRYPOINT",
+          rr.returncode == 0
+          and file_mount.get("sha256") == input_sha
+          and file_mount.get("read_only") is True
+          and file_mount.get("target") == "/firmware/input.bin"
+          and ep_index >= 0
+          and file_cmd[ep_index + 1:ep_index + 4]
+          == ["/bin/sh", "debian:bookworm-slim", "-c"],
+          f"rc={rr.returncode} target={file_mount.get('target')}")
+
+    import sandbox_extract as extractor
+    extract_args = extractor.build_parser().parse_args([
+        "--input", input_file, "--out", os.path.join(q22, "extract-out")])
+    extract_argv = extractor.build_sandbox_argv(extract_args)
+    check("sandbox_extract：固定经 sandbox 模式调用 unblob，不暴露 host 选项",
+          extract_argv[extract_argv.index("--mode") + 1] == "sandbox"
+          and extract_argv[extract_argv.index("--firmware") + 1] == input_file
+          and "--i-understand-host-risk" not in extract_argv
+          and "unblob --extract-dir {out}/unblob-extracted" in
+          extract_argv[extract_argv.index("--cmd") + 1],
+          " ".join(extract_argv[-6:]))
+
     # 容器以宿主 uid 运行；只有宿主为 root 时才降到 65534。无论哪种情况都
     # 不能把输出目录放开到 other 可写（旧实现 OR 0o1007 会留下世界可写目录）。
     perm_out = os.path.join(q22, "sandbox-out")
@@ -4415,11 +4449,34 @@ sys.exit(0)
                                 encoding="utf-8").read())
     ida27 = next((t for t in reg_doc27.get("tools") or [] if t.get("id") == "ida-mcp"), {})
     check("tool_index：IDA Pro MCP 指向官方 HexRaysSA/ida-mcp，不再引用社区版",
-          ida27.get("docs") == "https://docs.hex-rays.com/add-ons/mcp"
+          ida27.get("kind") == "mcp-plugin"
+          and ida27.get("docs") == "https://docs.hex-rays.com/add-ons/mcp"
           and (ida27.get("install") or {}).get("argv") == ["uvx", "ida-hcli", "mcp", "install"]
+          and any("HexRaysSA/ida-mcp" in p for p in ida27.get("extra_paths") or [])
           and "mrexodia" not in (str(ida27.get("docs", ""))
                                  + str((ida27.get("install") or {}).get("docs", ""))),
           f"docs={ida27.get('docs')}")
+
+    fake_home27 = os.path.join(t27, "fake-home")
+    fake_manifest27 = os.path.join(
+        fake_home27, ".codex", "plugins", "cache", "HexRaysSA", "ida-mcp",
+        "1.2.3", ".codex-plugin", "plugin.json")
+    os.makedirs(os.path.dirname(fake_manifest27), exist_ok=True)
+    with open(fake_manifest27, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump({"name": "ida-mcp", "version": "1.2.3"}, fh)
+    ida_env27 = dict(bare27)
+    ida_env27["HOME"] = fake_home27
+    ida_env27["USERPROFILE"] = fake_home27
+    rr_ida27 = run([TOOL_INDEX, "--only", "ida-mcp", "--json"], env=ida_env27)
+    doc_ida27 = _pj(rr_ida27.stdout)
+    ida_probe27 = (doc_ida27.get("tools") or [{}])[0]
+    check("tool_index：IDA MCP 从官方插件清单静态识别，不把插件误报为 PATH 命令",
+          rr_ida27.returncode == 0
+          and ida_probe27.get("status") == "available"
+          and ida_probe27.get("version") == "1.2.3"
+          and ida_probe27.get("probe", {}).get("method") == "plugin-manifest"
+          and ida_probe27.get("probe", {}).get("argv") == [],
+          f"status={ida_probe27.get('status')} version={ida_probe27.get('version')}")
 
     bw27 = next((t for t in reg_doc27.get("tools") or [] if t.get("id") == "binwalk-ng"), {})
     bw_inst27 = bw27.get("install") or {}

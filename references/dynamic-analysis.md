@@ -6,7 +6,7 @@
 
 | 对象 | 允许 | 禁止 |
 |---|---|---|
-| 解包/提取 | 只解析文件格式 | 执行固件内脚本 |
+| 解包/提取 | `sandbox_extract.py` 或 `sandbox_run.py` 内解析格式 | 宿主机直接解析、执行固件内脚本 |
 | 解析器本身 | 视为攻击面，放进沙箱或专用容器 | 在宿主机直接解析不可信镜像 |
 | CGI/维护脚本 | 静态读 + 隔离内运行 | 宿主机直接执行 |
 | 整机仿真 | sandbox_run + QEMU | 宿主机直接 qemu-system |
@@ -18,7 +18,7 @@
 
 1. 运行时不可用 → 退出 3，fail-closed；JSON 记录 mode=fail-closed、host_fallback=false。
 2. host 执行必须显式 --mode host --i-understand-host-risk；记录标 host-opt-in，policy.host_execution=explicit-opt-in。
-3. 隔离参数固定：--network none、--read-only、--cap-drop=ALL、--security-opt=no-new-privileges、--memory 512m、--cpus 1、--pids-limit 128、--tmpfs /tmp:rw,noexec,nosuid,size=64m、--tmpfs /var/tmp:rw,noexec,nosuid,size=64m（QEMU 快照盘）、固件目录只读；输出目录与固件目录不得重叠。
+3. 隔离参数固定：--network none、--read-only、--cap-drop=ALL、--security-opt=no-new-privileges、--memory 512m、--cpus 1、--pids-limit 128、--entrypoint /bin/sh、--tmpfs /tmp:rw,noexec,nosuid,size=64m、--tmpfs /var/tmp:rw,noexec,nosuid,size=64m（QEMU 快照盘）；目录或单文件固件只读，输出不得与固件重叠。
 4. POSIX 非 root 用宿主 uid:gid；POSIX root 才降到 65534:65534，并把输出目录 chown 给该 uid、执行后恢复属主与模式。Windows 用 65534:65534，由 Docker Desktop 做映射，不做 chown。输出默认 0700，host 模式不得修改原目录权限。
 5. 超时由 Python kill 并清理容器；记录超时标志、stdout/stderr 头部与清理结果，不能只写「超时」。
 6. 每次执行留 JSON：容器命令行、运行时版本、固件目录 SHA256、退出码、stdout/stderr 头部、策略哈希；宿主直接跑的结论不采信。
@@ -35,6 +35,10 @@ python scripts/sandbox_run.py --firmware fw-audit/$TARGET/rootfs \
     --cmd "/bin/sh -c 'ls -l /firmware'" \
     --timeout 120 --memory 512m --cpus 1 --pids 128
 ```
+
+单文件输入可用 `sandbox_extract.py` 固定调用 unblob，或直接用
+`sandbox_run.py --firmware firmware.bin --cmd "<tool> {firmware}"`；后者把文件
+只读挂载到 `/firmware/input.bin`。
 
 --check 只探测运行时，不执行固件，也不占槽。auto 与 sandbox 走同一段 fail-closed 代码；host 只用于明确授权的调试，默认禁止。
 

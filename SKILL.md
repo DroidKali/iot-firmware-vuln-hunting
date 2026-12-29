@@ -221,7 +221,7 @@ strict 默认要求 `--manifest` 与 `--audit-task`，缺任一必需输入都�
 python scripts/selftest.py
 ```
 
-当前 40 组、506 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查，并验证 GLOSSARY/ADR 防漂移；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）；第 40 组跑真实固件 dry-run 产物的正负例校验。
+当前 40 组、511 条断言。第 14 组核对文档命令与真实 CLI 一致；第 37 组跑 Phase 5 编排测试；第 38 组跑仓库内 Markdown（跳过以 `.` 开头的目录和文件）的链接、越界与围栏检查，并验证 GLOSSARY/ADR 防漂移；第 39 组跑 issue tracker 离线契约（manifest 与文档同步、fake gh 预检）；第 40 组跑真实固件 dry-run 产物的正负例校验。
 
 常用入口：
 
@@ -234,6 +234,7 @@ python scripts/selftest.py
 | 黑板 | [scripts/board_store.py](scripts/board_store.py) |
 | 调度 | [scripts/board_scheduler.py](scripts/board_scheduler.py) |
 | 沙箱 | [scripts/sandbox_run.py](scripts/sandbox_run.py) |
+| 沙箱解包 | [scripts/sandbox_extract.py](scripts/sandbox_extract.py) |
 | 证据验证 | [scripts/evidence_verify.py](scripts/evidence_verify.py) |
 | 覆盖门禁 | [scripts/coverage_gate.py](scripts/coverage_gate.py) |
 | Phase 5 编排 | [scripts/phase5_gate.py](scripts/phase5_gate.py) |

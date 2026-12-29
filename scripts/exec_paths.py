@@ -54,6 +54,12 @@ KNOWN = {
         "input_trust": "untrusted-firmware",
         "note": "只通过 sandbox_run.py 启动 QEMU；自身不组装容器参数、不回退宿主机",
     },
+    "sandbox_extract.py": {
+        "classification": "sandbox-client",
+        "input_trust": "untrusted-firmware",
+        "note": "只通过 sandbox_run.py 对单个固件文件执行 unblob；"
+                "自身不组装容器参数、不回退宿主机",
+    },
     "adapter_qiling.py": {
         "classification": "sandbox-client",
         "input_trust": "untrusted-firmware",

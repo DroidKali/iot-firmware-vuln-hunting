@@ -21,7 +21,7 @@
 
 | 类别 | 代表 | 说明 |
 |---|---|---|
-| 采集/解包 | [fw_triage.py](../scripts/fw_triage.py)、[tool_index.py](../scripts/tool_index.py) | Phase 0–2 |
+| 采集/解包 | [fw_triage.py](../scripts/fw_triage.py)、[tool_index.py](../scripts/tool_index.py)、[sandbox_extract.py](../scripts/sandbox_extract.py) | Phase 0–2 |
 | 静态扫描 | [sink_scan.py](../scripts/sink_scan.py)、[taint_graph.py](../scripts/taint_graph.py)、[entrypoints_init.py](../scripts/entrypoints_init.py) | Phase 3 |
 | 黑板/调度 | [board_events.py](../scripts/board_events.py)、[board_store.py](../scripts/board_store.py)、[board_transitions.py](../scripts/board_transitions.py)、[board_scheduler.py](../scripts/board_scheduler.py) | 状态与调度 |
 | 沙箱/仿真 | [sandbox_run.py](../scripts/sandbox_run.py)、[resource_manager.py](../scripts/resource_manager.py)、[emu_plan.py](../scripts/emu_plan.py)、[emu_run.py](../scripts/emu_run.py)、[adapter_qiling.py](../scripts/adapter_qiling.py)、[adapter_emba.py](../scripts/adapter_emba.py) | Phase 4 |

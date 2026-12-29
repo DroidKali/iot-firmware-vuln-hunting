@@ -38,6 +38,7 @@ fw_triage 做：文件类型、分块熵、ELF 加固（NX/PIE/RELRO/Canary/FORT
 1. file 与 magic：确认容器格式、架构、端序。
 2. 熵与头部：分区表、文件系统超级块、内核 uImage/zImage、DTB。
 3. 选择提取路径；未知格式用 unblob。
+4. 执行提取：首选 [`sandbox_extract.py`](../scripts/sandbox_extract.py)；其他提取器统一经 [`sandbox_run.py`](../scripts/sandbox_run.py) 的单文件只读挂载，运行时不可用即停止。
 
 ### 2.2 分支与回退
 

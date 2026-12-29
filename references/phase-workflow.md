@@ -51,13 +51,14 @@ python scripts/fw_triage.py fw-audit/$TARGET/firmware.bin \
 **动作**：
 
 1. 侦察顺序：file/magic → 熵与头部 → 选择提取路径。
-2. 按格式走分支：SquashFS、UBI、JFFS2、ext/F2FS/EROFS/cramfs/romfs、cpio/tar/gzip/xz/zstd、内核；未知格式用 unblob。
-3. 每轮提取记入 extraction attempts（工具、命令、退出码、产物、失败原因）。
-4. 校验 rootfs_ok：
+2. 不可信镜像的解析默认经 `sandbox_extract.py`；其他解包器也必须经 `sandbox_run.py` 的 `--mode sandbox`，不得在宿主机直接运行。
+3. 按格式走分支：SquashFS、UBI、JFFS2、ext/F2FS/EROFS/cramfs/romfs、cpio/tar/gzip/xz/zstd、内核；未知格式用 unblob。
+4. 每轮提取记入 extraction attempts（工具、命令、退出码、产物、失败原因）；沙箱 JSON 记录输入哈希、镜像、网络、退出码与超时。
+5. 校验 rootfs_ok：
    - (a) bin、usr、etc、lib 至少两个存在；
    - (b) 至少一个 ELF 或一个脚本；
    - (c) bin/sh、bin/busybox、etc/init.d 至少一个存在。
-5. 提取后做四件事：文件清单、SUID/SGID、启动链、action keyword。
+6. 提取后做四件事：文件清单、SUID/SGID、启动链、action keyword。
 
 **失败处理**：成败看产出，不看退出码。退出码非 0 但 rootfs_ok 为真只记 warning；退出码 0 但只 carve 裸块或 manifest 为空才是失败，必须换路。进程级（工具崩溃/超时/权限）与产物级（空目录/无可识别文件系统/chunk unhandled）分开记录。换路保留已获得的 carve 块、内核与 DTB。加密镜像不能靠换工具硬解，回到 Phase 1 记录为阻塞。详细判据见 [firmware-ingestion.md](firmware-ingestion.md) §2.3。
 

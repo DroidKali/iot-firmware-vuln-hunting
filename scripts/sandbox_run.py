@@ -21,9 +21,10 @@ sandbox_run.py — 不可信固件的一次性隔离执行边界（fail-closed�
   --user 65534:65534 / --memory 512m / --cpus 1 / --pids-limit 128
   --tmpfs /tmp:rw,noexec,nosuid,size=64m / --tmpfs /var/tmp:...（QEMU 快照盘）
   -e TMPDIR=/tmp（固定值，不继承宿主环境）
-  固件目录 :ro 挂到 /firmware，输出目录 rw 挂到 /out；命令统一经容器内
-  /bin/sh -c 执行（便于占位符与管道，镜像需自带 /bin/sh）；超时由 Python 侧
-  subprocess 实现（超时 kill 客户端，并尽力 docker rm -f 掉可能残留的容器）。
+  固件目录 :ro 挂到 /firmware，或单个固件文件 :ro 挂到 /firmware/input.bin；
+  输出目录 rw 挂到 /out。容器显式用 /bin/sh 作为 ENTRYPOINT，再用 -c 执行命令，
+  不继承镜像自带入口点（镜像仍需自带 /bin/sh）。超时由 Python 侧 subprocess
+  实现（超时 kill 客户端，并尽力 docker rm -f 掉可能残留的容器）。
 
 资源准入（M2）：
   执行前先过 resource_manager.py 的策略检查：并发槽位（跨进程文件锁，超限排队
@@ -113,7 +114,8 @@ def container_user() -> str:
         if uid != 0:
             return "%d:%d" % (uid, gid)
     return CONTAINER_UID
-FIRMWARE_TARGET = "/firmware"                 # 容器内只读挂载点
+FIRMWARE_TARGET = "/firmware"                 # 目录型固件输入的容器内只读挂载点
+FIRMWARE_FILE_TARGET = "/firmware/input.bin"  # 单文件型固件输入
 OUT_TARGET = "/out"                           # 容器内可写挂载点
 
 RUNTIME_PROBE_TIMEOUT = 5                     # <rt> version 探测超时（秒）
@@ -392,7 +394,8 @@ def expand_cmd(cmd: str, firmware: str, out: str) -> str:
 
 def build_container_argv(runtime_argv: List[str], image: str, firmware: str, out: str,
                          args: argparse.Namespace,
-                         name: Optional[str] = None) -> List[str]:
+                         name: Optional[str] = None,
+                         firmware_target: str = FIRMWARE_TARGET) -> List[str]:
     """组装一次性容器的 argv（数组顺序即审计顺序，JSON 的 command 原样记录）。
 
     runtime_argv 是调用运行时的前缀：标准 docker/podman 只有一项，--runtime-bin
@@ -415,11 +418,12 @@ def build_container_argv(runtime_argv: List[str], image: str, firmware: str, out
         "--tmpfs", DEFAULT_TMPFS,               # /tmp 明确 noexec,nosuid
         "--tmpfs", DEFAULT_TMPFS_VAR,           # QEMU -snapshot 的临时盘
         "-e", "TMPDIR=" + DEFAULT_TMPDIR,       # 只给固定值，不继承宿主环境
-        "-v", "%s:%s:ro" % (firmware, FIRMWARE_TARGET),
+        "-v", "%s:%s:ro" % (firmware, firmware_target),
         "-v", "%s:%s:rw" % (out, OUT_TARGET),
         "--workdir", OUT_TARGET,                # 相对路径写入落到可写挂载点
+        "--entrypoint", "/bin/sh",              # 不执行镜像自带 ENTRYPOINT
         image,
-        "/bin/sh", "-c", expand_cmd(args.cmd, FIRMWARE_TARGET, OUT_TARGET),
+        "-c", expand_cmd(args.cmd, firmware_target, OUT_TARGET),
     ]
     return argv
 
@@ -736,7 +740,7 @@ def print_summary(doc: Dict[str, Any]) -> None:
     _say("[sandbox] 模式：%s；运行时：%s；网络：%s"
          % (doc.get("mode"), rt_txt, pol.get("network") or "—"), sys.stderr)
     if fw:
-        _say("[sandbox] 固件：%s → %s（%s），清单哈希：%s"
+        _say("[sandbox] 固件：%s → %s（%s），输入哈希：%s"
              % (fw.get("path"), fw.get("target") or FIRMWARE_TARGET,
                 "只读" if fw.get("read_only") else "未限制读写",
                 fw.get("sha256") or "未计算"), sys.stderr)
@@ -774,7 +778,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description="不可信固件的一次性隔离执行边界（无运行时即 fail-closed）")
     ap.add_argument("--firmware",
-                    help="固件 rootfs 目录（以 :ro 只读挂载到容器 /firmware）")
+                    help="固件 rootfs 目录或单个固件文件（均以 :ro 只读挂载）")
     ap.add_argument("--out",
                     help="输出目录（可写挂载到容器 /out）；默认用临时目录，结束后删除")
     ap.add_argument("--json", dest="json_out",
@@ -1118,14 +1122,22 @@ def main(argv=None) -> int:
                     "宿主机执行不可信固件等于放弃全部隔离。"
                     "本工具没有回退路径，也不会替你默认选择 host。")
 
-    # ---- 3. 固件目录 ----
+    # ---- 3. 固件输入 ----
     fw_abs: Optional[str] = None
+    fw_is_file = False
+    fw_target = FIRMWARE_TARGET
     if args.firmware:
         fw_abs = os.path.abspath(args.firmware)
         if not os.path.exists(fw_abs):
-            return fail(EXIT_POLICY, "固件目录不存在：%s（拒绝执行）" % fw_abs)
-        if not os.path.isdir(fw_abs):
-            return fail(EXIT_POLICY, "--firmware 必须是目录：%s" % fw_abs)
+            return fail(EXIT_POLICY, "固件输入不存在：%s（拒绝执行）" % fw_abs)
+        if os.path.isdir(fw_abs):
+            fw_target = FIRMWARE_TARGET
+        elif os.path.isfile(fw_abs):
+            fw_is_file = True
+            fw_target = FIRMWARE_FILE_TARGET
+        else:
+            return fail(EXIT_POLICY,
+                        "--firmware 必须是普通文件或目录：%s" % fw_abs)
         fw_abs = os.path.realpath(fw_abs)
 
     if fw_abs and _within(_norm_path(state_dir), _norm_path(fw_abs)):
@@ -1289,7 +1301,7 @@ def main(argv=None) -> int:
         if fw_abs:
             ctx["mounts"]["firmware"] = {
                 "path": fw_abs, "sha256": None, "read_only": True,
-                "target": FIRMWARE_TARGET}
+                "target": fw_target}
             notes.append("--check 不读取固件内容，未计算清单哈希")
         if out_abs:
             ctx["mounts"]["out"] = {"path": out_abs, "read_only": False,
@@ -1298,7 +1310,7 @@ def main(argv=None) -> int:
             rt_argv = (runtime.get("argv")
                        or [runtime.get("path") or runtime.get("name") or "docker"])
             ctx["command"] = build_container_argv(
-                rt_argv, args.image, fw_abs, out_abs, args, None)
+                rt_argv, args.image, fw_abs, out_abs, args, None, fw_target)
             notes.append("command 为预览：--check 不执行任何内容")
         if not runtime["available"]:
             ctx["admission"] = admission_snapshot(
@@ -1331,12 +1343,13 @@ def main(argv=None) -> int:
         ctx["mode"] = "host-opt-in"
         ctx["policy"] = host_policy(args)
         ctx["mounts"]["firmware"] = {
-            "path": fw_abs, "sha256": dir_hash(fw_abs, notes),
+            "path": fw_abs,
+            "sha256": sha256_file(fw_abs) if fw_is_file else dir_hash(fw_abs, notes),
             "read_only": False, "target": fw_abs, "enforced": False}
         ctx["mounts"]["out"] = {"path": out_abs, "read_only": False,
                                 "target": out_abs, "enforced": False}
         notes.append("host-opt-in：命令直接在宿主机执行，隔离参数全部未生效；"
-                     "固件目录没有被只读保护")
+                     "固件输入没有被只读保护")
         _say("", sys.stderr)
         _say("!" * 72, sys.stderr)
         _say("[warn] host 模式：命令将直接在宿主机执行，容器隔离参数全部不生效！",
@@ -1384,7 +1397,7 @@ def main(argv=None) -> int:
         if fw_abs:
             ctx["mounts"]["firmware"] = {
                 "path": fw_abs, "sha256": None, "read_only": True,
-                "target": FIRMWARE_TARGET}
+                "target": fw_target}
         if out_abs:
             ctx["mounts"]["out"] = {"path": out_abs, "read_only": False,
                                     "target": OUT_TARGET}
@@ -1407,8 +1420,9 @@ def main(argv=None) -> int:
     ctx["mode"] = "sandbox"
     ctx["policy"] = sandbox_policy(args)
     ctx["mounts"]["firmware"] = {
-        "path": fw_abs, "sha256": dir_hash(fw_abs, notes),
-        "read_only": True, "target": FIRMWARE_TARGET}
+        "path": fw_abs,
+        "sha256": sha256_file(fw_abs) if fw_is_file else dir_hash(fw_abs, notes),
+        "read_only": True, "target": fw_target}
     ctx["mounts"]["out"] = {"path": out_abs, "read_only": False,
                             "target": OUT_TARGET}
     if args.network != "none":
@@ -1421,7 +1435,8 @@ def main(argv=None) -> int:
 
     name = "iotfw-sandbox-" + uuid.uuid4().hex[:12]
     rt_argv = runtime.get("argv") or [runtime.get("path") or runtime["name"]]
-    argv = build_container_argv(rt_argv, args.image, fw_abs, out_abs, args, name)
+    argv = build_container_argv(
+        rt_argv, args.image, fw_abs, out_abs, args, name, fw_target)
     ctx["command"] = argv
     if args.verbose:
         _say("[exec] %s" % " ".join(argv), sys.stderr)

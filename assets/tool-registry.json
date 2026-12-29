@@ -1549,14 +1549,14 @@
     },
     {
       "id": "ida-mcp",
-      "kind": "cli",
+      "kind": "mcp-plugin",
       "capabilities": [
         "B4",
         "B9"
       ],
-      "argv": [
-        "ida-mcp",
-        "--help"
+      "extra_paths": [
+        "~/.codex/plugins/cache/HexRaysSA/ida-mcp/*/.codex-plugin/plugin.json",
+        "~/.codex/plugins/cache/HexRaysSA/ida-mcp/*/package.json"
       ],
       "docs": "https://docs.hex-rays.com/add-ons/mcp",
       "install": {
@@ -1582,7 +1582,7 @@
         ],
         "impact": "没有 IDA 时走 Ghidra/radare2 链；结论强度不变，效率下降"
       },
-      "notes": "官方 HexRaysSA/ida-mcp（不是社区 mrexodia/ida-pro-mcp）；本项只探测 ida-mcp 命令，未在 PATH 时按官方用 uvx ida-mcp stdio"
+      "notes": "官方 HexRaysSA/ida-mcp（不是社区 mrexodia/ida-pro-mcp）；静态读取 Codex 插件清单，不启动 IDA GUI 或 MCP 会话；当前会话的工具握手由 Agent 自身验证"
     },
     {
       "id": "pyghidra-mcp",

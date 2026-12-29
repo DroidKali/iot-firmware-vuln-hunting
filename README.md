@@ -97,7 +97,7 @@
 
     python scripts/selftest.py
 
-当前 40 组、508 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。Phase 0–2/Layer 1 产物可用 `python scripts/e2e_dryrun_check.py --workspace <dir> --firmware <image>` 复核。
+当前 40 组、511 条断言。组 14 会核对文档里的命令与真实 CLI 是否一致，所以它同时验证文档没有写错 flag。Phase 0–2/Layer 1 产物可用 `python scripts/e2e_dryrun_check.py --workspace <dir> --firmware <image>` 复核。
 
 ### 2. 盘点工具
 
@@ -113,11 +113,16 @@
     python scripts/fw_triage.py fw-audit/$TARGET/firmware.bin \
         --out fw-audit/$TARGET/00-metrics.json
 
-    # Phase 1：解包（binwalk-ng 的 CLI 命令名为 binwalk；未知格式用 unblob）
-    binwalk -e fw-audit/$TARGET/firmware.bin
+    # Phase 1：在 fail-closed 容器内用 unblob 解包
+    python scripts/sandbox_extract.py \
+        --input fw-audit/$TARGET/firmware.bin \
+        --out fw-audit/$TARGET/01-extract \
+        --json fw-audit/$TARGET/01-extract-sandbox.json
+
+    # 核对 01-extract，选定完整文件系统后记为 $ROOTFS
 
     # Phase 2：Tier、EALB、审计计划
-    python scripts/fw_triage.py --rootfs fw-audit/$TARGET/rootfs \
+    python scripts/fw_triage.py --rootfs "$ROOTFS" \
         --tier --budget 800 \
         --out fw-audit/$TARGET/02-tiering.json \
         --plan fw-audit/$TARGET/03-audit-plan.md
