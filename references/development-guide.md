@@ -67,7 +67,7 @@ selftest 第 14 组解析文档中带 bash 标记的命令块，核对脚本与 
 
 ## 6. CI
 
-[.github/workflows/selftest.yml](../.github/workflows/selftest.yml) 在 push/PR 跑 Linux（3.10、3.12）、Windows（3.12）、macOS（3.12）、Docker 沙箱与无运行时 fail-closed 检查。CI 只证明这些环境能跑，不证明审计结论正确。
+[.github/workflows/selftest.yml](../.github/workflows/selftest.yml) 在 push/PR 跑 Linux（3.10、3.12）、Windows（3.12）、Docker 沙箱与无运行时 fail-closed 检查；macOS 自检暂时停用，避免排队阻塞主验证。CI 只证明这些环境能跑，不证明审计结论正确。
 
 ## 7. 加规则
 

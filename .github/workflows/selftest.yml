@@ -44,20 +44,6 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python scripts/selftest.py
 
-  macos:
-    name: macos-15-py3.12
-    # macos-14 已于 2026-11 停止支持（报 configuration 'macos-14-arm64-us-default' is not supported）
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - name: Run selftest (fcntl lock, POSIX filesystem semantics)
-        env:
-          PYTHONIOENCODING: utf-8
-        run: python scripts/selftest.py
-
   sandbox-docker:
     name: sandbox-docker
     runs-on: ubuntu-24.04

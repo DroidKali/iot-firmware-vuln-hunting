@@ -477,7 +477,7 @@ M7 落地时 26 组 / 331 条断言；加入工具索引第 27 组后 27 组 / 3
 - **P1-03 真实基准**：`--require-real` 逐样本要求厂商/型号/硬件/版本/文件系统、来源 URL、获取日期、授权、分发限制、解包清单、标签依据与独立复核；真实集必须同时含漏洞/安全/困难负样本，`synthetic=false`，指标增加 `by_filesystem` / `by_vendor`。这些是自报元数据，不是第三方鉴证。
 - **P1-04 能力阶梯**：新增 [`references/emulation-capability.md`](references/emulation-capability.md)，把仿真拆成 L1 单函数/基本块 → L7 端到端 PoC，规定每级判据、运行记录字段、失败分类与晋级规则。该里程碑完成时为 L1/L2 Verified、L3 仅到 shell；2026-12-29 G-15 已把 L3/L4 补为 Verified，L5–L7 仍 Designed Only。
 - **P2-01 崩溃恢复**：board event 增加 `prev_hash` / `hash` 哈希链；`read_events` 只允许最后一条无换行尾行不完整并记 `truncated_tail`，中间坏行报 `PARSE_ERROR`；`append_event` 遇中间损坏抛 `LOG_CORRUPT`，遇尾行先隔离为 `.torn-<UTC>` 再截断；事件与快照都 fsync，快照替换后同步父目录。
-- **P2-02 CI**：新增 [`.github/workflows/selftest.yml`](.github/workflows/selftest.yml)，Linux 3.10/3.12、Windows、macOS 跑全量 selftest；另有 Docker 沙箱成功路径与隐藏运行时的 fail-closed 路径。所有 job 失败即红，不设跳过。
+- **P2-02 CI**：新增 [`.github/workflows/selftest.yml`](.github/workflows/selftest.yml)，Linux 3.10/3.12 与 Windows 跑全量 selftest；另有 Docker 沙箱成功路径与隐藏运行时的 fail-closed 路径。macOS 自检暂时停用，避免排队阻塞主验证。所有启用 job 失败即红，不设跳过。
 - **P2-03 租约**：`claim` 写租约（默认 900 秒，上限 86400），`heartbeat` 续租，`reclaim` 回收过期 `claimed`，`complete` 过期拒绝；非持有者报 `WORKER_MISMATCH`，过期报 `LEASE_EXPIRED`。旧式无租约的 `claimed` 不误回收。
 - **P3-01 版本**：README 与脚本统一 Python 3.10+，CI 覆盖 3.10/3.12。
 
